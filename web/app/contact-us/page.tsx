@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import { ContactUsContent } from "@/components/smartphoto/ContactUsContent";
 import { getPageContent } from "@/lib/api/content";
 import { getDynamicPageMetadata } from "@/lib/seo";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   return await getDynamicPageMetadata(
     "contact-us",
-    "Contact Us | One Nine",
-    "Get in touch with One Nine for professional image editing requests, free sample trials, and custom quote inquiries."
+    `Contact ${COMPANY_FACTS.brandName}`,
+    `Get in touch with ${COMPANY_FACTS.brandName} for professional image editing requests, ${COMPANY_FACTS.samplePolicy.freeImageCount} free sample edits, and custom quote inquiries.`
   );
 }
 

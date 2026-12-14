@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       {
+        // Cloudinary CDN assets
+        protocol: "https",
+        hostname: "res.cloudinary.com",
+      },
+      {
         // Supabase storage domains (both projects & wildcard)
         protocol: "https",
         hostname: "**.supabase.co",

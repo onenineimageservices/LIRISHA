@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ServiceCategory, ResourceArticle, TestimonialItem, GalleryTab, PageContent } from "@/types/content";
+import { CloudinaryUsageCard } from "@/components/admin/CloudinaryUsageCard";
 
 interface OverviewDashboardProps {
   pages: PageContent[];
@@ -194,6 +195,9 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Daily Cloudinary Storage & Quota Monitor */}
+      <CloudinaryUsageCard />
 
       {/* Adaptive Page-by-Page Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">

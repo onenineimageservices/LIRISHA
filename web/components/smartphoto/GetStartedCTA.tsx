@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
+import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 export interface GetStartedCTAProps {
   initialData?: {
@@ -22,7 +24,6 @@ export interface GetStartedCTAProps {
 
 export const GetStartedCTA: React.FC<GetStartedCTAProps> = ({ initialData }) => {
   const [copied, setCopied] = useState(false);
-  const [chatNotice, setChatNotice] = useState(false);
 
   const badge = initialData?.badge || "Zero Risk Free Trial";
   const title = initialData?.title || "Ready to Scale Your Studio's Visual Output?";
@@ -30,13 +31,15 @@ export const GetStartedCTA: React.FC<GetStartedCTAProps> = ({ initialData }) => 
     initialData?.subtitle ||
     "Send us 5 sample images to calibrate styles and test our turnaround without any upfront commitment.";
   const contactLink = initialData?.contactLink || "/contact-us";
-  const email = initialData?.email || "info@lirisha.com";
-  const phone = initialData?.phone || "1-855-695-6028";
+  const email = initialData?.email || COMPANY_FACTS.contact.email;
+  const phone = initialData?.phone || COMPANY_FACTS.contact.phone;
   const buttonText = initialData?.buttonText || "Get Started";
   const buttonIcon = initialData?.buttonIcon || "fa-solid fa-arrow-right";
   const emailIcon = initialData?.emailIcon || "fa-regular fa-copy";
   const phoneIcon = initialData?.phoneIcon || "fa-solid fa-phone";
-  const chatIcon = initialData?.chatIcon || "fa-regular fa-comment-dots";
+  const whatsappUrl = buildWhatsAppUrl(
+    "Hi One Nine team, I'd like to start a free trial with 5 sample images."
+  );
 
   const handleCopyEmail = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -45,16 +48,6 @@ export const GetStartedCTA: React.FC<GetStartedCTAProps> = ({ initialData }) => 
         setCopied(true);
         setTimeout(() => setCopied(false), 2200);
       });
-    }
-  };
-
-  const handleLiveChat = () => {
-    const livechatBtn = document.querySelector("#chat-widget-container") as HTMLElement | null;
-    if (livechatBtn) {
-      livechatBtn.click();
-    } else {
-      setChatNotice(true);
-      setTimeout(() => setChatNotice(false), 3000);
     }
   };
 
@@ -81,12 +74,6 @@ export const GetStartedCTA: React.FC<GetStartedCTAProps> = ({ initialData }) => 
               <p className="mt-2.5 text-sm text-[#D7C8DB] leading-relaxed">
                 {subtitle}
               </p>
-              {chatNotice && (
-                <p className="mt-2.5 text-xs font-semibold text-[#E9D5FF] inline-flex items-center gap-1.5 bg-white/10 px-3 py-1 rounded-lg border border-white/15">
-                  <i className="fa-solid fa-headset text-[#D8B4FE]" />
-                  <span>24/7 concierge available — use Get Started or call {phone}.</span>
-                </p>
-              )}
             </div>
 
             {/* Multi-channel Action Badges */}
@@ -111,15 +98,16 @@ export const GetStartedCTA: React.FC<GetStartedCTAProps> = ({ initialData }) => 
                 <span className="truncate">Call Us</span>
               </a>
 
-              {/* Live Chat Trigger */}
-              <button
-                type="button"
-                onClick={handleLiveChat}
-                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[11px] sm:text-xs font-semibold backdrop-blur-md transition-all active:scale-95"
+              {/* WhatsApp Direct Chat */}
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/35 text-white text-[11px] sm:text-xs font-semibold backdrop-blur-md transition-all active:scale-95"
               >
-                <i className={`${normalizeFaIcon(chatIcon, "fa-regular fa-comment-dots")} text-[#E9D5FF]`} />
-                <span className="truncate">Live Chat</span>
-              </button>
+                <i className="fa-brands fa-whatsapp text-emerald-300 text-sm" />
+                <span className="truncate">WhatsApp</span>
+              </a>
 
               {/* Primary Action Button */}
               <Link

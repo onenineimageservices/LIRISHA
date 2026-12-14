@@ -140,7 +140,22 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
 
         {/* Divider Handle */}
         <div
-          className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_rgba(0,0,0,0.5)] z-20 pointer-events-none"
+          role="slider"
+          tabIndex={0}
+          aria-label={`Comparison slider for ${title || afterAlt}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(sliderPosition)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              setSliderPosition((p) => Math.max(0, p - 5));
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              setSliderPosition((p) => Math.min(100, p + 5));
+            }
+          }}
+          className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_rgba(0,0,0,0.5)] z-20 focus:outline-none"
           style={{ left: `${sliderPosition}%` }}
         >
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 bg-white rounded-full shadow-lg flex items-center justify-center border-2 border-[#331638] text-[#331638]">

@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 export interface AboutPillar {
   icon: string;
@@ -33,31 +34,25 @@ export interface AboutSectionProps {
 
 const defaultPillars: AboutPillar[] = [
   {
-    icon: "fa-solid fa-bolt",
-    title: "12–24h Overnight Delivery",
-    desc: "Shoot by day, have high-resolution retouched files ready on your desk the next morning.",
+    icon: "fa-solid fa-layer-group",
+    title: "Dedicated Editing Pods",
+    desc: "Specialized teams assigned to real estate HDR, clipping paths, portraits, and architectural staging.",
   },
   {
-    icon: "fa-solid fa-award",
-    title: "200+ Certified Artists",
-    desc: "Specialized teams for clipping, high-end skin retouching, jewelry, and architecture.",
-  },
-  {
-    icon: "fa-solid fa-shield-halved",
-    title: "Bilateral NDA & SFTP",
-    desc: "Bank-grade data security with biometrically restricted terminals and zero data leakage.",
+    icon: "fa-solid fa-magnifying-glass-chart",
+    title: "Three-Stage Quality Audit",
+    desc: "Artist self-check, senior lead review, and specification verification before any folder ships.",
   },
   {
     icon: "fa-solid fa-sliders",
     title: "Custom Style Calibration",
     desc: "We adapt directly to your presets, color profiles, layer conventions, and delivery formats.",
   },
-];
-
-const defaultAssuranceStats: AboutAssuranceStat[] = [
-  { value: "99.4%", label: "First-Pass QA" },
-  { value: "24/7", label: "Global Shifts" },
-  { value: "5 Free", label: "Sample Edits" },
+  {
+    icon: "fa-solid fa-cloud-arrow-up",
+    title: "Seamless Cloud Delivery",
+    desc: "Direct sync with Dropbox, Google Drive, or private SFTP folders matching your naming rules.",
+  },
 ];
 
 export const AboutSection: React.FC<AboutSectionProps> = ({ initialData }) => {
@@ -72,17 +67,13 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ initialData }) => {
     "We observed busy commercial photographers and creative agencies juggling between demanding shoots and exhausting post-processing. We stepped in as a seamless extension of their in-house team — delivering overnight turnarounds with 100% style consistency.";
   const pillars =
     initialData?.pillars && initialData.pillars.length > 0 ? initialData.pillars : defaultPillars;
-  const assuranceStats =
-    initialData?.assuranceStats && initialData.assuranceStats.length > 0
-      ? initialData.assuranceStats
-      : defaultAssuranceStats;
   const primaryCtaText = initialData?.primaryCtaText || "Learn More About Us";
   const primaryCtaLink = initialData?.primaryCtaLink || "/about-us";
   const secondaryCtaText = initialData?.secondaryCtaText || "Request Sample Batch";
   const secondaryCtaLink = initialData?.secondaryCtaLink || "/contact-us";
 
   return (
-    <section className="py-12 sm:py-16 lg:py-28 bg-gradient-to-b from-white via-[#FAF8FB] to-white overflow-hidden relative">
+    <section className="pt-8 pb-12 sm:pt-12 sm:pb-16 lg:pt-16 lg:pb-24 bg-gradient-to-b from-white via-[#FAF8FB] to-white overflow-hidden relative">
       {/* Subtle architectural background glow */}
       <div className="absolute top-20 left-0 w-96 h-96 bg-[#331638]/[0.05] rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-10 right-0 w-96 h-96 bg-[#6B3278]/[0.05] rounded-full blur-3xl pointer-events-none" />
@@ -109,17 +100,24 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ initialData }) => {
               <p>{para2}</p>
             </div>
 
-            {/* Studio Assurance Strip */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 py-3.5 px-3 sm:py-4 sm:px-5 rounded-xl bg-white border border-[#E2DAE6] shadow-sm">
-              {assuranceStats.map((st, sIdx) => (
+            {/* Single Verified Studio Metrics Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3.5 px-4 rounded-xl bg-white border border-[#E2DAE6] shadow-sm">
+              {[
+                { value: COMPANY_FACTS.metrics.experienceYears, label: "Years Craft" },
+                { value: COMPANY_FACTS.metrics.teamSize, label: "Certified Artists" },
+                { value: COMPANY_FACTS.metrics.imageVolume, label: "Frames Delivered" },
+                { value: COMPANY_FACTS.metrics.qaAccuracy, label: COMPANY_FACTS.metrics.qaLabel },
+              ].map((st, sIdx) => (
                 <div
-                  key={sIdx}
-                  className={sIdx === 1 ? "border-x border-[#E2DAE6] px-2 sm:px-4" : sIdx === 2 ? "pl-1 sm:pl-2" : ""}
+                  key={st.label}
+                  className={sIdx > 0 ? "sm:border-l sm:border-[#E2DAE6] sm:pl-3" : ""}
                 >
-                  <div className={`font-mono text-lg sm:text-2xl font-bold tracking-tight tabular-nums ${sIdx === 1 ? "text-[#331638]" : "text-[#1B0B1E]"}`}>
+                  <div className="font-mono text-lg sm:text-xl font-bold tracking-tight tabular-nums text-[#331638]">
                     {st.value}
                   </div>
-                  <div className="text-[11px] sm:text-xs font-semibold text-[#5C4D61] mt-0.5 leading-tight">{st.label}</div>
+                  <div className="text-[11px] font-semibold text-[#5C4D61] mt-0.5 leading-tight">
+                    {st.label}
+                  </div>
                 </div>
               ))}
             </div>

@@ -1,4 +1,4 @@
-import { uploadToSupabaseStorage } from "@/lib/supabase/client";
+import { uploadToCloudinary, validateContactImageFile } from "@/lib/cloudinary/client";
 
 export interface ContactFormPayload {
   fullName: string;
@@ -36,6 +36,13 @@ function formatBytes(bytes: number): string {
 async function prepareAttachmentMetadata(files: File[]): Promise<AttachedFileInfo[]> {
   if (!files || files.length === 0) return [];
 
+  for (const file of files) {
+    const validationError = validateContactImageFile(file);
+    if (validationError) {
+      throw new Error(validationError);
+    }
+  }
+
   const results = await Promise.all(
     files.map(async (file) => {
       const info: AttachedFileInfo = {
@@ -44,17 +51,13 @@ async function prepareAttachmentMetadata(files: File[]): Promise<AttachedFileInf
         sizeLabel: formatBytes(file.size),
       };
 
-      // Best-effort upload to Supabase Storage for files <= 25MB so the sheet/email
-      // can include a direct download link; falls back to file metadata on failure.
-      if (file.size <= 25 * 1024 * 1024) {
-        try {
-          const uploaded = await uploadToSupabaseStorage(file, "contact-samples");
-          if (uploaded.url) {
-            info.url = uploaded.url;
-          }
-        } catch {
-          // Non-fatal: still record filename & size in the sheet
+      try {
+        const uploaded = await uploadToCloudinary(file, "contact-samples", "contact");
+        if (uploaded.url) {
+          info.url = uploaded.url;
         }
+      } catch {
+        // Non-fatal if Cloudinary isn't configured yet; still record filename & size
       }
 
       return info;

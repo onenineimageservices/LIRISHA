@@ -7,6 +7,7 @@ import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 import { IconPicker } from "@/components/admin/IconPicker";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { getServices } from "@/lib/api/content";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 interface HomePageEditorProps {
   page?: PageContent;
@@ -90,7 +91,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
     (page?.hero as any)?.slides || defaultSlides
   );
   const [heroPrimaryCtaText, setHeroPrimaryCtaText] = useState(
-    (page?.hero as any)?.primaryCtaText || "Claim 5 Free Edits"
+    (page?.hero as any)?.primaryCtaText || COMPANY_FACTS.samplePolicy.ctaLabel
   );
   const [heroPrimaryCtaLink, setHeroPrimaryCtaLink] = useState(
     (page?.hero as any)?.primaryCtaLink || "/contact-us"
@@ -106,9 +107,9 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
   );
   const [heroTrustBadges, setHeroTrustBadges] = useState<any[]>(
     (page?.hero as any)?.trustBadges || [
-      { icon: "fa-solid fa-bolt", text: "12â€“24h Rush Turnaround" },
+      { icon: "fa-solid fa-bolt", text: COMPANY_FACTS.turnaround.rushBadge },
       { icon: "fa-solid fa-shield-halved", text: "Bilateral NDA" },
-      { icon: "fa-solid fa-users", text: "50+ Adobe Certified Artists" },
+      { icon: "fa-solid fa-users", text: COMPANY_FACTS.metrics.teamLabel },
     ]
   );
 
@@ -122,15 +123,15 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
       iconClass: "award1",
     },
     {
-      count: "13+",
+      count: COMPANY_FACTS.metrics.experienceYears,
       label: "Years of Experience",
       icon: "/images/homepage/icon-experience.webp",
       alt: "Years of Experience Quote",
       iconClass: "",
     },
     {
-      count: "1000+",
-      label: "Completed Projects",
+      count: COMPANY_FACTS.metrics.imageVolume,
+      label: COMPANY_FACTS.metrics.imageVolumeLabel,
       icon: "/images/homepage/icon-projects.webp",
       alt: "Completed Projects Quote",
       iconClass: "",
@@ -167,16 +168,16 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
   const [aboutPillars, setAboutPillars] = useState<any[]>(
     aboutSection?.pillars || [
       { icon: "fa-solid fa-bolt", title: "12â€“24h Overnight Delivery", desc: "Shoot by day, have high-resolution retouched files ready on your desk the next morning." },
-      { icon: "fa-solid fa-award", title: "200+ Certified Artists", desc: "Specialized teams for clipping, high-end skin retouching, jewelry, and architecture." },
+      { icon: "fa-solid fa-award", title: COMPANY_FACTS.metrics.certifiedArtistsTitle, desc: "Specialized teams for clipping, high-end skin retouching, jewelry, and architecture." },
       { icon: "fa-solid fa-shield-halved", title: "Bilateral NDA & SFTP", desc: "Bank-grade data security with biometrically restricted terminals and zero data leakage." },
       { icon: "fa-solid fa-sliders", title: "Custom Style Calibration", desc: "We adapt directly to your presets, color profiles, layer conventions, and delivery formats." },
     ]
   );
   const [aboutAssuranceStats, setAboutAssuranceStats] = useState<any[]>(
     aboutSection?.assuranceStats || [
-      { value: "99.4%", label: "First-Pass QA" },
+      { value: COMPANY_FACTS.metrics.qaAccuracy, label: COMPANY_FACTS.metrics.qaLabel },
       { value: "24/7", label: "Global Shifts" },
-      { value: "5 Free", label: "Sample Edits" },
+      { value: COMPANY_FACTS.samplePolicy.badgeValue, label: COMPANY_FACTS.samplePolicy.badgeLabel },
     ]
   );
   const [aboutPrimaryCtaText, setAboutPrimaryCtaText] = useState(aboutSection?.primaryCtaText || "Learn More About Us");
@@ -193,9 +194,9 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
       "Send us 5 sample images to calibrate styles and test our turnaround without any upfront commitment."
   );
   const [ctaEmail, setCtaEmail] = useState(
-    ctaSection?.email || "info@lirisha.com"
+    ctaSection?.email || COMPANY_FACTS.contact.email
   );
-  const [ctaPhone, setCtaPhone] = useState(ctaSection?.phone || "18557291549");
+  const [ctaPhone, setCtaPhone] = useState(ctaSection?.phone || COMPANY_FACTS.contact.phone);
   const [ctaLink, setCtaLink] = useState(
     ctaSection?.contactLink || "/contact-us"
   );

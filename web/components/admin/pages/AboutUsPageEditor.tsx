@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageContent } from "@/types/content";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 import { IconPicker } from "@/components/admin/IconPicker";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 interface AboutUsPageEditorProps {
   page?: PageContent;
@@ -79,10 +80,10 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
 
   // 2. Statistics Section
   const defaultStats = [
-    { value: "14+", label: "Years of Studio Craft", icon: DEFAULT_STAT_ICONS[0] },
-    { value: "240+", label: "Dedicated Retouchers", icon: DEFAULT_STAT_ICONS[1] },
-    { value: "12M+", label: "Frames Delivered", icon: DEFAULT_STAT_ICONS[2] },
-    { value: "99.6%", label: "First-Pass QC Accuracy", icon: DEFAULT_STAT_ICONS[3] },
+    { value: COMPANY_FACTS.metrics.experienceYears, label: "Years of Studio Craft", icon: DEFAULT_STAT_ICONS[0] },
+    { value: COMPANY_FACTS.metrics.teamSize, label: COMPANY_FACTS.metrics.retouchersLabel, icon: DEFAULT_STAT_ICONS[1] },
+    { value: COMPANY_FACTS.metrics.imageVolume, label: COMPANY_FACTS.metrics.imageVolumeLabel, icon: DEFAULT_STAT_ICONS[2] },
+    { value: COMPANY_FACTS.metrics.qaAccuracy, label: "First-Pass QC Accuracy", icon: DEFAULT_STAT_ICONS[3] },
   ];
   const statsSection = page?.sections?.find((s: any) => s.type === "statistics");
   const [statsItems, setStatsItems] = useState<any[]>(

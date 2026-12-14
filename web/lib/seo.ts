@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { getPageContent, getServiceBySlug } from "./api/content";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://www.onenineimageservices.com"
+  process.env.NEXT_PUBLIC_SITE_URL || COMPANY_FACTS.siteUrl
 ).replace(/\/+$/, "");
 
-export const SITE_BRAND_NAME = "One Nine Image Services";
-export const SITE_BRAND_ALT_NAME = "One Nine Image Editing Services";
+export const SITE_BRAND_NAME = COMPANY_FACTS.brandName;
+export const SITE_BRAND_ALT_NAME = COMPANY_FACTS.brandAltName;
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/images/lirisha-logo-header.png`;
 
 export const SEO_KEYWORDS: string[] = [

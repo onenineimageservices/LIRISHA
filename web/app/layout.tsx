@@ -12,6 +12,7 @@ import {
   SITE_URL,
 } from "@/lib/seo";
 import { getServices, getSettings } from "@/lib/api/content";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 export const dynamic = "force-dynamic";
 
@@ -124,8 +125,8 @@ export default async function RootLayout({
         url: SITE_URL,
         logo: DEFAULT_OG_IMAGE,
         image: DEFAULT_OG_IMAGE,
-        email: initialSettings?.contact_email?.value || "info@onenineimageservices.com",
-        telephone: initialSettings?.contact_phone?.value || "1-855-695-6028",
+        email: initialSettings?.contact_email?.value || COMPANY_FACTS.contact.email,
+        telephone: initialSettings?.contact_phone?.value || COMPANY_FACTS.contact.phone,
         description:
           "Outsourced photo editing company delivering real estate HDR blending, 360 virtual staging, clipping paths, portrait retouching, e-commerce imagery, and wedding post-production.",
         ...(dynamicLocations.length > 0

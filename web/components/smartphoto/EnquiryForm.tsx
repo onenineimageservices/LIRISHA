@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { normalizeFaIcon } from "@/lib/icons";
 import { submitContactInquiry } from "@/lib/api/contact";
+import { validateContactImageFile } from "@/lib/cloudinary/client";
+import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 export interface EnquiryFormProps {
   initialData?: {
@@ -165,10 +167,21 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({ initialData }) => {
                 ))}
               </div>
 
-              <p className="font-mono text-[11px] text-[#D7C8DB]/90 flex items-center gap-2 pt-1 mb-0">
-                <i className="fa-solid fa-lock text-[#D8B4FE] text-[10px] shrink-0" />
-                <span>{securityNote}</span>
-              </p>
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
+                <p className="font-mono text-[11px] text-[#D7C8DB]/90 flex items-center gap-2 mb-0">
+                  <i className="fa-solid fa-lock text-[#D8B4FE] text-[10px] shrink-0" />
+                  <span>{securityNote}</span>
+                </p>
+                <a
+                  href={buildWhatsAppUrl("Hi One Nine team, I'd like to send sample files for a free trial.")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/35 text-xs font-bold text-emerald-200 hover:text-white transition-colors"
+                >
+                  <i className="fa-brands fa-whatsapp text-sm text-emerald-300" />
+                  <span>Chat on WhatsApp</span>
+                </a>
+              </div>
             </div>
 
             {/* RIGHT PANEL (7 COLS): Compact Form Card */}
@@ -359,16 +372,26 @@ export const EnquiryForm: React.FC<EnquiryFormProps> = ({ initialData }) => {
                           {selectedFile ? selectedFile.name : "Attach Sample Images (Optional)"}
                         </div>
                         <div className="text-[10.5px] text-[#5C4D61] truncate">
-                          RAW, PSD, JPG or ZIP up to 50MB
+                          Images only (JPG, PNG, WEBP) up to 2 MB
                         </div>
                       </div>
                       <input
                         id="sample-file"
                         type="file"
+                        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                         className="hidden"
                         onChange={(e) => {
-                          if (e.target.files && e.target.files[0]) {
-                            setSelectedFile(e.target.files[0]);
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const err = validateContactImageFile(file);
+                            if (err) {
+                              setSubmitError(err);
+                              setSelectedFile(null);
+                              e.target.value = "";
+                              return;
+                            }
+                            setSubmitError(null);
+                            setSelectedFile(file);
                           }
                         }}
                       />

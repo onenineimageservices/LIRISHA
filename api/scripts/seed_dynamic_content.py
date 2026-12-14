@@ -272,10 +272,10 @@ def seed_pages(cursor):
                     "dividerIcon1": "/images/about/camera-stand-icon.webp",
                     "dividerIcon2": "/images/about/flash-icon-76x106.webp",
                     "items": [
-                        {"value": "14+", "label": "Years of Studio Craft", "icon": "fa-solid fa-award"},
-                        {"value": "240+", "label": "Dedicated Retouchers", "icon": "fa-solid fa-users"},
-                        {"value": "12M+", "label": "Frames Delivered", "icon": "fa-solid fa-images"},
-                        {"value": "99.6%", "label": "First-Pass QC Accuracy", "icon": "fa-solid fa-circle-check"},
+                        {"value": "7+", "label": "Years of Studio Craft", "icon": "fa-solid fa-award"},
+                        {"value": "50+", "label": "Dedicated Retouchers", "icon": "fa-solid fa-users"},
+                        {"value": "5M+", "label": "Frames Delivered", "icon": "fa-solid fa-images"},
+                        {"value": "99.5%", "label": "First-Pass QC Accuracy", "icon": "fa-solid fa-circle-check"},
                     ],
                 },
                 {

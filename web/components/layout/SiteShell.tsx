@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { SiteNavbar } from '@/components/smartphoto/SiteNavbar';
 import { SiteFooter } from '@/components/smartphoto/SiteFooter';
 import { CustomCursor } from '@/components/smartphoto/CustomCursor';
+import { WhatsAppFloat } from '@/components/smartphoto/WhatsAppFloat';
 import { ServiceCategory } from '@/types/content';
 
 export function SiteShell({
@@ -63,6 +64,7 @@ export function SiteShell({
       <SiteNavbar initialServices={initialServices} />
       <main className="main-section flex-1 !mt-0">{children}</main>
       <SiteFooter />
+      <WhatsAppFloat />
     </div>
   );
 }

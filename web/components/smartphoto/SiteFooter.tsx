@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useSettings } from '@/context/SettingsContext';
+import { COMPANY_FACTS } from '@/constants/companyFacts';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 
 interface FooterLocation {
   id: string;
@@ -99,14 +101,14 @@ export const SiteFooter: React.FC = () => {
   const currentYear = new Date().getFullYear();
   const [copied, setCopied] = useState(false);
 
-  const siteName = getSettingValue('site_name', 'One Nine');
+  const siteName = getSettingValue('site_name', COMPANY_FACTS.brandName);
   const footerLogo = getSettingValue(
     'site_footer_logo',
     getSettingValue('site_logo', '/images/lirisha-camera-logo.png'),
   );
   const brandDesc = getSettingValue(
     'footer_brand_desc',
-    `${siteName} is a global outsourced image editing studio with 200+ dedicated photo artists, delivering 12–24h turnaround, multi-stage QA consistency, and pixel-level accuracy for top commercial photographers and e-commerce brands.`,
+    `${siteName} is a global outsourced image editing studio with ${COMPANY_FACTS.metrics.teamSize} dedicated photo artists, delivering ${COMPANY_FACTS.turnaround.standardCompact} turnaround, multi-stage QA consistency, and pixel-level accuracy for top commercial photographers and e-commerce brands.`,
   );
 
   // Dynamic Locations parsing
@@ -160,9 +162,12 @@ export const SiteFooter: React.FC = () => {
     } catch {}
   }
 
-  const contactEmail = getSettingValue('contact_email', 'info@lirisha.com');
-  const contactPhone = getSettingValue('contact_phone', '1-855-695-6028');
-  const chatText = getSettingValue('footer_chat_text', 'Live Concierge');
+  const contactEmail = getSettingValue('contact_email', COMPANY_FACTS.contact.email);
+  const contactPhone = getSettingValue('contact_phone', COMPANY_FACTS.contact.phone);
+  const whatsappUrl = buildWhatsAppUrl(
+    "Hi One Nine team, I have a question about your photo editing services.",
+    getSettingValue('contact_whatsapp', COMPANY_FACTS.contact.whatsappNumber)
+  );
 
   const copyrightText = getSettingValue(
     'footer_copyright',
@@ -351,15 +356,16 @@ export const SiteFooter: React.FC = () => {
                 </div>
               )}
 
-              {/* Live Chat */}
-              <button
-                type="button"
-                onClick={() => alert('Our 24/7 client concierge will connect with you immediately.')}
-                className="w-full py-2.5 px-3 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#D8B4FE]/40 text-[#D7C8DB] hover:text-white font-semibold flex items-center justify-center gap-2 transition-colors"
+              {/* WhatsApp Quick Chat */}
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 hover:bg-emerald-500/25 text-emerald-200 hover:text-white font-semibold flex items-center justify-center gap-2 transition-colors"
               >
-                <i className="fa-regular fa-comment-dots text-[#D8B4FE]" />
-                <span>{chatText}</span>
-              </button>
+                <i className="fa-brands fa-whatsapp text-emerald-400 text-sm" />
+                <span>WhatsApp Direct Chat</span>
+              </a>
             </div>
           </div>
         </div>

@@ -11,6 +11,8 @@ import { FAQSection } from './FAQSection';
 import { InnerPageHero } from './InnerPageHero';
 import { normalizeFaIcon } from '@/lib/icons';
 import { submitContactInquiry } from '@/lib/api/contact';
+import { validateContactImageFile } from '@/lib/cloudinary/client';
+import { COMPANY_FACTS } from '@/constants/companyFacts';
 
 interface ContactUsContentProps {
   initialPage?: PageContent | null;
@@ -25,25 +27,7 @@ interface ContactLocation {
 }
 
 const defaultContactLocations: ContactLocation[] = [
-  {
-    id: 'loc-usa',
-    title: 'United States (Client Relations)',
-    address: '116 Village Blvd, Suite 220, Princeton, NJ 08540',
-    countryCode: 'US',
-    phone: '1-855-695-6028',
-  },
-  {
-    id: 'loc-india',
-    title: 'India (Global Production Hub)',
-    address: 'No.6, Banaswadi Main Road, Dodda Banaswadi, Bangalore - 560 043',
-    countryCode: 'IN',
-  },
-  {
-    id: 'loc-phil',
-    title: 'Philippines (Retouching Center)',
-    address: 'Aeon Towers, J.P. Laurel Avenue, Bajada, Davao City 8000',
-    countryCode: 'PH',
-  },
+  COMPANY_FACTS.contact.headquarters,
 ];
 
 export const ContactUsContent: React.FC<ContactUsContentProps> = ({
@@ -144,11 +128,11 @@ export const ContactUsContent: React.FC<ContactUsContentProps> = ({
     'Thank you for contacting One Nine. A dedicated account manager and senior retouching supervisor will review your project and get back to you within one business day.';
 
   const phone =
-    contactSection?.phone || getSettingValue('contact_phone', '1-855-695-6028');
+    contactSection?.phone || getSettingValue('contact_phone', COMPANY_FACTS.contact.phone);
 
   const email =
     contactSection?.email ||
-    getSettingValue('contact_email', 'info@smartphotoeditors.com');
+    getSettingValue('contact_email', COMPANY_FACTS.contact.email);
 
   const mapEmbedUrl =
     contactSection?.mapEmbedUrl ||
@@ -205,6 +189,22 @@ export const ContactUsContent: React.FC<ContactUsContentProps> = ({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const filesArray = Array.from(e.target.files);
+      for (const file of filesArray) {
+        const err = validateContactImageFile(file);
+        if (err) {
+          setErrors((prev) => ({ ...prev, files: err }));
+          setSelectedFiles([]);
+          if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+          }
+          return;
+        }
+      }
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.files;
+        return next;
+      });
       setSelectedFiles(filesArray);
     }
   };
@@ -300,7 +300,7 @@ export const ContactUsContent: React.FC<ContactUsContentProps> = ({
   const defaultContactFaqs = [
     {
       q: 'How soon will I receive a quote or trial edit?',
-      a: 'Our account management team replies to all inquiries within 1 to 2 business hours. Free trial edits (up to 3-5 images) are processed and delivered within 12 to 24 hours.',
+      a: `Our account management team replies to all inquiries within 1 to 2 business hours. Free trial edits (up to ${COMPANY_FACTS.samplePolicy.freeImageCount} images) are processed and delivered within ${COMPANY_FACTS.turnaround.standard}.`,
     },
     {
       q: 'How do we transfer large batches of RAW files?',
@@ -628,7 +628,7 @@ export const ContactUsContent: React.FC<ContactUsContentProps> = ({
                               type="file"
                               className="hidden"
                               onChange={handleFileChange}
-                              accept="image/*,.pdf,.zip,.rar,.psd"
+                              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                             />
                             <div className="industrial-icon-socket w-11 h-11 rounded-xl bg-[#F4EFF6] border border-[#E2D6E7] group-hover:bg-[#331638] group-hover:border-[#331638] text-[#331638] group-hover:text-white flex items-center justify-center mx-auto text-lg mb-2 transition-all duration-200 shadow-sm">
                               <i className="fa-solid fa-cloud-arrow-up text-[#331638] group-hover:text-white transition-colors"></i>
@@ -644,9 +644,15 @@ export const ContactUsContent: React.FC<ContactUsContentProps> = ({
                               )}
                             </p>
                             <p className="text-xs text-[#5C4D61] mb-0">
-                              PNG, JPG, RAW, PSD or ZIP up to 25MB. For large volumes, share a cloud folder link above.
+                              Images only (JPG, PNG, WEBP) up to 2 MB each. For larger batches, share a cloud folder link above.
                             </p>
                           </div>
+                          {errors.files && (
+                            <p className="text-xs text-rose-500 mt-1.5 font-medium flex items-center gap-1">
+                              <i className="fa-solid fa-circle-exclamation"></i>
+                              <span>{errors.files}</span>
+                            </p>
+                          )}
                         </div>
                       </div>
 

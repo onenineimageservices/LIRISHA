@@ -250,9 +250,7 @@ export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) =
                       <span>Explore Service</span>
                       <i className="fa-solid fa-arrow-right text-[10px] transition-transform duration-200 group-hover:translate-x-1" />
                     </span>
-                    <span className="font-mono text-[10.5px] font-semibold text-[#7E6E85] group-hover:text-[#331638] transition-colors">
-                      12–24h SLA
-                    </span>
+                    <i className="fa-solid fa-chevron-right text-[10px] text-[#7E6E85] group-hover:text-[#331638] transition-colors" />
                   </div>
                 </div>
               </Link>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageContent, SiteSettingsMap } from "@/types/content";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 import { IconPicker } from "@/components/admin/IconPicker";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 export interface ContactLocation {
   id: string;
@@ -36,7 +37,7 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
   const [saving, setSaving] = useState(false);
 
   const [pageTitle, setPageTitle] = useState(
-    page?.title || "Contact Us | One Nine"
+    page?.title || `Contact ${COMPANY_FACTS.brandName}`
   );
   const [metaDescription, setMetaDescription] = useState(
     page?.metaDescription ||
@@ -66,12 +67,12 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
   const [phone, setPhone] = useState(
     contactSection?.phone ||
       siteSettings?.contact_phone?.value ||
-      "1-855-695-6028"
+      COMPANY_FACTS.contact.phone
   );
   const [email, setEmail] = useState(
     contactSection?.email ||
       siteSettings?.contact_email?.value ||
-      "info@imageeditingagency.com"
+      COMPANY_FACTS.contact.email
   );
   const [address, setAddress] = useState(
     contactSection?.address || "116 Village Blvd, Suite 220, Princeton, NJ 08540"
@@ -119,7 +120,7 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
 
   const faqSec = page?.sections?.find((s: any) => s.type === "contact_faqs");
   const defaultFaqs = [
-    { q: "How soon will I receive a quote or trial edit?", a: "Our account management team replies to all inquiries within 1 to 2 business hours. Free trial edits (up to 3-5 images) are processed and delivered within 12 to 24 hours." },
+    { q: "How soon will I receive a quote or trial edit?", a: `Our account management team replies to all inquiries within 1 to 2 business hours. Free trial edits (up to ${COMPANY_FACTS.samplePolicy.freeImageCount} images) are processed and delivered within ${COMPANY_FACTS.turnaround.standard}.` },
     { q: "How do we transfer large batches of RAW files?", a: "You can securely upload files via Dropbox, Google Drive, WeTransfer, or our high-speed encrypted SFTP servers. We provide dedicated credentials upon request." },
     { q: "Is there any obligation when requesting a sample edit?", a: "None whatsoever. Our pilot tests are 100% free with zero commitments, allowing you to verify our quality, color fidelity, and turnaround before onboarding." },
     { q: "Do you sign Non-Disclosure Agreements (NDAs)?", a: "Yes. Every client engagement is backed by legally binding bilateral NDAs. Your raw images, product prototypes, and client assets remain strictly confidential." },

@@ -7,6 +7,7 @@ import { PageContent } from "@/types/content";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 interface AboutUsContentProps {
   initialPage?: PageContent | null;
@@ -67,10 +68,10 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
     "fa-solid fa-circle-check",
   ];
   const defaultStats = [
-    { value: "14+", label: "Years of Studio Craft", icon: defaultStatIcons[0] },
-    { value: "240+", label: "Dedicated Retouchers", icon: defaultStatIcons[1] },
-    { value: "12M+", label: "Frames Delivered", icon: defaultStatIcons[2] },
-    { value: "99.6%", label: "First-Pass QC Accuracy", icon: defaultStatIcons[3] },
+    { value: COMPANY_FACTS.metrics.experienceYears, label: "Years of Studio Craft", icon: defaultStatIcons[0] },
+    { value: COMPANY_FACTS.metrics.teamSize, label: COMPANY_FACTS.metrics.retouchersLabel, icon: defaultStatIcons[1] },
+    { value: COMPANY_FACTS.metrics.imageVolume, label: COMPANY_FACTS.metrics.imageVolumeLabel, icon: defaultStatIcons[2] },
+    { value: COMPANY_FACTS.metrics.qaAccuracy, label: "First-Pass QC Accuracy", icon: defaultStatIcons[3] },
   ];
   const statsSection = pageData?.sections?.find(
     (s: any) => s.type === "statistics"

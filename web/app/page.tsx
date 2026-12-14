@@ -1,7 +1,8 @@
 import React from "react";
 import type { Metadata } from "next";
 import { HeroSlider } from "@/components/smartphoto/HeroSlider";
-import { CounterSection } from "@/components/smartphoto/CounterSection";
+import { HeroSectionBlend } from "@/components/smartphoto/HeroSectionBlend";
+import { HomePortfolioShowcase } from "@/components/smartphoto/HomePortfolioShowcase";
 import { AboutSection } from "@/components/smartphoto/AboutSection";
 import { GetStartedCTA } from "@/components/smartphoto/GetStartedCTA";
 import { ServicesScroll } from "@/components/smartphoto/ServicesScroll";
@@ -27,7 +28,6 @@ export default async function HomePage() {
 
   // Extract dynamic sections
   const heroSlides = (pageData?.hero as any)?.slides;
-  const countersSection = pageData?.sections?.find((s: any) => s.type === "counters");
   const aboutSection = pageData?.sections?.find((s: any) => s.type === "about_intro");
   const ctaSection = pageData?.sections?.find((s: any) => s.type === "get_started_cta");
   const servicesScrollSection = pageData?.sections?.find((s: any) => s.type === "services_showcase");
@@ -40,8 +40,11 @@ export default async function HomePage() {
       {/* Hero Swiper Slider with Ken Burns Effect */}
       <HeroSlider initialSlides={heroSlides} heroConfig={pageData?.hero as any} />
 
-      {/* Counter Stats Section */}
-      <CounterSection initialStats={countersSection?.items} />
+      {/* Seamless Color & Curve Blend between Hero and Portfolio */}
+      <HeroSectionBlend />
+
+      {/* Prominent Homepage Before & After Portfolio Showcase */}
+      <HomePortfolioShowcase />
 
       {/* About One Nine Intro */}
       <AboutSection initialData={aboutSection as any} />

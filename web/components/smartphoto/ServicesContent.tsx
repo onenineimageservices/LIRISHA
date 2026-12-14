@@ -12,6 +12,7 @@ import { PageCTA } from "./PageCTA";
 import { FAQSection } from "./FAQSection";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 interface ServicesContentProps {
   initialServices?: ServiceCategory[];
@@ -123,7 +124,7 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
     },
     {
       q: "Do you offer a free sample or trial before committing to a contract?",
-      a: "Yes! We provide a 100% free pilot/trial test for up to 3-5 images with zero obligations. This allows you to evaluate our quality, accuracy, and adherence to your custom styling specifications before scaling up.",
+      a: `Yes! We provide a 100% free pilot/trial test for up to ${COMPANY_FACTS.samplePolicy.freeImageCount} images with zero obligations. This allows you to evaluate our quality, accuracy, and adherence to your custom styling specifications before scaling up.`,
     },
     {
       q: "How do we securely upload and transfer large RAW or PSD files?",
@@ -152,10 +153,10 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
     statsSec?.items && Array.isArray(statsSec.items) && statsSec.items.length > 0
       ? statsSec.items
       : [
-          { value: "13+", label: "Years Experience" },
-          { value: "5M+", label: "Images Edited" },
-          { value: "12-24h", label: "Average Turnaround" },
-          { value: "99.4%", label: "Quality Satisfaction" },
+          { value: COMPANY_FACTS.metrics.experienceYears, label: COMPANY_FACTS.metrics.experienceLabel },
+          { value: COMPANY_FACTS.metrics.imageVolume, label: COMPANY_FACTS.metrics.imagesEditedLabel },
+          { value: COMPANY_FACTS.turnaround.standardCompact, label: "Average Turnaround" },
+          { value: COMPANY_FACTS.metrics.qaAccuracy, label: "Quality Satisfaction" },
         ];
 
   const workflowSec = pageData?.sections?.find((s: any) => s.type === "workflow");

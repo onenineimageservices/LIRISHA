@@ -145,8 +145,8 @@ export const FALLBACK_SERVICES: ServiceCategory[] = [
         "id": "virtual-staging-and-renovation",
         "link": "/real-estate/virtual-staging-and-renovation",
         "name": "Virtual Staging and Renovation",
-        "beforeSrc": "/Portfolio/Real Estate/Virtual Staging/028A1339.jpg",
-        "afterSrc": "/Portfolio/Real Estate/Virtual Staging/028A1339_final.jpg",
+        "beforeSrc": "/Portfolio/Real Estate/Virtual Staging/3-Bedroom.jpg",
+        "afterSrc": "/Portfolio/Real Estate/Virtual Staging/3-Bedroom_final.jpg",
         "features": [
           "3D designer furniture placement: Modern, Scandinavian, Luxury, Farmhouse",
           "Virtual kitchen remodel: white shaker cabinets, quartz countertops",

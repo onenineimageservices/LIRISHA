@@ -120,7 +120,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
       ? hubFaqSec.items
       : [
           { q: "What is your typical turnaround time for bulk image editing projects?", a: "Our standard turnaround time is 12 to 24 hours for most real estate, clipping path, and portrait batches." },
-          { q: "Do you offer a free sample or trial before committing to a contract?", a: "Yes! We provide a 100% free pilot/trial test for up to 3-5 images with zero obligations." },
+          { q: "Do you offer a free sample or trial before committing to a contract?", a: "Yes! We provide a 100% free pilot/trial test for up to 5 images with zero obligations." },
           { q: "How do we securely upload and transfer large RAW or PSD files?", a: "We support high-speed secure FTP / SFTP transfers, Dropbox, Google Drive, OneDrive, and WeTransfer protected by 256-bit SSL." },
         ]
   );

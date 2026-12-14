@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination, Autoplay, EffectCreative, EffectCoverflow } from "swiper/modules";
 import { normalizeFaIcon } from "@/lib/icons";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 // Import Swiper styles
 import "swiper/css";
@@ -29,7 +30,7 @@ const slides: SlideData[] = [
     category: "Real Estate Media",
     title: "Real Estate Image Editing & Floor Plans",
     description:
-      "Transform MLS listings into magazine-grade visuals. Overnight HDR exposure blending, day-to-dusk virtual twilight, 360 tours, and precision 2D/3D floor plans with 12–24h turnaround.",
+      "Transform MLS listings into magazine-grade visuals with HDR exposure blending, day-to-dusk twilight, virtual staging, window masking, and precision 2D/3D floor plans.",
     link: "/real-estate",
     alt: "Real Estate Image Editing Services",
   },
@@ -84,25 +85,15 @@ export interface HeroSliderProps {
   };
 }
 
-const defaultTrustBadges: HeroTrustBadge[] = [
-  { icon: "fa-solid fa-bolt", text: "12–24h Rush Turnaround" },
-  { icon: "fa-solid fa-shield-halved", text: "Bilateral NDA" },
-  { icon: "fa-solid fa-users", text: "50+ Adobe Certified Artists" },
-];
-
 export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfig }) => {
   const activeSlides = initialSlides && initialSlides.length > 0 ? initialSlides : slides;
-  const primaryCtaText = heroConfig?.primaryCtaText || "Claim 5 Free Edits";
+  const primaryCtaText = heroConfig?.primaryCtaText || COMPANY_FACTS.samplePolicy.ctaLabel;
   const primaryCtaLink = heroConfig?.primaryCtaLink || "/contact-us";
   const primaryCtaIcon = heroConfig?.primaryCtaIcon || "fa-solid fa-arrow-right";
   const secondaryCtaText = heroConfig?.secondaryCtaText || "Explore Services";
   const rawEffect = heroConfig?.transitionEffect as string | undefined;
   const transitionEffect: HeroTransitionEffect =
     rawEffect === "slide" || rawEffect === "coverflow" ? rawEffect : "creative";
-  const trustBadges =
-    heroConfig?.trustBadges && heroConfig.trustBadges.length > 0
-      ? heroConfig.trustBadges
-      : defaultTrustBadges;
 
   return (
     <div className="relative overflow-hidden w-full bg-[#160819]">
@@ -155,12 +146,12 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
             slides[index % slides.length]?.image || "/images/homepage/banner-1.webp";
           return (
             <SwiperSlide key={slide.id || index}>
-              <div className="relative overflow-hidden w-full min-h-[560px] h-auto sm:h-[84dvh] sm:min-h-[620px] lg:h-[90dvh] lg:min-h-[680px]">
+              <div className="relative overflow-hidden w-full min-h-[540px] h-[78dvh] sm:h-[80dvh] sm:min-h-[580px] lg:h-[82dvh] lg:min-h-[620px] max-h-[780px] flex items-center">
                 {/* Background Image with Ken Burns zoom */}
                 <img
                   src={slide.image || fallbackBanner}
                   alt={slide.alt || "Banner"}
-                  className="slide-img no-reveal absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+                  className="slide-img no-reveal absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700"
                   onError={(e) => {
                     const target = e.currentTarget;
                     if (target.src !== fallbackBanner && !target.src.endsWith(fallbackBanner)) {
@@ -170,10 +161,10 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
                 />
 
                 {/* Cinematic Vignette & Ambient Gradient Overlays */}
-                <div className="absolute inset-0 bg-gradient-to-r from-[#160819]/95 via-[#240F29]/80 to-[#160819]/25 pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#160819]/90 via-transparent to-[#160819]/40 pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#160819]/92 via-[#240F29]/68 to-[#160819]/20 pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#160819]/88 via-transparent to-[#160819]/45 pointer-events-none" />
                 <div
-                  className="absolute inset-0 opacity-[0.06] pointer-events-none"
+                  className="absolute inset-0 opacity-[0.05] pointer-events-none"
                   style={{
                     backgroundImage:
                       "linear-gradient(to right, rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.2) 1px, transparent 1px)",
@@ -182,10 +173,17 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
                 />
 
                 {/* Content Container */}
-                <div className="relative z-20 h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-start sm:items-center justify-between">
-                  <div className="w-full max-w-xl lg:max-w-2xl pt-28 pb-24 sm:pt-36 sm:pb-36 lg:pt-40 lg:pb-36">
+                <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-20 sm:pt-24 sm:pb-24">
+                  <div className="w-full max-w-xl lg:max-w-2xl">
+                    {slide.category && (
+                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 backdrop-blur-md text-[11px] font-bold uppercase tracking-widest text-[#E9D5FF] mb-4">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D8B4FE]" />
+                        <span>{slide.category}</span>
+                      </div>
+                    )}
+
                     {/* Headline */}
-                    <h1 className="font-display text-[1.75rem] sm:text-4xl md:text-5xl lg:text-[3.65rem] font-extrabold text-white tracking-tight leading-[1.1] sm:leading-[1.08] mb-3.5 sm:mb-4 drop-shadow-md">
+                    <h1 className="font-display text-[1.85rem] sm:text-4xl md:text-5xl lg:text-[3.4rem] font-extrabold text-white tracking-tight leading-[1.1] sm:leading-[1.08] mb-3.5 sm:mb-4 drop-shadow-md">
                       {slide.title}
                     </h1>
 
@@ -195,7 +193,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
                     </p>
 
                     {/* CTA Button Group */}
-                    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-4 mb-6 sm:mb-8">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-4">
                       <Link
                         href={primaryCtaLink}
                         className="inline-flex items-center justify-center gap-2.5 px-5 sm:px-7 py-3.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white rounded-xl bg-gradient-to-r from-[#331638] via-[#4A2052] to-[#6B3278] border border-white/25 shadow-xl shadow-[#331638]/40 hover:shadow-[#331638]/65 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
@@ -211,19 +209,6 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
                       >
                         <span>{secondaryCtaText}</span>
                       </Link>
-                    </div>
-
-                    {/* Trust Badges */}
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-4 border-t border-white/15 text-[11px] sm:text-xs font-semibold text-slate-200">
-                      {trustBadges.map((tb, tbIdx) => (
-                        <div
-                          key={tbIdx}
-                          className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-white/[0.07] border border-white/15 backdrop-blur-sm"
-                        >
-                          <i className={`${normalizeFaIcon(tb.icon, "fa-solid fa-circle-check")} text-[#E9D5FF] text-[10px] sm:text-[11px]`} />
-                          <span>{tb.text}</span>
-                        </div>
-                      ))}
                     </div>
                   </div>
                 </div>

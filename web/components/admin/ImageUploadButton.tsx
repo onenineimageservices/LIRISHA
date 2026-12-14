@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { uploadToSupabaseStorage } from "@/lib/supabase/client";
+import { uploadToCloudinary } from "@/lib/cloudinary/client";
 
 interface ImageUploadButtonProps {
   currentValue?: string;
@@ -16,7 +16,7 @@ export const ImageUploadButton: React.FC<ImageUploadButtonProps> = ({
   currentValue = "",
   onUploadSuccess,
   folder = "photos",
-  label = "Upload to Supabase",
+  label = "Upload Image",
   buttonText,
   className = "",
 }) => {
@@ -32,7 +32,7 @@ export const ImageUploadButton: React.FC<ImageUploadButtonProps> = ({
     setUploading(true);
     setError(null);
 
-    const res = await uploadToSupabaseStorage(file, folder);
+    const res = await uploadToCloudinary(file, folder, "admin");
     setUploading(false);
 
     if (res.error) {

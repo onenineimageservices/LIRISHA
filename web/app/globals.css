@@ -1240,7 +1240,7 @@ img { vertical-align: middle; border-style: none; }
   width: auto !important;
   height: auto !important;
   top: auto !important;
-  bottom: 84px !important;
+  bottom: 62px !important;
   left: 50% !important;
   right: auto !important;
   transform: translateX(-50%) !important;
@@ -1896,5 +1896,31 @@ footer a:hover { color: #E9D5FF; }
   .banner-title-block h1 {
     font-size: 3rem !important;
     line-height: 3.35rem !important;
+  }
+}
+
+/* Seamless Studio Craft Marquee */
+@keyframes studio-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-studio-marquee {
+  display: flex;
+  width: max-content;
+  animation: studio-marquee-scroll 34s linear infinite;
+}
+
+.animate-studio-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-studio-marquee {
+    animation: none;
   }
 }

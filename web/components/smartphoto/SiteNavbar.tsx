@@ -7,21 +7,27 @@ import { useSettings } from '@/context/SettingsContext';
 import { ServiceCategory } from '@/types/content';
 import { getServices } from '@/lib/api/content';
 import { normalizeFaIcon } from '@/lib/icons';
+import { COMPANY_FACTS } from '@/constants/companyFacts';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 
 export interface SiteNavbarProps {
   initialServices?: ServiceCategory[];
 }
 
-export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) => {
+export const SiteNavbar: React.FC<SiteNavbarProps> = ({
+  initialServices = [],
+}) => {
   const { getSettingValue } = useSettings();
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<'services' | null>(null);
   const [activeServiceTab, setActiveServiceTab] = useState<string>(
-    initialServices.length > 0 ? initialServices[0].id : ''
+    initialServices.length > 0 ? initialServices[0].id : '',
   );
-  const [mobileExpandedCat, setMobileExpandedCat] = useState<string | null>(null);
+  const [mobileExpandedCat, setMobileExpandedCat] = useState<string | null>(
+    null,
+  );
   const [services, setServices] = useState<ServiceCategory[]>(initialServices);
   const dropdownTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -31,6 +37,10 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
       ? rawLogo
       : '/images/lirisha-logo-header.png';
   const siteName = getSettingValue('site_name', 'One Nine');
+  const whatsappHref = buildWhatsAppUrl(
+    "Hi One Nine team, I'd like to start my 5 free sample edits.",
+    getSettingValue('contact_whatsapp', COMPANY_FACTS.contact.whatsappNumber),
+  );
 
   const isTransparentTop = !isScrolled && activeDropdown === null && !isOpen;
 
@@ -64,7 +74,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
               setActiveServiceTab((prev) =>
                 prev && data.some((s) => s.id === prev || s.slug === prev)
                   ? prev
-                  : data[0].id
+                  : data[0].id,
               );
             }
           }
@@ -79,8 +89,8 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
     const handleCmsUpdate = (e: any) => {
       if (!e.detail || e.detail.type === 'services') {
         if (initialServices.length === 0) {
-      fetchServices();
-    }
+          fetchServices();
+        }
       }
     };
 
@@ -118,15 +128,73 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
     setMobileExpandedCat(null);
   };
 
+  const showCurvedScrolledHeader =
+    isScrolled && activeDropdown === null && !isOpen;
+
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 w-full !p-0 !m-0 transition-all duration-300 ${
-        isScrolled || activeDropdown !== null || isOpen
-          ? '!bg-white/95 backdrop-blur-xl !border-b !border-[#E5DCE8] shadow-[0_4px_24px_-4px_rgba(51,22,56,0.08)]'
-          : '!bg-gradient-to-b from-[#160819]/75 via-[#160819]/30 to-transparent !border-b !border-white/10 shadow-none'
+        showCurvedScrolledHeader
+          ? '!bg-transparent !border-b-0 shadow-none'
+          : isScrolled || activeDropdown !== null || isOpen
+            ? '!bg-white/95 backdrop-blur-xl !border-b !border-[#E5DCE8] shadow-[0_4px_24px_-4px_rgba(51,22,56,0.08)]'
+            : '!bg-gradient-to-b from-[#160819]/75 via-[#160819]/30 to-transparent !border-b-0 shadow-none'
       }`}>
+      {/* Hidden SVG clipPath definition matching HeroSectionBlend's concave lens curve */}
+      <svg
+        width="0"
+        height="0"
+        className="absolute pointer-events-none"
+        aria-hidden="true">
+        <defs>
+          <clipPath id="navbar-lens-curve" clipPathUnits="objectBoundingBox">
+            <path d="M 0,0 L 1,0 L 1,0.80 Q 0.5,1 0,0.80 Z" />
+          </clipPath>
+        </defs>
+      </svg>
+
+      {/* Curved White Glass Backdrop with Luminous Violet Rim when scrolled */}
+      {showCurvedScrolledHeader && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -bottom-5 sm:-bottom-6 -z-10 drop-shadow-[0_8px_22px_rgba(51,22,56,0.10)]">
+          <div
+            className="w-full h-full bg-white/95 backdrop-blur-xl"
+            style={{
+              clipPath: 'url(#navbar-lens-curve)',
+              WebkitClipPath: 'url(#navbar-lens-curve)',
+            }}
+          />
+          <svg
+            viewBox="0 0 1440 28"
+            preserveAspectRatio="none"
+            className="absolute inset-x-0 bottom-0 w-full h-[20%] block">
+            <defs>
+              <linearGradient
+                id="navbar-rim-glow"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="0%">
+                <stop offset="0%" stopColor="#E5DCE8" stopOpacity="0.85" />
+                <stop offset="22%" stopColor="#9333EA" stopOpacity="0.45" />
+                <stop offset="50%" stopColor="#C084FC" stopOpacity="0.9" />
+                <stop offset="78%" stopColor="#9333EA" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#E5DCE8" stopOpacity="0.85" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0,0 Q720,28 1440,0"
+              fill="none"
+              stroke="url(#navbar-rim-glow)"
+              strokeWidth="1.75"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </div>
+      )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] h-[82px] sm:h-[98px] lg:h-[106px] gap-3 sm:gap-4">
+        <div className="flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] h-[76px] sm:h-[84px] lg:h-[88px] gap-3 sm:gap-4">
           {/* Logo & Brand */}
           <div className="flex items-center shrink-0 lg:justify-self-start min-w-0">
             <Link
@@ -137,7 +205,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
               <img
                 src={isTransparentTop ? '/images/logo-white.png?v=2' : logoUrl}
                 alt={siteName}
-                className="h-[70px] sm:h-[84px] lg:h-[90px] w-auto max-w-[240px] sm:max-w-[340px] lg:max-w-[380px] object-contain transition-all duration-300"
+                className="h-[56px] sm:h-[66px] lg:h-[72px] w-auto max-w-[220px] sm:max-w-[300px] lg:max-w-[340px] object-contain transition-all duration-300"
                 onError={(e) => {
                   const target = e.currentTarget;
                   if (target.src !== '/images/lirisha-logo-header.png') {
@@ -171,8 +239,8 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                       ? 'text-white bg-white/15 backdrop-blur-sm after:content-[""] after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-5 after:h-0.5 after:rounded-full after:bg-[#D8B4FE]'
                       : 'text-[#331638] bg-[#F7F1F8]'
                     : isTransparentTop
-                    ? 'text-white/95 hover:text-white hover:bg-white/10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]'
-                    : 'text-[#1B0B1E] hover:text-[#331638] hover:bg-[#FAF5FB]'
+                      ? 'text-white/95 hover:text-white hover:bg-white/10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]'
+                      : 'text-[#1B0B1E] hover:text-[#331638] hover:bg-[#FAF5FB]'
                 }`}
                 onClick={() =>
                   setActiveDropdown(
@@ -186,8 +254,8 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                     activeDropdown === 'services'
                       ? 'rotate-180 text-[#331638]'
                       : isTransparentTop
-                      ? 'text-white/80'
-                      : 'text-[#5C4D61]'
+                        ? 'text-white/80'
+                        : 'text-[#5C4D61]'
                   }`}
                 />
               </button>
@@ -242,8 +310,8 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                             srv.slug === 'wedding-photo-post-processing'
                               ? '/wedding-photo-post-processing'
                               : srv.slug?.startsWith('/')
-                              ? srv.slug
-                              : `/${srv.slug || srv.id}`;
+                                ? srv.slug
+                                : `/${srv.slug || srv.id}`;
                           const subCount = srv.subServices?.length || 0;
 
                           return (
@@ -267,7 +335,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                                   <i
                                     className={`${normalizeFaIcon(
                                       srv.iconClass,
-                                      'fa-solid fa-wand-magic-sparkles'
+                                      'fa-solid fa-wand-magic-sparkles',
                                     )} ${
                                       isSelected
                                         ? 'text-[#E9D5FF]'
@@ -286,7 +354,9 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                                   </span>
                                   <span
                                     className={`text-[10.5px] block truncate ${
-                                      isSelected ? 'text-[#D7C8DB]' : 'text-[#6B5B70]'
+                                      isSelected
+                                        ? 'text-[#D7C8DB]'
+                                        : 'text-[#6B5B70]'
                                     }`}>
                                     {subCount > 0
                                       ? `${subCount} Specialties`
@@ -313,7 +383,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                             services.find(
                               (s) =>
                                 s.id === activeServiceTab ||
-                                s.slug === activeServiceTab
+                                s.slug === activeServiceTab,
                             ) || services[0];
                           if (!selectedSrv) {
                             return (
@@ -328,8 +398,8 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                             selectedSrv.slug === 'wedding-photo-post-processing'
                               ? '/wedding-photo-post-processing'
                               : selectedSrv.slug?.startsWith('/')
-                              ? selectedSrv.slug
-                              : `/${selectedSrv.slug || selectedSrv.id}`;
+                                ? selectedSrv.slug
+                                : `/${selectedSrv.slug || selectedSrv.id}`;
                           const subList = selectedSrv.subServices || [];
                           const useThreeCols = subList.length > 6;
 
@@ -342,7 +412,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                                     <i
                                       className={`${normalizeFaIcon(
                                         selectedSrv.iconClass,
-                                        'fa-solid fa-wand-magic-sparkles'
+                                        'fa-solid fa-wand-magic-sparkles',
                                       )} text-white`}
                                     />
                                   </div>
@@ -358,7 +428,9 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                                       )}
                                     </div>
                                     <p className="text-xs text-[#5C4D61] leading-relaxed line-clamp-2 !mb-0">
-                                      {selectedSrv.tagline || selectedSrv.shortDesc || selectedSrv.fullDesc}
+                                      {selectedSrv.tagline ||
+                                        selectedSrv.shortDesc ||
+                                        selectedSrv.fullDesc}
                                     </p>
                                   </div>
                                 </div>
@@ -380,30 +452,39 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                                   </div>
                                   <div
                                     className={`grid gap-x-2 gap-y-1 ${
-                                      useThreeCols ? 'grid-cols-3' : 'grid-cols-2'
+                                      useThreeCols
+                                        ? 'grid-cols-3'
+                                        : 'grid-cols-2'
                                     }`}>
-                                    {subList.slice(0, 15).map((sub: any, sIdx: number) => {
-                                      const subTitle =
-                                        typeof sub === 'string'
-                                          ? sub
-                                          : sub.name || sub.title;
-                                      const rawSubLink =
-                                        typeof sub === 'object' && sub.link
-                                          ? sub.link.replace(/\.php$/, '')
-                                          : typeof sub === 'object' && (sub.slug || sub.id)
-                                          ? `${targetLink}/${sub.slug || sub.id}`
-                                          : targetLink;
-                                      return (
-                                        <Link
-                                          key={sIdx}
-                                          href={rawSubLink}
-                                          onClick={() => setActiveDropdown(null)}
-                                          className="group/sub text-[12px] text-[#3A2B3F] hover:text-[#331638] hover:bg-[#FAF5FB] flex items-center gap-2 py-1.5 px-2 rounded-lg transition-colors min-w-0">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-[#331638]/40 group-hover/sub:bg-[#331638] shrink-0 transition-colors" />
-                                          <span className="truncate font-medium">{subTitle}</span>
-                                        </Link>
-                                      );
-                                    })}
+                                    {subList
+                                      .slice(0, 15)
+                                      .map((sub: any, sIdx: number) => {
+                                        const subTitle =
+                                          typeof sub === 'string'
+                                            ? sub
+                                            : sub.name || sub.title;
+                                        const rawSubLink =
+                                          typeof sub === 'object' && sub.link
+                                            ? sub.link.replace(/\.php$/, '')
+                                            : typeof sub === 'object' &&
+                                                (sub.slug || sub.id)
+                                              ? `${targetLink}/${sub.slug || sub.id}`
+                                              : targetLink;
+                                        return (
+                                          <Link
+                                            key={sIdx}
+                                            href={rawSubLink}
+                                            onClick={() =>
+                                              setActiveDropdown(null)
+                                            }
+                                            className="group/sub text-[12px] text-[#3A2B3F] hover:text-[#331638] hover:bg-[#FAF5FB] flex items-center gap-2 py-1.5 px-2 rounded-lg transition-colors min-w-0">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[#331638]/40 group-hover/sub:bg-[#331638] shrink-0 transition-colors" />
+                                            <span className="truncate font-medium">
+                                              {subTitle}
+                                            </span>
+                                          </Link>
+                                        );
+                                      })}
                                   </div>
                                 </div>
                               )}
@@ -415,15 +496,15 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B5B70] mr-1">
                                       Formats:
                                     </span>
-                                    {selectedSrv.deliverables.slice(0, 3).map(
-                                      (del: string, dIdx: number) => (
+                                    {selectedSrv.deliverables
+                                      .slice(0, 3)
+                                      .map((del: string, dIdx: number) => (
                                         <span
                                           key={dIdx}
                                           className="text-[11px] font-medium bg-[#FAF8FB] text-[#5C4D61] px-2.5 py-0.5 rounded-md border border-[#E5DCE8]">
                                           ✓ {del}
                                         </span>
-                                      ),
-                                    )}
+                                      ))}
                                   </div>
                                 )}
                             </div>
@@ -443,7 +524,8 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                           Try Before You Commit:
                         </span>
                         <span className="text-[#D7C8DB] hidden sm:inline">
-                          Test our speed &amp; quality with up to 5 free trial images.
+                          Test our speed &amp; quality with up to 5 free trial
+                          images.
                         </span>
                       </div>
                       <Link
@@ -474,8 +556,8 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                       ? 'text-white bg-white/15 backdrop-blur-sm after:content-[""] after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-5 after:h-0.5 after:rounded-full after:bg-[#D8B4FE]'
                       : 'text-[#331638] bg-[#F7F1F8]'
                     : isTransparentTop
-                    ? 'text-white/95 hover:text-white hover:bg-white/10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]'
-                    : 'text-[#1B0B1E] hover:text-[#331638] hover:bg-[#FAF5FB]'
+                      ? 'text-white/95 hover:text-white hover:bg-white/10 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]'
+                      : 'text-[#1B0B1E] hover:text-[#331638] hover:bg-[#FAF5FB]'
                 }`}>
                 {item.label}
               </Link>
@@ -491,21 +573,21 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                   ? 'bg-white/15 hover:bg-white text-white hover:text-[#331638] border border-white/35 backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.18)]'
                   : 'bg-[#331638] hover:bg-[#4A2052] text-white shadow-md shadow-[#331638]/20 hover:shadow-lg hover:shadow-[#331638]/30'
               }`}>
-              <span>Get Free Quote</span>
+              <span>Free Trial </span>
               <i className="fa-solid fa-arrow-right text-[10px] transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
 
           {/* Mobile Menu Hamburger Button */}
-          <div className="flex lg:hidden items-center gap-2.5">
+          <div className="flex lg:hidden items-center gap-2">
             <Link
               href="/contact-us"
-              className={`hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap ${
+              className={`inline-flex items-center gap-1 px-3 sm:px-4 py-2 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap ${
                 isTransparentTop
                   ? 'bg-white/15 hover:bg-white text-white hover:text-[#331638] border border-white/35 backdrop-blur-md'
                   : 'text-white bg-[#331638] shadow-md shadow-[#331638]/25'
               }`}>
-              <span>Free Quote</span>
+              <span>Free Trial</span>
             </Link>
 
             <button
@@ -549,11 +631,12 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
               {/* Backend Services Mobile Accordions */}
               {services.map((srv) => {
                 const targetLink =
-                  srv.id === 'wedding' || srv.slug === 'wedding-photo-post-processing'
+                  srv.id === 'wedding' ||
+                  srv.slug === 'wedding-photo-post-processing'
                     ? '/wedding-photo-post-processing'
                     : srv.slug?.startsWith('/')
-                    ? srv.slug
-                    : `/${srv.slug || srv.id}`;
+                      ? srv.slug
+                      : `/${srv.slug || srv.id}`;
                 const subList = srv.subServices || [];
                 const isExpanded = mobileExpandedCat === srv.id;
 
@@ -599,8 +682,8 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
                             typeof sub === 'object' && sub.link
                               ? sub.link.replace(/\.php$/, '')
                               : typeof sub === 'object' && (sub.slug || sub.id)
-                              ? `${targetLink}/${sub.slug || sub.id}`
-                              : targetLink;
+                                ? `${targetLink}/${sub.slug || sub.id}`
+                                : targetLink;
                           return (
                             <Link
                               key={sIdx}
@@ -618,50 +701,59 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({ initialServices = [] }) 
               })}
             </div>
 
-              {/* Standard Links */}
-              <div className="pt-2 border-t border-slate-100">
-                <Link
-                  href="/sample-images"
-                  onClick={closeMobileMenu}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                  <span>Portfolio</span>
-                  <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
-                </Link>
+            {/* Standard Links */}
+            <div className="pt-2 border-t border-slate-100">
+              <Link
+                href="/sample-images"
+                onClick={closeMobileMenu}
+                className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                <span>Portfolio</span>
+                <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
+              </Link>
 
-                <Link
-                  href="/pricing"
-                  onClick={closeMobileMenu}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                  <span>Pricing</span>
-                  <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
-                </Link>
+              <Link
+                href="/pricing"
+                onClick={closeMobileMenu}
+                className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                <span>Pricing</span>
+                <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
+              </Link>
 
-                <Link
-                  href="/about-us"
-                  onClick={closeMobileMenu}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                  <span>About Us</span>
-                  <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
-                </Link>
+              <Link
+                href="/about-us"
+                onClick={closeMobileMenu}
+                className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                <span>About Us</span>
+                <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
+              </Link>
 
-                <Link
-                  href="/contact-us"
-                  onClick={closeMobileMenu}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                  <span>Contact Us</span>
-                  <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
-                </Link>
-              </div>
+              <Link
+                href="/contact-us"
+                onClick={closeMobileMenu}
+                className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                <span>Contact Us</span>
+                <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
+              </Link>
+            </div>
 
             {/* Mobile Contact & Actions */}
-            <div className="pt-4 border-t border-slate-200/80 space-y-3">
+            <div className="pt-4 border-t border-slate-200/80 space-y-2.5">
               <Link
                 href="/contact-us"
                 onClick={closeMobileMenu}
                 className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-gradient-to-r from-[#331638] via-[#4A2052] to-[#6B3278] text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-[#331638]/25">
-                <span>Get Free Quote &amp; 5 Free Edits</span>
+                <span>Start Free Trial &bull; 5 Free Edits</span>
                 <i className="fa-solid fa-arrow-right text-xs" />
               </Link>
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={closeMobileMenu}
+                className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider">
+                <i className="fa-brands fa-whatsapp text-sm" />
+                <span>Chat on WhatsApp</span>
+              </a>
             </div>
           </div>
         </div>
