@@ -180,13 +180,6 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
                 {/* Content Container */}
                 <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 pt-0 pb-14 sm:-mt-8 md:mt-0 md:pt-36 md:pb-24 lg:pt-40 lg:pb-24">
                   <div className="w-full max-w-xl lg:max-w-3xl">
-                    {slide.category && (
-                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 backdrop-blur-md text-[11px] font-bold uppercase tracking-widest text-[#E9D5FF] mb-2.5 md:mb-4">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#D8B4FE]" />
-                        <span>{slide.category}</span>
-                      </div>
-                    )}
-
                     {/* Headline */}
                     <h1 className="font-display text-[1.75rem] sm:text-[2.65rem] md:text-[3.35rem] lg:text-[4rem] font-extrabold text-white tracking-tight leading-[1.14] sm:leading-[1.08] mb-2.5 md:mb-4 drop-shadow-md">
                       {slide.title}
