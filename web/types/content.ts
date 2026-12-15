@@ -97,6 +97,16 @@ export interface GalleryTab {
   displayOrder?: number;
 }
 
+export interface Portfolio360TabConfig {
+  enabled: boolean;
+  tabLabel: string;
+  tabIcon: string;
+  heading?: string;
+  subtitle?: string;
+  autoRotate?: boolean;
+  mappedCategoryIds: Record<string, boolean>;
+}
+
 export interface PageHero {
   title?: string;
   tagline?: string;

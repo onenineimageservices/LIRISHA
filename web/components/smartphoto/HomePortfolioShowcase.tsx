@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ImageComparisonSlider } from "./ImageComparisonSlider";
+import { Panorama360Viewer } from "./Panorama360Viewer";
 
 export interface FeaturedPortfolioItem {
   id: string;
@@ -15,6 +16,7 @@ export interface FeaturedPortfolioItem {
   afterAlt: string;
   serviceHref: string;
   iconClass: string;
+  viewMode?: "comparison" | "360";
 }
 
 const FEATURED_COMPARISONS: FeaturedPortfolioItem[] = [
@@ -98,6 +100,20 @@ const FEATURED_COMPARISONS: FeaturedPortfolioItem[] = [
     serviceHref: "/real-estate/perspective-correction",
     iconClass: "fa-solid fa-crop-simple",
   },
+  {
+    id: "360-virtual-staging",
+    category: "360° Virtual Staging",
+    title: "360° Before & After Virtual Staging",
+    summary:
+      "Inspect vacant vs. furnished 360° panoramas side-by-side with synchronized rotation and zoom—drag to look around, toggle Sync, or launch fullscreen.",
+    beforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg",
+    afterSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg",
+    beforeAlt: "Empty bedroom 360 panorama before virtual staging",
+    afterAlt: "Furnished modern bedroom 360 panorama after virtual staging",
+    serviceHref: "/real-estate/360-virtual-staging",
+    iconClass: "fa-solid fa-street-view",
+    viewMode: "360",
+  },
 ];
 
 export const HomePortfolioShowcase: React.FC = () => {
@@ -109,12 +125,13 @@ export const HomePortfolioShowcase: React.FC = () => {
       : FEATURED_COMPARISONS.filter((item) => item.id === selectedId);
 
   const isSpotlight = visibleItems.length === 1;
+  const is360Spotlight = isSpotlight && visibleItems[0]?.viewMode === "360";
 
   return (
     <section
       id="before-after-portfolio"
       aria-labelledby="home-portfolio-heading"
-      className="py-12 sm:py-16 lg:py-24 bg-[#FAF8FB] border-y border-[#E5DCE8]/80 relative overflow-hidden"
+      className="py-12 sm:py-16 lg:py-24 bg-white border-y border-[#E5DCE8]/80 relative overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Section Header */}
@@ -135,7 +152,7 @@ export const HomePortfolioShowcase: React.FC = () => {
               </span>
             </h2>
             <p className="text-sm sm:text-base text-[#5C4D61] mt-2.5 max-w-xl leading-relaxed mb-0">
-              Drag any slider across our core real estate post-production specialties—from HDR blending and virtual staging to window masking and perspective correction.
+              Drag any slider across our core post-production specialties—from HDR blending and virtual staging to window masking, perspective correction, and 360° Before &amp; After panoramas.
             </p>
           </div>
 
@@ -174,7 +191,7 @@ export const HomePortfolioShowcase: React.FC = () => {
             }`}
           >
             <i className="fa-solid fa-grip text-[11px]" />
-            <span>All 6 Specialties</span>
+            <span>All {FEATURED_COMPARISONS.length} Specialties</span>
           </button>
 
           {FEATURED_COMPARISONS.map((item) => {
@@ -202,65 +219,103 @@ export const HomePortfolioShowcase: React.FC = () => {
         {/* Interactive Comparison Grid */}
         <div
           className={
-            isSpotlight
-              ? "max-w-3xl mx-auto"
-              : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-7"
+            is360Spotlight
+              ? "w-full"
+              : isSpotlight
+                ? "max-w-3xl mx-auto"
+                : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-7"
           }
         >
-          {visibleItems.map((item) => (
-            <article
-              key={item.id}
-              className="group bg-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-[#E2DAE6] shadow-[0_8px_28px_-12px_rgba(27,11,30,0.10)] hover:shadow-[0_20px_44px_-14px_rgba(51,22,56,0.18)] hover:border-[#331638]/45 transition-all duration-300 flex flex-col"
-            >
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF8FB] text-[#331638] border border-[#E5DCE8] text-[11px] font-bold">
-                  <i className={`${item.iconClass} text-[10px]`} />
-                  <span>{item.category}</span>
-                </span>
-                <span className="text-[11px] font-semibold text-[#6B5B70]">
-                  ⇄ Drag to Compare
-                </span>
-              </div>
-
-              <div className="w-full mb-4 rounded-2xl overflow-hidden border border-[#E5DCE8]">
-                <ImageComparisonSlider
-                  beforeSrc={item.beforeSrc}
-                  afterSrc={item.afterSrc}
-                  beforeAlt={item.beforeAlt}
-                  afterAlt={item.afterAlt}
-                  beforeLabel="BEFORE"
-                  afterLabel="AFTER"
-                />
-              </div>
-
-              <div className="flex-1 flex flex-col justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-base sm:text-lg font-extrabold text-[#1B0B1E] group-hover:text-[#331638] tracking-tight mb-1.5 transition-colors">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs sm:text-[13px] text-[#5C4D61] leading-relaxed mb-0">
-                    {item.summary}
-                  </p>
+          {visibleItems.map((item) => {
+            const is360 = item.viewMode === "360";
+            return (
+              <article
+                key={item.id}
+                className={`group bg-[#FAF8FB] p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-[#E2DAE6] shadow-[0_8px_28px_-12px_rgba(27,11,30,0.10)] hover:shadow-[0_20px_44px_-14px_rgba(51,22,56,0.18)] hover:border-[#331638]/45 transition-all duration-300 flex flex-col ${
+                  is360 && !isSpotlight ? "md:col-span-2 lg:col-span-3" : ""
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-[#331638] border border-[#E5DCE8] text-[11px] font-bold">
+                      <i className={`${item.iconClass} text-[10px]`} />
+                      <span>{item.category}</span>
+                    </span>
+                    {is360 && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
+                        <i className="fa-solid fa-link text-[9px]" />
+                        <span>Synced Before &amp; After 360°</span>
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#6B5B70]">
+                    {is360 ? "360° Drag, Zoom & Sync" : "⇄ Drag to Compare"}
+                  </span>
                 </div>
 
-                <div className="pt-3 border-t border-[#EFE9F2] flex items-center justify-between gap-2">
-                  <Link
-                    href={item.serviceHref}
-                    className="text-xs font-bold uppercase tracking-wider text-[#331638] hover:text-[#4A2052] inline-flex items-center gap-1.5"
-                  >
-                    <span>Explore {item.category}</span>
-                    <i className="fa-solid fa-arrow-right text-[10px] transition-transform duration-200 group-hover:translate-x-1" />
-                  </Link>
-                  <Link
-                    href="/contact-us"
-                    className="text-[11px] font-bold text-[#6B3278] hover:underline whitespace-nowrap"
-                  >
-                    Free Sample
-                  </Link>
+                <div className="w-full mb-4 rounded-2xl overflow-hidden border border-[#E5DCE8]">
+                  {is360 ? (
+                    <Panorama360Viewer
+                      src={item.afterSrc}
+                      beforeSrc={item.beforeSrc}
+                      title={item.title}
+                      heightClass="h-[320px] sm:h-[400px] lg:h-[460px]"
+                      autoRotate={true}
+                    />
+                  ) : (
+                    <ImageComparisonSlider
+                      beforeSrc={item.beforeSrc}
+                      afterSrc={item.afterSrc}
+                      beforeAlt={item.beforeAlt}
+                      afterAlt={item.afterAlt}
+                      beforeLabel="BEFORE"
+                      afterLabel="AFTER"
+                    />
+                  )}
                 </div>
-              </div>
-            </article>
-          ))}
+
+                <div className="flex-1 flex flex-col justify-between gap-3">
+                  <div className={is360 ? "flex flex-col lg:flex-row lg:items-center justify-between gap-2" : ""}>
+                    <div>
+                      <h3 className="font-display text-base sm:text-lg font-extrabold text-[#1B0B1E] group-hover:text-[#331638] tracking-tight mb-1.5 transition-colors">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs sm:text-[13px] text-[#5C4D61] leading-relaxed mb-0 max-w-3xl">
+                        {item.summary}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#EFE9F2] flex flex-wrap items-center justify-between gap-3">
+                    <Link
+                      href={item.serviceHref}
+                      className="text-xs font-bold uppercase tracking-wider text-[#331638] hover:text-[#4A2052] inline-flex items-center gap-1.5"
+                    >
+                      <span>Explore {item.category}</span>
+                      <i className="fa-solid fa-arrow-right text-[10px] transition-transform duration-200 group-hover:translate-x-1" />
+                    </Link>
+                    <div className="flex items-center gap-4">
+                      {is360 && (
+                        <Link
+                          href="/sample-images?tab=360"
+                          className="text-[11px] font-bold text-[#331638] hover:underline whitespace-nowrap inline-flex items-center gap-1"
+                        >
+                          <span>More 360° Scenes</span>
+                          <i className="fa-solid fa-arrow-right text-[9px]" />
+                        </Link>
+                      )}
+                      <Link
+                        href="/contact-us"
+                        className="text-[11px] font-bold text-[#6B3278] hover:underline whitespace-nowrap"
+                      >
+                        Free Sample
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

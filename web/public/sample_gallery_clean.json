@@ -73,7 +73,10 @@
         "beforeSrc": "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525.jpg",
         "afterSrc": "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525_panoa.jpg",
         "beforeAlt": "Raw 360 Panorama Capture",
-        "afterAlt": "Stitched & Balanced 360 Panorama"
+        "afterAlt": "Stitched & Balanced 360 Panorama",
+        "viewMode": "360",
+        "panoramaBeforeSrc": "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525.jpg",
+        "panoramaSrc": "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525_panoa.jpg"
       },
       {
         "id": "re-10",

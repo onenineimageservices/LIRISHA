@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { GalleryTab, PageContent } from "@/types/content";
 import { getGalleryTabs, getPageContent } from "@/lib/api/content";
@@ -12,6 +12,12 @@ import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
+import {
+  PORTFOLIO_360_TAB_ID,
+  parsePortfolio360Config,
+  getMapped360Items,
+  get360ItemsForTab,
+} from "@/lib/portfolio360";
 
 interface PortfolioGalleryProps {
   initialTabs?: GalleryTab[];
@@ -50,6 +56,21 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
   const [activeTabId, setActiveTabId] = useState<string>(
     initialTabs && initialTabs.length > 0 ? initialTabs[0].id : "tab-sm1"
   );
+  const [selected360CategoryId, setSelected360CategoryId] = useState<string>("all");
+  const [selected360SceneId, setSelected360SceneId] = useState<string>("");
+  const viewerStageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const requestedTab = params.get("tab")?.trim();
+    if (!requestedTab) return;
+    if (requestedTab === "360" || requestedTab === PORTFOLIO_360_TAB_ID) {
+      setActiveTabId(PORTFOLIO_360_TAB_ID);
+    } else if (tabs.some((t) => t.id === requestedTab)) {
+      setActiveTabId(requestedTab);
+    }
+  }, [tabs]);
 
   useEffect(() => {
     let isMounted = true;
@@ -68,7 +89,9 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
           if (isMounted && data && data.length > 0) {
             setTabs(data);
             setActiveTabId((prev) =>
-              prev && data.some((t) => t.id === prev) ? prev : data[0].id
+              prev === PORTFOLIO_360_TAB_ID || (prev && data.some((t) => t.id === prev))
+                ? prev
+                : data[0].id
             );
           } else {
             try {
@@ -114,6 +137,56 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
       window.removeEventListener("lirisha_cms_update", handleCmsUpdate);
     };
   }, [initialTabs, initialPage]);
+
+  const tab360Config = useMemo(() => parsePortfolio360Config(pageData), [pageData]);
+  const show360Tab = tab360Config.enabled !== false;
+
+  const { mappedTabs: mapped360Tabs, items: all360Items } = useMemo(
+    () => getMapped360Items(tabs, tab360Config),
+    [tabs, tab360Config]
+  );
+
+  const is360TabActive = show360Tab && activeTabId === PORTFOLIO_360_TAB_ID;
+
+  const filtered360Items = useMemo(() => {
+    if (selected360CategoryId === "all") return all360Items;
+    return all360Items.filter((item) => item.categoryId === selected360CategoryId);
+  }, [all360Items, selected360CategoryId]);
+
+  const active360Index = useMemo(() => {
+    if (filtered360Items.length === 0) return -1;
+    const found = filtered360Items.findIndex((item) => item.id === selected360SceneId);
+    return found >= 0 ? found : 0;
+  }, [filtered360Items, selected360SceneId]);
+
+  const active360Scene =
+    active360Index >= 0 ? filtered360Items[active360Index] : null;
+
+  useEffect(() => {
+    if (
+      selected360CategoryId !== "all" &&
+      !mapped360Tabs.some((t) => t.id === selected360CategoryId)
+    ) {
+      setSelected360CategoryId("all");
+    }
+  }, [mapped360Tabs, selected360CategoryId]);
+
+  const handleSelect360Scene = (sceneId: string) => {
+    setSelected360SceneId(sceneId);
+    if (viewerStageRef.current) {
+      const rect = viewerStageRef.current.getBoundingClientRect();
+      if (rect.top < 72 || rect.top > window.innerHeight * 0.6) {
+        viewerStageRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  };
+
+  const handleStep360Scene = (delta: number) => {
+    if (filtered360Items.length <= 1 || active360Index < 0) return;
+    const nextIndex =
+      (active360Index + delta + filtered360Items.length) % filtered360Items.length;
+    setSelected360SceneId(filtered360Items[nextIndex].id);
+  };
 
   const activeTab =
     tabs.find((t) => t.id === activeTabId) ||
@@ -230,11 +303,11 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
           ) : (
             <div className="space-y-7 sm:space-y-10">
               {/* Interactive Category Pill Tabs */}
-              {tabs.length > 0 && (
+              {(tabs.length > 0 || show360Tab) && (
                 <div className="bg-white rounded-2xl p-2 sm:p-2.5 border border-[#E5DCE8] shadow-sm">
                   <div className="flex items-center justify-start lg:justify-center flex-nowrap lg:flex-wrap gap-2 overflow-x-auto touch-pan-x scrollbar-none pb-1 lg:pb-0">
                     {tabs.map((tab) => {
-                      const isActive = tab.id === activeTab.id;
+                      const isActive = !is360TabActive && tab.id === activeTab.id;
                       const tabIcon = resolveTabIcon(tab, customTabIcons);
                       return (
                         <button
@@ -265,114 +338,411 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                         </button>
                       );
                     })}
+
+                    {show360Tab && (
+                      <button
+                        key={PORTFOLIO_360_TAB_ID}
+                        type="button"
+                        onClick={() => setActiveTabId(PORTFOLIO_360_TAB_ID)}
+                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none ${
+                          is360TabActive
+                            ? "bg-[#331638] text-white shadow-md shadow-[#331638]/20"
+                            : "bg-[#FAF5FB] text-[#331638] hover:bg-[#F3E8F6] border border-[#DFC7E5]"
+                        }`}
+                      >
+                        <i
+                          className={`${normalizeFaIcon(
+                            tab360Config.tabIcon,
+                            "fa-solid fa-street-view"
+                          )} text-xs ${
+                            is360TabActive ? "text-[#E9D5FF]" : "text-[#331638]"
+                          }`}
+                        ></i>
+                        <span>{tab360Config.tabLabel}</span>
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
+                            is360TabActive
+                              ? "bg-white/20 text-white"
+                              : "bg-white text-[#331638] border border-[#DFC7E5]"
+                          }`}
+                        >
+                          {all360Items.length}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
 
-              {/* Active Category Header Bar */}
-              {activeTab && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5DCE8]">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#F3E8F6] border border-[#DFC7E5] text-[#331638] flex items-center justify-center text-base shadow-2xs">
-                      <i className={resolveTabIcon(activeTab, customTabIcons)}></i>
+              {is360TabActive ? (
+                <div className="space-y-6 sm:space-y-8">
+                  {/* 360° Tab Header Bar */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5DCE8]">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#F3E8F6] border border-[#DFC7E5] text-[#331638] flex items-center justify-center text-base shadow-2xs shrink-0">
+                        <i
+                          className={normalizeFaIcon(
+                            tab360Config.tabIcon,
+                            "fa-solid fa-street-view"
+                          )}
+                        ></i>
+                      </div>
+                      <div>
+                        <h2 className="text-xl sm:text-2xl font-extrabold text-[#1B0B1E] tracking-tight !mb-0">
+                          {tab360Config.heading || tab360Config.tabLabel}
+                        </h2>
+                        <p className="text-xs text-[#5C4D61] !mb-0">
+                          {tab360Config.subtitle ||
+                            "Explore interactive 360° panoramas & before-and-after virtual staging."}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h2 className="text-xl sm:text-2xl font-extrabold text-[#1B0B1E] tracking-tight !mb-0">
-                        {activeTab.name}
-                      </h2>
-                      <p className="text-xs text-[#5C4D61] !mb-0">
-                        {activeCategorySubtitle}
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    href={categoryCtaLink}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-full text-xs font-bold text-[#331638] bg-[#F7F1F8] hover:bg-[#331638] hover:text-white border border-[#E5D4E8] transition-all"
-                  >
-                    <span>{categoryCtaText}</span>
-                    <i className="fa-solid fa-arrow-right text-[10px]"></i>
-                  </Link>
-                </div>
-              )}
-
-              {/* Gallery Grid */}
-              {activeTab && activeTab.items && activeTab.items.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-7">
-                  {activeTab.items.map((item, index) => (
-                    <div
-                      key={item.id || index}
-                      className="group bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm hover:shadow-[0_18px_40px_-12px_rgba(51,22,56,0.16)] hover:border-[#331638]/40 transition-all duration-300 hover:-translate-y-1 flex flex-col"
+                    <Link
+                      href={categoryCtaLink}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-full text-xs font-bold text-[#331638] bg-[#F7F1F8] hover:bg-[#331638] hover:text-white border border-[#E5D4E8] transition-all shrink-0"
                     >
-                      <div className="flex items-center justify-between gap-2 mb-3 min-w-0">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF8FB] text-[#331638] border border-[#E5DCE8] text-[10.5px] font-bold min-w-0">
-                          <i className={`${resolveTabIcon(activeTab, customTabIcons)} text-[#331638] text-[10px] shrink-0`}></i>
-                          <span className="truncate max-w-[130px] sm:max-w-[140px]">{activeTab.name}</span>
+                      <span>{categoryCtaText}</span>
+                      <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                    </Link>
+                  </div>
+
+                  {/* Mapped Category Filter Pills */}
+                  {mapped360Tabs.length > 0 && (
+                    <div className="flex items-center gap-2 overflow-x-auto touch-pan-x scrollbar-none pb-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelected360CategoryId("all");
+                          setSelected360SceneId("");
+                        }}
+                        className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                          selected360CategoryId === "all"
+                            ? "bg-[#331638] text-white shadow-sm"
+                            : "bg-white text-[#5C4D61] hover:text-[#331638] border border-[#E5DCE8]"
+                        }`}
+                      >
+                        <i className="fa-solid fa-layer-group text-[11px]"></i>
+                        <span>All Mapped Categories</span>
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                            selected360CategoryId === "all"
+                              ? "bg-white/20 text-white"
+                              : "bg-[#FAF8FB] text-[#5C4D61] border border-[#E5DCE8]"
+                          }`}
+                        >
+                          {all360Items.length}
                         </span>
-                        <span className="text-[10.5px] font-semibold text-[#6B5B70] shrink-0">
-                          {item.viewMode === "360" ? "360° Drag to Explore" : cardCompareLabel}
-                        </span>
+                      </button>
+
+                      {mapped360Tabs.map((mTab) => {
+                        const isCatSelected = selected360CategoryId === mTab.id;
+                        const catItemsCount = get360ItemsForTab(mTab).length;
+                        return (
+                          <button
+                            key={mTab.id}
+                            type="button"
+                            onClick={() => {
+                              setSelected360CategoryId(mTab.id);
+                              setSelected360SceneId("");
+                            }}
+                            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                              isCatSelected
+                                ? "bg-[#331638] text-white shadow-sm"
+                                : "bg-white text-[#5C4D61] hover:text-[#331638] border border-[#E5DCE8]"
+                            }`}
+                          >
+                            <i
+                              className={`${resolveTabIcon(mTab, customTabIcons)} text-[11px]`}
+                            ></i>
+                            <span>{mTab.name}</span>
+                            <span
+                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                                isCatSelected
+                                  ? "bg-white/20 text-white"
+                                  : "bg-[#FAF8FB] text-[#5C4D61] border border-[#E5DCE8]"
+                              }`}
+                            >
+                              {catItemsCount}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Active Latest 360° Interactive Viewer Showcase */}
+                  {active360Scene ? (
+                    <div
+                      ref={viewerStageRef}
+                      className="scroll-mt-24 space-y-6"
+                    >
+                      <div className="bg-white p-3.5 sm:p-5 lg:p-6 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F3E8F6] text-[#331638] border border-[#DFC7E5] text-[11px] font-bold shrink-0">
+                              <i className="fa-solid fa-street-view text-[10px]" />
+                              <span>{active360Scene.categoryName}</span>
+                            </span>
+                            <h3 className="text-base sm:text-lg font-extrabold text-[#1B0B1E] !mb-0 truncate">
+                              {active360Scene.title}
+                            </h3>
+                            {active360Scene.panoramaBeforeSrc && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider shrink-0">
+                                <i className="fa-solid fa-link text-[9px]" />
+                                <span>Dual Synced Before &amp; After</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {filtered360Items.length > 1 && (
+                            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                              <span className="text-xs font-mono font-bold text-[#5C4D61] px-2.5 py-1 rounded-lg bg-[#FAF8FB] border border-[#E5DCE8]">
+                                {active360Index + 1} / {filtered360Items.length}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleStep360Scene(-1)}
+                                title="Previous 360° Scene"
+                                aria-label="Previous 360° Scene"
+                                className="w-8 h-8 rounded-full bg-[#FAF8FB] hover:bg-[#331638] text-[#331638] hover:text-white border border-[#E5DCE8] flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <i className="fa-solid fa-chevron-left text-[11px]" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleStep360Scene(1)}
+                                title="Next 360° Scene"
+                                aria-label="Next 360° Scene"
+                                className="w-8 h-8 rounded-full bg-[#FAF8FB] hover:bg-[#331638] text-[#331638] hover:text-white border border-[#E5DCE8] flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <i className="fa-solid fa-chevron-right text-[11px]" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <Panorama360Viewer
+                          key={active360Scene.id}
+                          src={active360Scene.panoramaSrc}
+                          beforeSrc={active360Scene.panoramaBeforeSrc}
+                          title={active360Scene.title}
+                          heightClass="h-[340px] sm:h-[440px] lg:h-[520px]"
+                          autoRotate={tab360Config.autoRotate !== false}
+                        />
+
+                        <div className="pt-2 border-t border-[#E5DCE8]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                          <span className="text-[#5C4D61] font-medium flex items-center gap-2">
+                            <i className="fa-solid fa-hand-pointer text-[#331638]" />
+                            <span>
+                              Drag to rotate 360° &bull; Scroll to zoom &bull; Use Sync, Reset, or Fullscreen in the toolbar
+                            </span>
+                          </span>
+                          <Link
+                            href={active360Scene.ctaLink || defaultCardCtaLink}
+                            className="font-bold text-[#331638] hover:underline inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+                          >
+                            <span>{active360Scene.ctaText || defaultCardCtaText}</span>
+                            <i className="fa-solid fa-arrow-right text-[10px]" />
+                          </Link>
+                        </div>
                       </div>
 
-                      <div className="w-full mb-4 rounded-2xl overflow-hidden border border-[#E5DCE8]">
-                        {item.viewMode === "360" ? (
-                          <Panorama360Viewer
-                            src={item.panoramaSrc || item.afterSrc}
-                            beforeSrc={item.panoramaBeforeSrc}
-                            title={item.title}
-                            heightClass="h-[240px] sm:h-[270px]"
-                            autoRotate={false}
-                            comparisonLayout="toggle"
-                          />
-                        ) : (
-                          <ImageComparisonSlider
-                            beforeSrc={item.beforeSrc}
-                            afterSrc={item.afterSrc}
-                            beforeAlt={item.beforeAlt || `${item.title} Before`}
-                            afterAlt={item.afterAlt || `${item.title} After`}
-                            beforeLabel={beforeBadgeLabel}
-                            afterLabel={afterBadgeLabel}
-                          />
-                        )}
-                      </div>
+                      {/* 360° Scenes Thumbnail Strip */}
+                      <div className="space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                          <h4 className="text-sm sm:text-base font-extrabold text-[#1B0B1E] !mb-0 flex items-center gap-2">
+                            <i className="fa-solid fa-images text-[#331638]" />
+                            <span>360° Portfolio Scenes ({filtered360Items.length})</span>
+                          </h4>
+                          <span className="text-xs text-[#5C4D61]">
+                            Select any 360° image below to load it in the interactive viewer above
+                          </span>
+                        </div>
 
-                      <div className="mt-auto pt-3 border-t border-[#E5DCE8]/70 flex items-center justify-between gap-3">
-                        <h3
-                          className="text-[#1B0B1E] font-bold text-sm md:text-[15px] leading-snug !mb-0 truncate"
-                          title={item.title}
-                        >
-                          {item.title}
-                        </h3>
-                        <Link
-                          href={item.ctaLink || defaultCardCtaLink}
-                          className="text-xs font-bold text-[#331638] hover:underline whitespace-nowrap shrink-0 inline-flex items-center gap-1"
-                        >
-                          <span>{item.ctaText || defaultCardCtaText}</span>
-                          <i className="fa-solid fa-arrow-right text-[10px]"></i>
-                        </Link>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                          {filtered360Items.map((scene) => {
+                            const isSelected = scene.id === active360Scene.id;
+                            return (
+                              <button
+                                key={scene.id}
+                                type="button"
+                                onClick={() => handleSelect360Scene(scene.id)}
+                                className={`group text-left rounded-2xl overflow-hidden border transition-all duration-200 cursor-pointer flex flex-col ${
+                                  isSelected
+                                    ? "bg-[#FAF5FB] border-[#331638] ring-2 ring-[#331638]/25 shadow-md"
+                                    : "bg-white border-[#E5DCE8] hover:border-[#331638]/45 hover:shadow-md"
+                                }`}
+                              >
+                                <div className="relative w-full aspect-[2/1] bg-[#160819] overflow-hidden">
+                                  <img
+                                    src={scene.panoramaSrc}
+                                    alt={scene.title}
+                                    loading="lazy"
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                  />
+                                  <div className="absolute inset-0 bg-gradient-to-t from-[#160819]/60 via-transparent to-transparent" />
+                                  <div className="absolute top-2 left-2 flex items-center gap-1.5">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#160819]/80 backdrop-blur-sm border border-white/20 text-white text-[10px] font-bold">
+                                      <i className="fa-solid fa-street-view text-[#D8B4FE] text-[9px]" />
+                                      <span>{scene.panoramaBeforeSrc ? "Before + After 360°" : "360°"}</span>
+                                    </span>
+                                  </div>
+                                  {isSelected && (
+                                    <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#331638] text-white border border-[#E9D5FF]/40 text-[10px] font-bold uppercase tracking-wider shadow-sm">
+                                      Viewing
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="p-3 flex-1 flex flex-col justify-between gap-1">
+                                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#6B3278]">
+                                    {scene.categoryName}
+                                  </span>
+                                  <span
+                                    className="text-xs sm:text-[13px] font-extrabold text-[#1B0B1E] line-clamp-2 leading-snug"
+                                    title={scene.title}
+                                  >
+                                    {scene.title}
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
-                  ))}
+                  ) : (
+                    <div className="bg-white rounded-3xl border border-[#E5DCE8] p-10 text-center space-y-3">
+                      <div className="w-12 h-12 rounded-2xl bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-xl mx-auto">
+                        <i className="fa-solid fa-street-view" />
+                      </div>
+                      <h3 className="text-lg font-extrabold text-[#1B0B1E] !mb-0">
+                        No 360° Images Mapped Here Yet
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[#5C4D61] max-w-md mx-auto">
+                        {mapped360Tabs.length === 0
+                          ? "No portfolio categories are currently mapped to appear in the 360° Images tab."
+                          : "The selected mapped category does not have any 360° panorama images configured yet."}
+                      </p>
+                      {selected360CategoryId !== "all" && all360Items.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelected360CategoryId("all")}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#331638] text-white text-xs font-bold cursor-pointer"
+                        >
+                          Show All Mapped 360° Scenes
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : (
-                <div className="py-8">
-                  <BackendMaintenanceState
-                    compact
-                    badge="GALLERY // UNDER WORK"
-                    title="Portfolio Samples Are Updating"
-                    message={emptyStateMessage}
-                    onRetry={() => {
-                      setLoading(true);
-                      getGalleryTabs()
-                        .then((data) => {
-                          if (data && data.length > 0) {
-                            setTabs(data);
-                            setActiveTabId(data[0].id);
-                          }
-                        })
-                        .finally(() => setLoading(false));
-                    }}
-                  />
-                </div>
+                <>
+                  {/* Active Category Header Bar */}
+                  {activeTab && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5DCE8]">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-[#F3E8F6] border border-[#DFC7E5] text-[#331638] flex items-center justify-center text-base shadow-2xs">
+                          <i className={resolveTabIcon(activeTab, customTabIcons)}></i>
+                        </div>
+                        <div>
+                          <h2 className="text-xl sm:text-2xl font-extrabold text-[#1B0B1E] tracking-tight !mb-0">
+                            {activeTab.name}
+                          </h2>
+                          <p className="text-xs text-[#5C4D61] !mb-0">
+                            {activeCategorySubtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <Link
+                        href={categoryCtaLink}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-full text-xs font-bold text-[#331638] bg-[#F7F1F8] hover:bg-[#331638] hover:text-white border border-[#E5D4E8] transition-all"
+                      >
+                        <span>{categoryCtaText}</span>
+                        <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                      </Link>
+                    </div>
+                  )}
+
+                  {/* Gallery Grid */}
+                  {activeTab && activeTab.items && activeTab.items.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-7">
+                      {activeTab.items.map((item, index) => (
+                        <div
+                          key={item.id || index}
+                          className="group bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm hover:shadow-[0_18px_40px_-12px_rgba(51,22,56,0.16)] hover:border-[#331638]/40 transition-all duration-300 hover:-translate-y-1 flex flex-col"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-3 min-w-0">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF8FB] text-[#331638] border border-[#E5DCE8] text-[10.5px] font-bold min-w-0">
+                              <i className={`${resolveTabIcon(activeTab, customTabIcons)} text-[#331638] text-[10px] shrink-0`}></i>
+                              <span className="truncate max-w-[130px] sm:max-w-[140px]">{activeTab.name}</span>
+                            </span>
+                            <span className="text-[10.5px] font-semibold text-[#6B5B70] shrink-0">
+                              {item.viewMode === "360" ? "360° Drag to Explore" : cardCompareLabel}
+                            </span>
+                          </div>
+
+                          <div className="w-full mb-4 rounded-2xl overflow-hidden border border-[#E5DCE8]">
+                            {item.viewMode === "360" ? (
+                              <Panorama360Viewer
+                                src={item.panoramaSrc || item.afterSrc}
+                                beforeSrc={item.panoramaBeforeSrc}
+                                title={item.title}
+                                heightClass="h-[240px] sm:h-[270px]"
+                                autoRotate={false}
+                                comparisonLayout="toggle"
+                              />
+                            ) : (
+                              <ImageComparisonSlider
+                                beforeSrc={item.beforeSrc}
+                                afterSrc={item.afterSrc}
+                                beforeAlt={item.beforeAlt || `${item.title} Before`}
+                                afterAlt={item.afterAlt || `${item.title} After`}
+                                beforeLabel={beforeBadgeLabel}
+                                afterLabel={afterBadgeLabel}
+                              />
+                            )}
+                          </div>
+
+                          <div className="mt-auto pt-3 border-t border-[#E5DCE8]/70 flex items-center justify-between gap-3">
+                            <h3
+                              className="text-[#1B0B1E] font-bold text-sm md:text-[15px] leading-snug !mb-0 truncate"
+                              title={item.title}
+                            >
+                              {item.title}
+                            </h3>
+                            <Link
+                              href={item.ctaLink || defaultCardCtaLink}
+                              className="text-xs font-bold text-[#331638] hover:underline whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+                            >
+                              <span>{item.ctaText || defaultCardCtaText}</span>
+                              <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                            </Link>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-8">
+                      <BackendMaintenanceState
+                        compact
+                        badge="GALLERY // UNDER WORK"
+                        title="Portfolio Samples Are Updating"
+                        message={emptyStateMessage}
+                        onRetry={() => {
+                          setLoading(true);
+                          getGalleryTabs()
+                            .then((data) => {
+                              if (data && data.length > 0) {
+                                setTabs(data);
+                                setActiveTabId(data[0].id);
+                              }
+                            })
+                            .finally(() => setLoading(false));
+                        }}
+                      />
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}

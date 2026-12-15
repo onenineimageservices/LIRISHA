@@ -13,8 +13,6 @@ export interface InnerPageHeroProps {
   description?: string | string[] | React.ReactNode;
   actions?: React.ReactNode;
   metaPills?: React.ReactNode;
-  sideImage?: string;
-  sideImageAlt?: string;
 }
 
 export const InnerPageHero: React.FC<InnerPageHeroProps> = ({
@@ -26,8 +24,6 @@ export const InnerPageHero: React.FC<InnerPageHeroProps> = ({
   description,
   actions,
   metaPills,
-  sideImage,
-  sideImageAlt,
 }) => {
   const iconClass = normalizeFaIcon(badgeIcon, "fa-solid fa-wand-magic-sparkles");
 
@@ -38,8 +34,7 @@ export const InnerPageHero: React.FC<InnerPageHeroProps> = ({
       <div className="absolute -top-28 right-0 w-[420px] h-[420px] bg-[#6B3278]/20 rounded-full blur-3xl pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className={sideImage ? "grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center" : ""}>
-          <div className={sideImage ? "lg:col-span-8 max-w-4xl space-y-4" : "max-w-4xl space-y-4"}>
+        <div className="max-w-4xl space-y-4">
           {/* Compact Breadcrumb + Eyebrow */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <nav aria-label="Breadcrumb" className="max-w-full">
@@ -117,20 +112,6 @@ export const InnerPageHero: React.FC<InnerPageHeroProps> = ({
             <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
               {actions}
               {metaPills}
-            </div>
-          )}
-          </div>
-
-          {sideImage && (
-            <div className="lg:col-span-4 flex justify-center lg:justify-end">
-              <div className="relative w-full max-w-[300px] sm:max-w-[340px] rounded-2xl overflow-hidden border border-white/15 bg-white/5 shadow-2xl">
-                <img
-                  key={sideImage}
-                  src={sideImage}
-                  alt={sideImageAlt || title}
-                  className="w-full h-auto max-h-[300px] object-cover block"
-                />
-              </div>
             </div>
           )}
         </div>

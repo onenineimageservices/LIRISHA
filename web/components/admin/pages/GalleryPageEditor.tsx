@@ -1,10 +1,25 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { GalleryTab, GalleryItem, PageContent } from "@/types/content";
+import {
+  GalleryTab,
+  GalleryItem,
+  PageContent,
+  Portfolio360TabConfig,
+} from "@/types/content";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 import { IconPicker } from "@/components/admin/IconPicker";
+import { Panorama360Viewer } from "@/components/smartphoto/Panorama360Viewer";
+import {
+  DEFAULT_REAL_ESTATE_360_ITEMS,
+  parsePortfolio360Config,
+  isCategoryMappedTo360,
+  get360ItemsForTab,
+  getMapped360Items,
+  isRealEstateTab,
+  is360GalleryItem,
+} from "@/lib/portfolio360";
 
 interface GalleryPageEditorProps {
   galleryTabs: GalleryTab[];
@@ -25,13 +40,16 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   onSavePage,
   showToast,
 }) => {
-  const [mode, setMode] = useState<"tabs" | "page_settings" | "tab_order">("tabs");
+  const [mode, setMode] = useState<"tabs" | "page_settings" | "tab_order" | "tab_360">("tabs");
   const [selectedTabId, setSelectedTabId] = useState<string>(
     galleryTabs[0]?.id || ""
   );
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savingPage, setSavingPage] = useState(false);
+  const [mappingDirty, setMappingDirty] = useState(false);
+  const [preview360Id, setPreview360Id] = useState<string>("");
+  const [adding360CatId, setAdding360CatId] = useState<string | null>(null);
   const [orderedTabs, setOrderedTabs] = useState<GalleryTab[]>(galleryTabs);
 
   const activeTab =
@@ -173,6 +191,11 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
     initialCtaSec?.secondaryButtonLink || "/services"
   );
 
+  // 360° Portfolio Tab & Category Mapping Config
+  const [tab360Config, setTab360Config] = useState<Portfolio360TabConfig>(() =>
+    parsePortfolio360Config(sampleImagesPage)
+  );
+
   useEffect(() => {
     if (activeTab && !isCreatingNew) {
       setTabForm({
@@ -233,6 +256,9 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
       const td = sampleImagesPage.sections?.find((s: any) => s.type === "tab_descriptions");
       if (td?.descriptions) setTabDescriptions(td.descriptions);
 
+      setTab360Config(parsePortfolio360Config(sampleImagesPage));
+      setMappingDirty(false);
+
       const ct = sampleImagesPage.sections?.find((s: any) => s.type === "cta");
       if (ct) {
         setShowCta(ct.visible !== false);
@@ -291,6 +317,10 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
     setSaving(true);
     try {
       await onSaveTab(payload);
+      if (mappingDirty && onSavePage) {
+        await onSavePage(buildSampleImagesPayload());
+        setMappingDirty(false);
+      }
       setIsCreatingNew(false);
       setSelectedTabId(payload.id);
       setTabForm(payload);
@@ -302,68 +332,85 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
     }
   };
 
+  const buildSampleImagesPayload = (
+    override360Config?: Portfolio360TabConfig
+  ): PageContent => {
+    const active360Cfg = override360Config || tab360Config;
+    return {
+      slug: "sample-images",
+      title: seoTitle.trim() || "Sample Images & Portfolio Gallery | One Nine",
+      metaDescription: seoDescription,
+      hero: {
+        badge: heroBadge,
+        icon: heroIcon,
+        title: heroTitle,
+        tagline: heroSubtitle,
+        breadcrumbHomeLabel,
+        breadcrumbCurrentLabel,
+      },
+      sections: [
+        {
+          type: "summary_stats",
+          visible: showSummaryStats,
+          stat1Value,
+          stat1Label,
+          stat2Value,
+          stat2Label,
+          stat3Value,
+          stat3Label,
+        },
+        {
+          type: "gallery_settings",
+          categorySubtitle: defaultCategorySubtitle,
+          categoryCtaText,
+          categoryCtaLink,
+          cardCompareLabel,
+          beforeLabel: beforeBadgeLabel,
+          afterLabel: afterBadgeLabel,
+          cardCtaText: defaultCardCtaText,
+          cardCtaLink: defaultCardCtaLink,
+          emptyStateMessage,
+        },
+        {
+          type: "tab_icons",
+          icons: tabIcons,
+        },
+        {
+          type: "tab_descriptions",
+          descriptions: tabDescriptions,
+        },
+        {
+          type: "tab_360_config",
+          enabled: active360Cfg.enabled !== false,
+          tabLabel: active360Cfg.tabLabel,
+          tabIcon: active360Cfg.tabIcon,
+          heading: active360Cfg.heading,
+          subtitle: active360Cfg.subtitle,
+          autoRotate: active360Cfg.autoRotate !== false,
+          mappedCategoryIds: active360Cfg.mappedCategoryIds || {},
+        },
+        {
+          type: "cta",
+          visible: showCta,
+          badge: ctaBadge,
+          badgeIcon: ctaBadgeIcon,
+          title: ctaTitle,
+          description: ctaDescription,
+          buttonText: ctaBtnText,
+          buttonLink: ctaBtnLink,
+          secondaryButtonText: ctaSecondaryText,
+          secondaryButtonLink: ctaSecondaryLink,
+        },
+      ],
+    };
+  };
+
   const handleSavePageSettings = async () => {
     if (!onSavePage) return;
     setSavingPage(true);
     try {
-      const payload: PageContent = {
-        slug: "sample-images",
-        title: seoTitle.trim() || "Sample Images & Portfolio Gallery | One Nine",
-        metaDescription: seoDescription,
-        hero: {
-          badge: heroBadge,
-          icon: heroIcon,
-          title: heroTitle,
-          tagline: heroSubtitle,
-          breadcrumbHomeLabel,
-          breadcrumbCurrentLabel,
-        },
-        sections: [
-          {
-            type: "summary_stats",
-            visible: showSummaryStats,
-            stat1Value,
-            stat1Label,
-            stat2Value,
-            stat2Label,
-            stat3Value,
-            stat3Label,
-          },
-          {
-            type: "gallery_settings",
-            categorySubtitle: defaultCategorySubtitle,
-            categoryCtaText,
-            categoryCtaLink,
-            cardCompareLabel,
-            beforeLabel: beforeBadgeLabel,
-            afterLabel: afterBadgeLabel,
-            cardCtaText: defaultCardCtaText,
-            cardCtaLink: defaultCardCtaLink,
-            emptyStateMessage,
-          },
-          {
-            type: "tab_icons",
-            icons: tabIcons,
-          },
-          {
-            type: "tab_descriptions",
-            descriptions: tabDescriptions,
-          },
-          {
-            type: "cta",
-            visible: showCta,
-            badge: ctaBadge,
-            badgeIcon: ctaBadgeIcon,
-            title: ctaTitle,
-            description: ctaDescription,
-            buttonText: ctaBtnText,
-            buttonLink: ctaBtnLink,
-            secondaryButtonText: ctaSecondaryText,
-            secondaryButtonLink: ctaSecondaryLink,
-          },
-        ],
-      };
-      await onSavePage(payload);
+      await onSavePage(buildSampleImagesPayload());
+      setMappingDirty(false);
       showToast("Portfolio page content, stats, icons & SEO saved!");
     } catch (err: any) {
       showToast(err.message || "Failed to save portfolio page settings", "error");
@@ -371,6 +418,110 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
       setSavingPage(false);
     }
   };
+
+  const handleSave360Config = async (overrideConfig?: Portfolio360TabConfig) => {
+    if (!onSavePage) return;
+    setSavingPage(true);
+    try {
+      await onSavePage(buildSampleImagesPayload(overrideConfig));
+      setMappingDirty(false);
+      showToast("360° Portfolio Tab & category mapping saved!");
+    } catch (err: any) {
+      showToast(err.message || "Failed to save 360° tab mapping", "error");
+    } finally {
+      setSavingPage(false);
+    }
+  };
+
+  const toggleCategory360Mapping = (tab: GalleryTab) => {
+    const currentlyMapped = isCategoryMappedTo360(tab, tab360Config);
+    setTab360Config((prev) => ({
+      ...prev,
+      mappedCategoryIds: {
+        ...(prev.mappedCategoryIds || {}),
+        [tab.id]: !currentlyMapped,
+      },
+    }));
+    setMappingDirty(true);
+  };
+
+  const handleQuickAdd360ItemToCategory = async (tab: GalleryTab) => {
+    const stamp = Date.now();
+    const newItem: GalleryItem = {
+      id: `item-360-${stamp}`,
+      title: `${tab.name} 360° Panorama`,
+      beforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg",
+      afterSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg",
+      beforeAlt: "Before 360° Panorama",
+      afterAlt: "After 360° Panorama",
+      viewMode: "360",
+      panoramaBeforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg",
+      panoramaSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg",
+    };
+    setAdding360CatId(tab.id);
+    try {
+      const updatedTab: GalleryTab = {
+        ...tab,
+        items: [...(tab.items || []), newItem],
+      };
+      await onSaveTab(updatedTab);
+      if (!isCategoryMappedTo360(tab, tab360Config)) {
+        const nextCfg: Portfolio360TabConfig = {
+          ...tab360Config,
+          mappedCategoryIds: {
+            ...(tab360Config.mappedCategoryIds || {}),
+            [tab.id]: true,
+          },
+        };
+        setTab360Config(nextCfg);
+        if (onSavePage) {
+          await onSavePage(buildSampleImagesPayload(nextCfg));
+        }
+      }
+      showToast(`Added 360° panorama item to '${tab.name}'!`);
+    } catch (err: any) {
+      showToast(err.message || "Failed to add 360° item", "error");
+    } finally {
+      setAdding360CatId(null);
+    }
+  };
+
+  const handleImportDefaultRealEstate360 = async (tab: GalleryTab) => {
+    setAdding360CatId(tab.id);
+    try {
+      const existingSrcs = new Set(
+        (tab.items || [])
+          .filter(is360GalleryItem)
+          .map((i) => (i.panoramaSrc || i.afterSrc || "").trim().toLowerCase())
+      );
+      const toAdd = DEFAULT_REAL_ESTATE_360_ITEMS.filter(
+        (def) => !existingSrcs.has((def.panoramaSrc || def.afterSrc || "").trim().toLowerCase())
+      );
+      const updatedTab: GalleryTab = {
+        ...tab,
+        items: [...(tab.items || []), ...toAdd],
+      };
+      await onSaveTab(updatedTab);
+      showToast(`Imported ${toAdd.length} Real Estate 360° scenes into '${tab.name}'!`);
+    } catch (err: any) {
+      showToast(err.message || "Failed to import Real Estate 360° scenes", "error");
+    } finally {
+      setAdding360CatId(null);
+    }
+  };
+
+  const mapped360Summary = useMemo(
+    () => getMapped360Items(galleryTabs, tab360Config),
+    [galleryTabs, tab360Config]
+  );
+
+  const activePreview360Scene = useMemo(() => {
+    if (mapped360Summary.items.length === 0) return null;
+    return (
+      mapped360Summary.items.find((i) => i.id === preview360Id) ||
+      mapped360Summary.items[0]
+    );
+  }, [mapped360Summary.items, preview360Id]);
 
   const handleSaveTabOrder = async () => {
     setSaving(true);
@@ -509,6 +660,16 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
               <i className={`fa-solid ${saving ? "fa-spinner fa-spin" : "fa-floppy-disk"}`}></i>
               <span>{saving ? "Saving Order..." : "Save Category Order"}</span>
             </button>
+          ) : mode === "tab_360" ? (
+            <button
+              type="button"
+              onClick={() => handleSave360Config()}
+              disabled={savingPage}
+              className="px-5 py-2.5 rounded-xl bg-[#331638] hover:bg-[#4A2052] text-white text-xs font-bold flex items-center gap-2 shadow-md transition-all disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <i className={`fa-solid ${savingPage ? "fa-spinner fa-spin" : "fa-floppy-disk"}`}></i>
+              <span>{savingPage ? "Saving..." : "Save 360° Tab & Mapping"}</span>
+            </button>
           ) : (
             <button
               type="button"
@@ -561,9 +722,334 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
           <i className={`fa-solid fa-arrow-up-down ${mode === "tab_order" ? "text-[#E9D5FF]" : "text-[#331638]"}`}></i>
           <span>3. Category Tab Order</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setMode("tab_360")}
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all ${
+            mode === "tab_360"
+              ? "bg-[#331638] text-white shadow-md shadow-[#331638]/20"
+              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+          }`}
+        >
+          <i className={`fa-solid fa-street-view ${mode === "tab_360" ? "text-[#E9D5FF]" : "text-[#331638]"}`}></i>
+          <span>4. 360° Tab &amp; Category Mapping</span>
+          <span
+            className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+              mode === "tab_360" ? "bg-white/20 text-white" : "bg-[#F3E8F6] text-[#331638]"
+            }`}
+          >
+            {mapped360Summary.mappedTabs.length}/{galleryTabs.length}
+          </span>
+        </button>
       </div>
 
-      {mode === "tab_order" ? (
+      {mode === "tab_360" ? (
+        <div className="space-y-6 text-xs">
+          {/* 360° Tab Configuration Card */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <i className="fa-solid fa-street-view text-[#331638]"></i>
+                  <span>Separate 360° Images Portfolio Tab</span>
+                </h3>
+                <p className="text-slate-500 mt-0.5">
+                  Configure the dedicated 360° tab on <span className="font-mono">/sample-images</span> powered by the dual synchronized 360° viewer.
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTab360Config((prev) => ({
+                      ...prev,
+                      enabled: prev.enabled === false,
+                    }))
+                  }
+                  className={`px-4 py-2 rounded-xl font-bold border flex items-center gap-2 transition-all ${
+                    tab360Config.enabled !== false
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                      : "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                  }`}
+                >
+                  <i
+                    className={`fa-solid ${
+                      tab360Config.enabled !== false
+                        ? "fa-toggle-on text-emerald-600 text-base"
+                        : "fa-toggle-off text-amber-600 text-base"
+                    }`}
+                  />
+                  <span>
+                    {tab360Config.enabled !== false
+                      ? "360° Tab Visible"
+                      : "360° Tab Hidden"}
+                  </span>
+                </button>
+                <Link
+                  href="/sample-images?tab=360"
+                  target="_blank"
+                  className="px-3.5 py-2 rounded-xl bg-[#FAF5FB] text-[#331638] border border-[#E5D4E8] hover:bg-[#EBD8F0] font-bold flex items-center gap-1.5"
+                >
+                  <i className="fa-solid fa-arrow-up-right-from-square" />
+                  <span>Open 360° Tab</span>
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-bold text-slate-800 mb-1.5">
+                  360° Tab Pill Label
+                </label>
+                <input
+                  type="text"
+                  value={tab360Config.tabLabel}
+                  onChange={(e) =>
+                    setTab360Config((prev) => ({ ...prev, tabLabel: e.target.value }))
+                  }
+                  placeholder="360° Images"
+                  className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-bold border border-slate-300 rounded-xl outline-none focus:border-[#331638]"
+                />
+              </div>
+              <IconPicker
+                label="360° Tab Icon"
+                value={tab360Config.tabIcon}
+                onChange={(val) =>
+                  setTab360Config((prev) => ({ ...prev, tabIcon: val }))
+                }
+                defaultIcon="fa-solid fa-street-view"
+              />
+              <div>
+                <label className="block font-bold text-slate-800 mb-1.5">
+                  360° Section Heading
+                </label>
+                <input
+                  type="text"
+                  value={tab360Config.heading || ""}
+                  onChange={(e) =>
+                    setTab360Config((prev) => ({ ...prev, heading: e.target.value }))
+                  }
+                  placeholder="360° Interactive Panorama & Virtual Staging"
+                  className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-bold border border-slate-300 rounded-xl outline-none focus:border-[#331638]"
+                />
+              </div>
+              <div className="flex items-end">
+                <label className="w-full inline-flex items-center gap-2.5 cursor-pointer font-bold text-slate-800 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={tab360Config.autoRotate !== false}
+                    onChange={(e) =>
+                      setTab360Config((prev) => ({
+                        ...prev,
+                        autoRotate: e.target.checked,
+                      }))
+                    }
+                    className="rounded border-slate-300 text-[#331638]"
+                  />
+                  <span>Auto-Rotate 360° Viewer Gently</span>
+                </label>
+              </div>
+              <div className="md:col-span-2">
+                <label className="block font-bold text-slate-800 mb-1.5">
+                  360° Section Subtitle
+                </label>
+                <textarea
+                  rows={2}
+                  value={tab360Config.subtitle || ""}
+                  onChange={(e) =>
+                    setTab360Config((prev) => ({ ...prev, subtitle: e.target.value }))
+                  }
+                  className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-medium border border-slate-300 rounded-xl outline-none focus:border-[#331638]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Category Mapping Checklist */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <i className="fa-solid fa-diagram-project text-[#331638]"></i>
+                  <span>Map Portfolio Categories to 360° Tab</span>
+                </h3>
+                <p className="text-slate-500 mt-0.5">
+                  Choose which categories should appear inside the 360° Images tab and which ones should stay excluded.
+                </p>
+              </div>
+              <span className="font-mono text-[11px] font-bold px-3 py-1 rounded-full bg-[#F3E8F6] text-[#331638]">
+                {mapped360Summary.items.length} total 360° scenes active
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {galleryTabs.map((tab) => {
+                const mapped = isCategoryMappedTo360(tab, tab360Config);
+                const resolvedCount = get360ItemsForTab(tab).length;
+                const explicit360Count = (tab.items || []).filter(is360GalleryItem).length;
+                const isBusy = adding360CatId === tab.id;
+
+                return (
+                  <div
+                    key={tab.id}
+                    className={`p-4 rounded-2xl border transition-all space-y-3 ${
+                      mapped
+                        ? "bg-[#FAF5FB] border-[#331638]/40 shadow-xs"
+                        : "bg-slate-50 border-slate-200"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                            mapped
+                              ? "bg-[#331638] text-white"
+                              : "bg-white text-slate-500 border border-slate-200"
+                          }`}
+                        >
+                          <i className={tabIcons[tab.id] || "fa-solid fa-images"} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-extrabold text-sm text-slate-900 truncate">
+                            {tab.name}
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                            <span>{resolvedCount} 360° scene(s)</span>
+                            <span className="text-slate-300">&bull;</span>
+                            <span>{tab.items?.length || 0} total items</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleCategory360Mapping(tab)}
+                        className={`px-3 py-1.5 rounded-xl font-bold border flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+                          mapped
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                            : "bg-white text-slate-600 border-slate-300 hover:bg-slate-100"
+                        }`}
+                      >
+                        <i
+                          className={`fa-solid ${
+                            mapped
+                              ? "fa-circle-check text-emerald-600"
+                              : "fa-circle-xmark text-slate-400"
+                          }`}
+                        />
+                        <span>{mapped ? "In 360° Tab" : "Excluded"}</span>
+                      </button>
+                    </div>
+
+                    {mapped && (
+                      <div className="pt-2 border-t border-[#E5DCE8]/80 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleQuickAdd360ItemToCategory(tab)}
+                            disabled={isBusy}
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#DFC7E5] hover:bg-[#331638] hover:text-white text-[#331638] font-bold text-[11px] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                          >
+                            <i className={`fa-solid ${isBusy ? "fa-spinner fa-spin" : "fa-plus"}`} />
+                            <span>Add 360° Image</span>
+                          </button>
+
+                          {isRealEstateTab(tab) && explicit360Count < 2 && (
+                            <button
+                              type="button"
+                              onClick={() => handleImportDefaultRealEstate360(tab)}
+                              disabled={isBusy}
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-[11px] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                            >
+                              <i className="fa-solid fa-download" />
+                              <span>Save Default 360° Scenes to DB</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCreatingNew(false);
+                            setSelectedTabId(tab.id);
+                            setTabForm({
+                              ...tab,
+                              items: (tab.items || []).map((item) => ({ ...item })),
+                            });
+                            setMode("tabs");
+                          }}
+                          className="text-[11px] font-bold text-[#331638] hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>Edit Items</span>
+                          <i className="fa-solid fa-arrow-right text-[9px]" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+              <span className="text-slate-500">
+                Save to publish the 360° tab visibility, labels, and category mapping to the live Portfolio page.
+              </span>
+              <button
+                type="button"
+                onClick={() => handleSave360Config()}
+                disabled={savingPage}
+                className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#331638] to-[#5B2866] hover:from-[#4A2052] hover:to-[#6B3278] text-white font-bold flex items-center gap-2 shadow-md shadow-[#331638]/20 disabled:opacity-50"
+              >
+                <i className={`fa-solid ${savingPage ? "fa-spinner fa-spin" : "fa-floppy-disk"}`} />
+                <span>{savingPage ? "Saving..." : "Save 360° Tab & Mapping"}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Live Dual 360° Viewer Preview */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <i className="fa-solid fa-eye text-[#331638]" />
+                  <span>Live 360° Portfolio Component Preview</span>
+                </h3>
+                <p className="text-slate-500 mt-0.5">
+                  Previews the exact latest Dual Synchronized 360° Viewer with your mapped category images.
+                </p>
+              </div>
+              {mapped360Summary.items.length > 0 && (
+                <select
+                  value={activePreview360Scene?.id || ""}
+                  onChange={(e) => setPreview360Id(e.target.value)}
+                  className="px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-900 outline-none max-w-xs"
+                >
+                  {mapped360Summary.items.map((scene) => (
+                    <option key={scene.id} value={scene.id}>
+                      {scene.categoryName}: {scene.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {activePreview360Scene ? (
+              <Panorama360Viewer
+                key={activePreview360Scene.id}
+                src={activePreview360Scene.panoramaSrc}
+                beforeSrc={activePreview360Scene.panoramaBeforeSrc}
+                title={activePreview360Scene.title}
+                heightClass="h-[300px] sm:h-[380px]"
+                autoRotate={tab360Config.autoRotate !== false}
+              />
+            ) : (
+              <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-slate-500 font-semibold">
+                Map at least one category with 360° images above to preview the live viewer.
+              </div>
+            )}
+          </div>
+        </div>
+      ) : mode === "tab_order" ? (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5 text-xs">
           <div>
             <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
@@ -1104,7 +1590,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
           {/* Active Tab Form */}
           {tabForm ? (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-100 pb-5">
                 <div className="flex-1 max-w-md">
                   <label className="block text-xs font-bold text-slate-800 mb-1.5">
                     <i className="fa-solid fa-tag text-[#331638] mr-1.5"></i>
@@ -1118,7 +1604,30 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                     placeholder="Category Name"
                   />
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
+                <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => toggleCategory360Mapping(tabForm)}
+                    className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all shadow-xs ${
+                      isCategoryMappedTo360(tabForm, tab360Config)
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                        : "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100"
+                    }`}
+                    title="Map whether this category should appear in the 360° Portfolio tab"
+                  >
+                    <i
+                      className={`fa-solid ${
+                        isCategoryMappedTo360(tabForm, tab360Config)
+                          ? "fa-street-view text-emerald-600"
+                          : "fa-street-view text-slate-400"
+                      }`}
+                    />
+                    <span>
+                      {isCategoryMappedTo360(tabForm, tab360Config)
+                        ? "Mapped to 360° Tab"
+                        : "Not in 360° Tab"}
+                    </span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {

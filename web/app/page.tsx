@@ -46,13 +46,9 @@ export default async function HomePage() {
       {/* Hero Swiper Slider with Ken Burns Effect */}
       <HeroSlider initialSlides={heroSlides} heroConfig={pageData?.hero as any} />
 
-      {/* Seamless Color & Curve Blend between Hero and Portfolio */}
+      {/* Seamless Color & Curve Blend between Hero and About */}
       <HeroSectionBlend />
       <Panorama360Slot sectionKey="home:hero_below" initialBlocks={viewer360Blocks} />
-
-      {/* Prominent Homepage Before & After Portfolio Showcase */}
-      <HomePortfolioShowcase />
-      <Panorama360Slot sectionKey="home:portfolio_showcase" initialBlocks={viewer360Blocks} />
 
       {/* About One Nine Intro */}
       <AboutSection initialData={aboutSection as any} />
@@ -65,6 +61,10 @@ export default async function HomePage() {
       {/* GSAP ScrollTrigger Pinned Overlapping Services Cards */}
       <ServicesScroll initialData={servicesScrollSection as any} />
       <Panorama360Slot sectionKey="home:services_showcase" initialBlocks={viewer360Blocks} />
+
+      {/* Prominent Homepage Before & After Portfolio Showcase */}
+      <HomePortfolioShowcase />
+      <Panorama360Slot sectionKey="home:portfolio_showcase" initialBlocks={viewer360Blocks} />
 
       {/* Testimonials Section */}
       <TestimonialsSection initialData={homeTestimonialsSection as any} />

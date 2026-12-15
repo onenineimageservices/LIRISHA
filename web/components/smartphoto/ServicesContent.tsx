@@ -150,7 +150,6 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
   const heroTagline =
     pageData?.hero?.tagline ||
     "Enterprise-grade photo editing, retouching, clipping, and restoration solutions delivered by Adobe-certified specialists with human-in-the-loop precision.";
-  const heroImage = pageData?.hero?.image || "/images/banner-bg.webp";
 
   const statsSec = pageData?.sections?.find((s: any) => s.type === "stats");
   const statsList: { value: string; label: string; icon?: string }[] =

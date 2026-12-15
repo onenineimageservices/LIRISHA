@@ -57,7 +57,6 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
     .filter((p) => p.length > 0);
   const ctaText = pageData?.hero?.ctaText || "Start 5 Free Trial Edits";
   const ctaLink = pageData?.hero?.ctaLink || "/contact-us";
-  const heroImage = pageData?.hero?.image || "";
 
   // 3. Automation Section Content
   const automationSection = pageData?.sections?.find(
@@ -235,8 +234,6 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
         badgeIcon={heroBadgeIcon}
         title={heroTitle}
         description={heroParagraphs}
-        sideImage={heroImage || undefined}
-        sideImageAlt={heroTitle}
         actions={
           <>
             <Link

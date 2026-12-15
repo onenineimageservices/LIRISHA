@@ -26,12 +26,6 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
   const [viewerMode, setViewerMode] = React.useState<"360" | "comparison">(
     has360 && (placement360 === "tab" || placement360 === "replace") ? "360" : "comparison"
   );
-  const customHeroImage =
-    service.heroImage &&
-    !service.heroImage.includes("banner-bg") &&
-    !service.heroImage.includes("placeholder")
-      ? service.heroImage
-      : undefined;
   const serviceUrl = `${SITE_URL}/${(service.slug || service.id).replace(/^\/+/, "")}`;
   const serviceJsonLd = {
     "@context": "https://schema.org",
@@ -74,8 +68,6 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
         badgeIcon={service.iconClass}
         title={service.name}
         description={service.tagline}
-        sideImage={customHeroImage}
-        sideImageAlt={service.name}
         actions={
           <>
             <Link
