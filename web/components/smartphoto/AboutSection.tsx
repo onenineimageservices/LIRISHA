@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
-import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 export interface AboutPillar {
   icon: string;
@@ -98,28 +97,6 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ initialData }) => {
             <div className="space-y-3.5 sm:space-y-4 text-sm sm:text-base text-[#5C4D61] leading-relaxed">
               <p>{para1}</p>
               <p>{para2}</p>
-            </div>
-
-            {/* Single Verified Studio Metrics Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3.5 px-4 rounded-xl bg-white border border-[#E2DAE6] shadow-sm">
-              {[
-                { value: COMPANY_FACTS.metrics.experienceYears, label: "Years Craft" },
-                { value: COMPANY_FACTS.metrics.teamSize, label: "Certified Artists" },
-                { value: COMPANY_FACTS.metrics.imageVolume, label: "Frames Delivered" },
-                { value: COMPANY_FACTS.metrics.qaAccuracy, label: COMPANY_FACTS.metrics.qaLabel },
-              ].map((st, sIdx) => (
-                <div
-                  key={st.label}
-                  className={sIdx > 0 ? "sm:border-l sm:border-[#E2DAE6] sm:pl-3" : ""}
-                >
-                  <div className="font-mono text-lg sm:text-xl font-bold tracking-tight tabular-nums text-[#331638]">
-                    {st.value}
-                  </div>
-                  <div className="text-[11px] font-semibold text-[#5C4D61] mt-0.5 leading-tight">
-                    {st.label}
-                  </div>
-                </div>
-              ))}
             </div>
 
             <div className="pt-1 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">

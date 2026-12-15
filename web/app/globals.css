@@ -1686,7 +1686,7 @@ footer a:hover { color: #E9D5FF; }
     width: auto !important;
     height: auto !important;
     position: absolute !important;
-    bottom: 48px !important;
+    bottom: 14px !important;
     top: auto !important;
     left: 50% !important;
     right: auto !important;
@@ -1698,11 +1698,11 @@ footer a:hover { color: #E9D5FF; }
     padding: 6px 14px !important;
     gap: 8px !important;
     border-radius: 9999px !important;
-    background: rgba(10, 18, 30, 0.75) !important;
+    background: rgba(36, 15, 41, 0.72) !important;
     backdrop-filter: blur(16px) !important;
     -webkit-backdrop-filter: blur(16px) !important;
-    border: 1px solid rgba(255, 255, 255, 0.22) !important;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 15px rgba(0, 200, 248, 0.25) !important;
+    border: 1px solid rgba(216, 180, 254, 0.24) !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), 0 0 14px rgba(168, 85, 247, 0.22) !important;
     z-index: 50 !important;
   }
 

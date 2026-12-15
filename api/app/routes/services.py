@@ -19,18 +19,22 @@ _PUBLIC_CACHE_HEADER = "no-cache, must-revalidate"
 def get_services():
     """
     GET /api/v1/services
-    Returns list of all active service categories.
+    Returns list of service categories.
+    Pass ?include_hidden=1 to include hidden (is_active=FALSE) services for admin management.
     """
+    include_hidden = request.args.get("include_hidden") == "1"
+    cache_key = "services:all:with_hidden" if include_hidden else "services:all"
+
     if request.args.get("fresh") != "1":
-        cached = cache_get("services:all")
+        cached = cache_get(cache_key)
         if cached is not None:
             return success_response(data=cached, message="Services retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
     if not is_db_online():
         raise DatabaseError(message="Backend database is temporarily unavailable")
-    services = service_repo.find_all()
+    services = service_repo.find_all(active_only=not include_hidden)
     if services:
-        cache_set("services:all", services, ttl_seconds=120.0)
+        cache_set(cache_key, services, ttl_seconds=120.0)
     return success_response(data=services, message="Services retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 
@@ -45,7 +49,7 @@ def reorder_services():
     items = body.get("items") or body.get("order")
     if not isinstance(items, list) or len(items) == 0:
         raise ValidationError(message="A non-empty 'items' or 'order' list is required")
-    bdata = service_repo.find_all()
+    bdata = service_repo.find_all(active_only=False)
     updated = service_repo.reorder(items)
     cache_invalidate_prefix("services:")
     record_audit_log(
@@ -65,7 +69,8 @@ def get_service_by_id(identifier: str):
     GET /api/v1/services/<identifier>
     Returns details of a specific service by slug or id.
     """
-    cache_key = f"services:item:{identifier}"
+    include_hidden = request.args.get("include_hidden") == "1"
+    cache_key = f"services:item:{identifier}:with_hidden" if include_hidden else f"services:item:{identifier}"
     if request.args.get("fresh") != "1":
         cached = cache_get(cache_key)
         if cached is not None:
@@ -73,7 +78,7 @@ def get_service_by_id(identifier: str):
 
     if not is_db_online():
         raise DatabaseError(message="Backend database is temporarily unavailable")
-    service = service_repo.find_by_slug_or_id(identifier)
+    service = service_repo.find_by_slug_or_id(identifier, active_only=not include_hidden)
     if not service:
         raise NotFoundError(message=f"Service '{identifier}' not found")
     cache_set(cache_key, service, ttl_seconds=120.0)
@@ -86,7 +91,7 @@ def create_service():
     body = request.get_json() or {}
     if not body.get("id") or not body.get("name"):
         raise NotFoundError(message="Service 'id' and 'name' are required")
-    bdata = service_repo.find_by_slug_or_id(body["id"])
+    bdata = service_repo.find_by_slug_or_id(body["id"], active_only=False)
     created = service_repo.upsert(body)
     cache_invalidate_prefix("services:")
     record_audit_log(
@@ -104,7 +109,7 @@ def create_service():
 def update_service(identifier: str):
     """PUT /api/v1/services/<identifier>"""
     body = request.get_json() or {}
-    bdata = service_repo.find_by_slug_or_id(identifier)
+    bdata = service_repo.find_by_slug_or_id(identifier, active_only=False)
     body["id"] = identifier
     if "displayOrder" not in body and "display_order" not in body and bdata:
         body["displayOrder"] = bdata.get("displayOrder", 0)
@@ -124,7 +129,7 @@ def update_service(identifier: str):
 @services_bp.route("/<identifier>", methods=["DELETE"])
 def delete_service(identifier: str):
     """DELETE /api/v1/services/<identifier>"""
-    bdata = service_repo.find_by_slug_or_id(identifier)
+    bdata = service_repo.find_by_slug_or_id(identifier, active_only=False)
     deleted = service_repo.delete(identifier)
     if not deleted:
         raise NotFoundError(message=f"Service '{identifier}' not found")

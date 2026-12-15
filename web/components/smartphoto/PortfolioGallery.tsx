@@ -5,6 +5,8 @@ import Link from "next/link";
 import { GalleryTab, PageContent } from "@/types/content";
 import { getGalleryTabs, getPageContent } from "@/lib/api/content";
 import { ImageComparisonSlider } from "./ImageComparisonSlider";
+import { Panorama360Viewer } from "./Panorama360Viewer";
+import { Panorama360Slot } from "./Panorama360Slot";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
 import { PageCTA } from "./PageCTA";
@@ -218,6 +220,7 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
       />
 
       {/* 2. MAIN GALLERY TABS & COMPARISON GRID */}
+      <Panorama360Slot sectionKey="gallery:top" />
       <section className="py-8 sm:py-12 md:py-16 min-h-[500px]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {loading ? (
@@ -306,19 +309,29 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                           <span className="truncate max-w-[130px] sm:max-w-[140px]">{activeTab.name}</span>
                         </span>
                         <span className="text-[10.5px] font-semibold text-[#6B5B70] shrink-0">
-                          {cardCompareLabel}
+                          {item.viewMode === "360" ? "360° Drag to Explore" : cardCompareLabel}
                         </span>
                       </div>
 
                       <div className="w-full mb-4 rounded-2xl overflow-hidden border border-[#E5DCE8]">
-                        <ImageComparisonSlider
-                          beforeSrc={item.beforeSrc}
-                          afterSrc={item.afterSrc}
-                          beforeAlt={item.beforeAlt || `${item.title} Before`}
-                          afterAlt={item.afterAlt || `${item.title} After`}
-                          beforeLabel={beforeBadgeLabel}
-                          afterLabel={afterBadgeLabel}
-                        />
+                        {item.viewMode === "360" ? (
+                          <Panorama360Viewer
+                            src={item.panoramaSrc || item.afterSrc}
+                            beforeSrc={item.panoramaBeforeSrc}
+                            title={item.title}
+                            heightClass="h-[240px] sm:h-[270px]"
+                            autoRotate={false}
+                          />
+                        ) : (
+                          <ImageComparisonSlider
+                            beforeSrc={item.beforeSrc}
+                            afterSrc={item.afterSrc}
+                            beforeAlt={item.beforeAlt || `${item.title} Before`}
+                            afterAlt={item.afterAlt || `${item.title} After`}
+                            beforeLabel={beforeBadgeLabel}
+                            afterLabel={afterBadgeLabel}
+                          />
+                        )}
                       </div>
 
                       <div className="mt-auto pt-3 border-t border-[#E5DCE8]/70 flex items-center justify-between gap-3">
@@ -366,6 +379,7 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
       </section>
 
       {/* 3. UNIFIED PROFESSIONAL CTA SECTION */}
+      <Panorama360Slot sectionKey="gallery:bottom" />
       {showCta && (
         <PageCTA
           badge={ctaBadge}

@@ -7,7 +7,6 @@ import { PageContent } from "@/types/content";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
-import { COMPANY_FACTS } from "@/constants/companyFacts";
 
 interface AboutUsContentProps {
   initialPage?: PageContent | null;
@@ -59,27 +58,6 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
   const ctaText = pageData?.hero?.ctaText || "Start 5 Free Trial Edits";
   const ctaLink = pageData?.hero?.ctaLink || "/contact-us";
   const heroImage = pageData?.hero?.image || "";
-
-  // 2. Statistics Section Content
-  const defaultStatIcons = [
-    "fa-solid fa-award",
-    "fa-solid fa-users",
-    "fa-solid fa-images",
-    "fa-solid fa-circle-check",
-  ];
-  const defaultStats = [
-    { value: COMPANY_FACTS.metrics.experienceYears, label: "Years of Studio Craft", icon: defaultStatIcons[0] },
-    { value: COMPANY_FACTS.metrics.teamSize, label: COMPANY_FACTS.metrics.retouchersLabel, icon: defaultStatIcons[1] },
-    { value: COMPANY_FACTS.metrics.imageVolume, label: COMPANY_FACTS.metrics.imageVolumeLabel, icon: defaultStatIcons[2] },
-    { value: COMPANY_FACTS.metrics.qaAccuracy, label: "First-Pass QC Accuracy", icon: defaultStatIcons[3] },
-  ];
-  const statsSection = pageData?.sections?.find(
-    (s: any) => s.type === "statistics"
-  );
-  const statsItems =
-    statsSection?.items && statsSection.items.length > 0
-      ? statsSection.items
-      : defaultStats;
 
   // 3. Automation Section Content
   const automationSection = pageData?.sections?.find(
@@ -277,37 +255,6 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
           </>
         }
       />
-
-      {/* 2. MILESTONE STATISTICS GRID */}
-      <section className="py-10 sm:py-12 lg:py-16 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-            {statsItems.map((stat: any, idx: number) => {
-              const statIcon =
-                stat.icon || defaultStatIcons[idx % defaultStatIcons.length];
-              return (
-                <div
-                  key={idx}
-                  className="group industrial-card relative overflow-hidden bg-white border border-[#E2DAE6] rounded-2xl p-3.5 sm:p-6 shadow-[0_10px_30px_-10px_rgba(27,11,30,0.1)] hover:shadow-[0_20px_44px_-12px_rgba(51,22,56,0.2)] hover:border-[#331638]/55 transition-all duration-200 hover:-translate-y-1"
-                >
-                  <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-[#331638] via-[#5B2866] to-[#9333EA] opacity-85 group-hover:opacity-100 transition-opacity" />
-                  <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
-                    <span className="font-display text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight tabular-nums text-[#1B0B1E] group-hover:text-[#331638] transition-colors">
-                      {stat.value}
-                    </span>
-                    <div className="industrial-icon-socket w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-[#F4EFF6] border border-[#E2D6E7] text-[#331638] group-hover:bg-[#331638] group-hover:border-[#331638] group-hover:text-white flex items-center justify-center text-sm sm:text-base transition-all duration-200 shadow-sm shrink-0">
-                      <i className={`${normalizeFaIcon(statIcon)} text-[#331638] group-hover:text-white transition-colors`} />
-                    </div>
-                  </div>
-                  <p className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#5C4D61] !mb-0 leading-snug">
-                    {stat.label}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
 
       {/* 3. HUMAN-IN-THE-LOOP & AUTOMATION SECTION */}
       <section className="py-12 sm:py-16 lg:py-24 bg-[#FAF8FB] border-y border-[#E5DCE8]/80 relative overflow-hidden">

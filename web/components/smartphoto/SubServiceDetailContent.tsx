@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ServiceCategory, SubServiceItem } from "@/types/content";
 import { getServiceBySlug } from "@/lib/api/content";
 import { ImageComparisonSlider } from "./ImageComparisonSlider";
+import { Panorama360Viewer } from "./Panorama360Viewer";
+import { Panorama360Slot } from "./Panorama360Slot";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { SITE_BRAND_NAME, SITE_URL } from "@/lib/seo";
@@ -74,7 +76,18 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
   const parentName = parentCategory?.name || "Services";
   const parentSlug = parentCategory?.slug || categorySlug;
   const parentIcon = parentCategory?.iconClass || "fa-solid fa-layer-group";
-  const siblingSubServices = parentCategory?.subServices || [];
+  const siblingSubServices = (parentCategory?.subServices || []).filter(
+    (s) => s.isActive !== false
+  );
+  const sub360Src = matchedSubService?.panorama360Src?.trim() || "";
+  const sub360BeforeSrc = matchedSubService?.panorama360BeforeSrc?.trim() || "";
+  const hasSub360 = Boolean(matchedSubService?.enable360 && sub360Src);
+  const [viewerMode, setViewerMode] = useState<"360" | "comparison">(
+    hasSub360 ? "360" : "comparison"
+  );
+  useEffect(() => {
+    setViewerMode(hasSub360 ? "360" : "comparison");
+  }, [hasSub360]);
   const subUrl = `${SITE_URL}/${parentSlug.replace(/^\/+/, "")}/${subServiceSlug.replace(/^\/+/, "")}`;
   const subServiceJsonLd = {
     "@context": "https://schema.org",
@@ -194,22 +207,64 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
               </div>
             </div>
 
-            {/* Comparison Slider */}
+            {/* Comparison Slider / 360° Interactive Viewer */}
             <div className="lg:col-span-6">
               <div className="bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center">
-                <div className="w-full max-w-[520px]">
-                  <ImageComparisonSlider
-                    beforeSrc={defaultBefore}
-                    afterSrc={defaultAfter}
-                    beforeAlt={`${resolvedTitle} Before`}
-                    afterAlt={`${resolvedTitle} After`}
-                    title={resolvedTitle}
-                  />
-                </div>
-                <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
-                  <span>&#9664; Slide Left: BEFORE</span>
-                  <span>Slide Right: AFTER &#9654;</span>
-                </div>
+                {hasSub360 && (
+                  <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#E5DCE8] shadow-2xs mb-3">
+                    <button
+                      type="button"
+                      onClick={() => setViewerMode("360")}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                        viewerMode === "360"
+                          ? "bg-[#331638] text-white shadow-sm"
+                          : "text-[#5C4D61] hover:text-[#331638]"
+                      }`}
+                    >
+                      <i className="fa-solid fa-street-view text-[11px]" />
+                      <span>360° Panorama</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewerMode("comparison")}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                        viewerMode === "comparison"
+                          ? "bg-[#331638] text-white shadow-sm"
+                          : "text-[#5C4D61] hover:text-[#331638]"
+                      }`}
+                    >
+                      <i className="fa-solid fa-sliders text-[11px]" />
+                      <span>Before &amp; After</span>
+                    </button>
+                  </div>
+                )}
+
+                {hasSub360 && viewerMode === "360" ? (
+                  <div className="w-full max-w-[560px]">
+                    <Panorama360Viewer
+                      src={sub360Src}
+                      beforeSrc={sub360BeforeSrc}
+                      title={resolvedTitle}
+                      heightClass="h-[300px] sm:h-[380px]"
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <div className="w-full max-w-[520px]">
+                      <ImageComparisonSlider
+                        beforeSrc={defaultBefore}
+                        afterSrc={defaultAfter}
+                        beforeAlt={`${resolvedTitle} Before`}
+                        afterAlt={`${resolvedTitle} After`}
+                        title={resolvedTitle}
+                      />
+                    </div>
+                    <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
+                      <span>&#9664; Slide Left: BEFORE</span>
+                      <span>Slide Right: AFTER &#9654;</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -217,6 +272,7 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
       </section>
 
       {/* 3. RELATED SIBLING SUB-SERVICES */}
+      <Panorama360Slot sectionKey={`subservice:${subServiceSlug}`} />
       <section className="py-10 sm:py-14 bg-[#FAF8FB] border-b border-[#E5DCE8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between mb-8 flex-wrap gap-3">

@@ -1115,6 +1115,22 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                         />
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
+                        <select
+                          value={item.viewMode || "comparison"}
+                          onChange={(e) => {
+                            const updated = [...tabForm.items];
+                            updated[idx] = {
+                              ...updated[idx],
+                              viewMode: e.target.value as "comparison" | "360",
+                            };
+                            setTabForm({ ...tabForm, items: updated });
+                          }}
+                          className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl text-[11px] font-bold text-[#331638] outline-none"
+                          title="Display Mode"
+                        >
+                          <option value="comparison">Before / After Slider</option>
+                          <option value="360">360° Panorama Viewer</option>
+                        </select>
                         <button
                           type="button"
                           onClick={() => moveItemInTab(idx, -1)}
@@ -1148,6 +1164,95 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                       </div>
                     </div>
 
+                    {item.viewMode === "360" ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+                        {/* Main 360 Panorama Image */}
+                        <div className="p-4 bg-white border border-[#E5D4E8] rounded-2xl space-y-3 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="font-extrabold text-[#331638] flex items-center gap-2">
+                              <i className="fa-solid fa-street-view"></i> 360° Panorama Image
+                            </span>
+                            <ImageUploadButton
+                              folder="panorama360"
+                              label="Upload 360°"
+                              currentValue={item.panoramaSrc || item.afterSrc}
+                              onUploadSuccess={(url) => {
+                                const updated = [...tabForm.items];
+                                updated[idx] = {
+                                  ...updated[idx],
+                                  panoramaSrc: url,
+                                  afterSrc: updated[idx].afterSrc || url,
+                                };
+                                setTabForm({ ...tabForm, items: updated });
+                              }}
+                            />
+                          </div>
+                          <div className="w-full aspect-[2/1] bg-slate-900 border border-slate-300 rounded-xl overflow-hidden flex items-center justify-center shadow-inner">
+                            {(item.panoramaSrc || item.afterSrc) ? (
+                              <img
+                                src={item.panoramaSrc || item.afterSrc}
+                                alt={item.title || "360 Panorama"}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-slate-400 font-medium">No 360° Image</span>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={item.panoramaSrc || ""}
+                            onChange={(e) => {
+                              const updated = [...tabForm.items];
+                              updated[idx] = { ...updated[idx], panoramaSrc: e.target.value };
+                              setTabForm({ ...tabForm, items: updated });
+                            }}
+                            className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
+                            placeholder="360° Panorama Image URL (e.g. /Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg)"
+                          />
+                        </div>
+
+                        {/* Optional Before 360 Image */}
+                        <div className="p-4 bg-white border border-slate-200 rounded-2xl space-y-3 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="font-extrabold text-slate-800 flex items-center gap-2">
+                              <i className="fa-solid fa-camera-rotate text-slate-500"></i> Optional Before 360° Image
+                            </span>
+                            <ImageUploadButton
+                              folder="panorama360"
+                              label="Upload Before 360°"
+                              currentValue={item.panoramaBeforeSrc}
+                              onUploadSuccess={(url) => {
+                                const updated = [...tabForm.items];
+                                updated[idx] = { ...updated[idx], panoramaBeforeSrc: url };
+                                setTabForm({ ...tabForm, items: updated });
+                              }}
+                            />
+                          </div>
+                          <div className="w-full aspect-[2/1] bg-slate-900 border border-slate-300 rounded-xl overflow-hidden flex items-center justify-center shadow-inner">
+                            {item.panoramaBeforeSrc ? (
+                              <img
+                                src={item.panoramaBeforeSrc}
+                                alt="Before 360 Panorama"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-slate-400 font-medium">Optional Before 360° Image</span>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={item.panoramaBeforeSrc || ""}
+                            onChange={(e) => {
+                              const updated = [...tabForm.items];
+                              updated[idx] = { ...updated[idx], panoramaBeforeSrc: e.target.value };
+                              setTabForm({ ...tabForm, items: updated });
+                            }}
+                            className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
+                            placeholder="Optional Before 360° URL"
+                          />
+                        </div>
+                      </div>
+                    ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
                       {/* Before */}
                       <div className="p-4 bg-white border border-slate-200 rounded-2xl space-y-3 shadow-sm">
@@ -1245,6 +1350,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                         />
                       </div>
                     </div>
+                    )}
 
                     {/* Optional per-card CTA override */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">

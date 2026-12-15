@@ -23,10 +23,10 @@ export const HeroSectionBlend: React.FC = () => {
   return (
     <section
       aria-label="Studio Craft Transition"
-      className="relative z-20 -mt-10 sm:-mt-12 w-full overflow-hidden select-none"
+      className="relative z-20 -mt-7 md:-mt-12 w-full overflow-hidden select-none"
     >
       {/* Curved Dark-to-White Studio Lens Horizon */}
-      <div className="relative w-full h-32 sm:h-40 overflow-hidden pointer-events-none">
+      <div className="relative w-full h-16 sm:h-24 md:h-40 overflow-hidden pointer-events-none">
         {/* Top dark backdrop: feathers invisibly from transparent over hero bottom -> 100% solid #160819 across the seam */}
         <div
           className="absolute inset-0"

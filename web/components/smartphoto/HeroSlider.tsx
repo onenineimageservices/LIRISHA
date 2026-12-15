@@ -146,25 +146,30 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
             slides[index % slides.length]?.image || "/images/homepage/banner-1.webp";
           return (
             <SwiperSlide key={slide.id || index}>
-              <div className="relative overflow-hidden w-full min-h-[540px] h-[78dvh] sm:h-[80dvh] sm:min-h-[580px] lg:h-[82dvh] lg:min-h-[620px] max-h-[780px] flex items-center">
-                {/* Background Image with Ken Burns zoom */}
-                <img
-                  src={slide.image || fallbackBanner}
-                  alt={slide.alt || "Banner"}
-                  className="slide-img no-reveal absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700"
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (target.src !== fallbackBanner && !target.src.endsWith(fallbackBanner)) {
-                      target.src = fallbackBanner;
-                    }
-                  }}
-                />
+              <div className="relative overflow-hidden w-full bg-[#160819] min-h-0 md:h-[80dvh] md:min-h-[580px] lg:h-[82dvh] lg:min-h-[620px] md:max-h-[780px] flex flex-col md:flex-row md:items-center">
+                {/* Background Image: full-bleed from top on mobile & desktop */}
+                <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] md:aspect-auto md:absolute md:inset-0 md:h-full overflow-hidden shrink-0">
+                  <img
+                    src={slide.image || fallbackBanner}
+                    alt={slide.alt || "Banner"}
+                    className="slide-img no-reveal w-full h-full object-cover object-center transition-opacity duration-700"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (target.src !== fallbackBanner && !target.src.endsWith(fallbackBanner)) {
+                        target.src = fallbackBanner;
+                      }
+                    }}
+                  />
+                  {/* Primary-color top & seamless bottom dissolve on mobile slides */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-[#160819]/75 via-[#240F29]/10 via-45% to-[#160819] md:hidden pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#160819] via-[#160819]/85 to-transparent md:hidden pointer-events-none" />
+                </div>
 
-                {/* Cinematic Vignette & Ambient Gradient Overlays */}
-                <div className="absolute inset-0 bg-gradient-to-r from-[#160819]/92 via-[#240F29]/68 to-[#160819]/20 pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#160819]/88 via-transparent to-[#160819]/45 pointer-events-none" />
+                {/* Cinematic Vignette & Ambient Gradient Overlays (Desktop/Tablet overlay view only) */}
+                <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-[#160819]/92 via-[#240F29]/68 to-[#160819]/20 pointer-events-none" />
+                <div className="hidden md:block absolute inset-0 bg-gradient-to-t from-[#160819]/88 via-transparent to-[#160819]/45 pointer-events-none" />
                 <div
-                  className="absolute inset-0 opacity-[0.05] pointer-events-none"
+                  className="hidden md:block absolute inset-0 opacity-[0.05] pointer-events-none"
                   style={{
                     backgroundImage:
                       "linear-gradient(to right, rgba(255,255,255,0.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.2) 1px, transparent 1px)",
@@ -173,38 +178,38 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
                 />
 
                 {/* Content Container */}
-                <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-20 sm:pt-24 sm:pb-24">
-                  <div className="w-full max-w-xl lg:max-w-2xl">
+                <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 pt-0 pb-14 sm:-mt-8 md:mt-0 md:pt-24 md:pb-24">
+                  <div className="w-full max-w-xl lg:max-w-3xl">
                     {slide.category && (
-                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 backdrop-blur-md text-[11px] font-bold uppercase tracking-widest text-[#E9D5FF] mb-4">
+                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 backdrop-blur-md text-[11px] font-bold uppercase tracking-widest text-[#E9D5FF] mb-2.5 md:mb-4">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#D8B4FE]" />
                         <span>{slide.category}</span>
                       </div>
                     )}
 
                     {/* Headline */}
-                    <h1 className="font-display text-[1.85rem] sm:text-4xl md:text-5xl lg:text-[3.4rem] font-extrabold text-white tracking-tight leading-[1.1] sm:leading-[1.08] mb-3.5 sm:mb-4 drop-shadow-md">
+                    <h1 className="font-display text-[1.75rem] sm:text-[2.65rem] md:text-[3.35rem] lg:text-[4rem] font-extrabold text-white tracking-tight leading-[1.14] sm:leading-[1.08] mb-2.5 md:mb-4 drop-shadow-md">
                       {slide.title}
                     </h1>
 
                     {/* Description */}
-                    <p className="text-slate-200/95 text-sm sm:text-base lg:text-lg leading-relaxed mb-6 sm:mb-8 drop-shadow max-w-xl">
+                    <p className="text-slate-200/95 text-[15px] sm:text-lg lg:text-xl leading-relaxed mb-5 md:mb-7 drop-shadow max-w-xl lg:max-w-2xl">
                       {slide.description}
                     </p>
 
-                    {/* CTA Button Group */}
-                    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-4">
+                    {/* Reduced CTA Button Group */}
+                    <div className="flex flex-row flex-wrap items-center gap-2.5 sm:gap-3">
                       <Link
                         href={primaryCtaLink}
-                        className="inline-flex items-center justify-center gap-2.5 px-5 sm:px-7 py-3.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white rounded-xl bg-gradient-to-r from-[#331638] via-[#4A2052] to-[#6B3278] border border-white/25 shadow-xl shadow-[#331638]/40 hover:shadow-[#331638]/65 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-2.5 text-xs font-bold uppercase tracking-wider text-white rounded-lg sm:rounded-xl bg-gradient-to-r from-[#331638] via-[#4A2052] to-[#6B3278] border border-white/25 shadow-lg shadow-[#331638]/40 hover:shadow-[#331638]/65 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
                       >
                         <span>{primaryCtaText}</span>
-                        <i className={`${normalizeFaIcon(primaryCtaIcon, "fa-solid fa-arrow-right")} text-xs`} />
+                        <i className={`${normalizeFaIcon(primaryCtaIcon, "fa-solid fa-arrow-right")} text-[10px] sm:text-[11px]`} />
                       </Link>
 
                       <Link
                         href={slide.link}
-                        className="inline-flex items-center justify-center gap-2 px-5 sm:px-7 py-3.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:px-5 sm:py-2.5 text-xs font-bold uppercase tracking-wider text-white rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97]"
                         aria-label={`Explore ${slide.category}`}
                       >
                         <span>{secondaryCtaText}</span>

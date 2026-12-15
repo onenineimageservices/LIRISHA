@@ -6,6 +6,8 @@ import Link from "next/link";
 import { PageContent, ServiceCategory } from "@/types/content";
 import { getPageContent, getServicesResult } from "@/lib/api/content";
 import { ImageComparisonSlider } from "./ImageComparisonSlider";
+import { Panorama360Viewer } from "./Panorama360Viewer";
+import { Panorama360Slot } from "./Panorama360Slot";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
 import { PageCTA } from "./PageCTA";
@@ -106,15 +108,17 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
     };
   }, [initialServices, initialPage, initialError]);
 
+  const visibleServices = services.filter((s) => s.isActive !== false);
+
   const filteredServices =
     selectedCategory === "all"
-      ? services
-      : services.filter((s) => s.id === selectedCategory || s.slug === selectedCategory);
+      ? visibleServices
+      : visibleServices.filter((s) => s.id === selectedCategory || s.slug === selectedCategory);
 
 
   const categories = [
     { id: "all", label: "All Services" },
-    ...services.map((s) => ({ id: s.id, label: s.name })),
+    ...visibleServices.map((s) => ({ id: s.id, label: s.name })),
   ];
 
   const defaultServiceFaqs = [
@@ -246,6 +250,7 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
       />
 
       {/* 2. STATS BAR */}
+      <Panorama360Slot sectionKey="services:hub" />
       <div className="py-8 bg-white border-b border-[#E5DCE8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 text-center">
@@ -355,7 +360,9 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
                           Included Sub-Services:
                         </h4>
                         <div className="flex flex-wrap gap-1.5">
-                          {service.subServices.map((sub) => (
+                          {service.subServices
+                            .filter((sub) => sub.isActive !== false)
+                            .map((sub) => (
                             <Link
                               key={sub.id}
                               href={sub.link}
@@ -385,22 +392,35 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
                       </div>
                     </div>
 
-                    {/* Interactive Before/After Column */}
+                    {/* Interactive Before/After or 360° Viewer Column */}
                     <div className={`lg:col-span-6 ${isEven ? "" : "lg:order-1"}`}>
                       <div className="bg-white p-3 md:p-4 rounded-2xl border border-[#E5DCE8] shadow-inner flex flex-col items-center">
-                        <div className="w-full max-w-[500px]">
-                          <ImageComparisonSlider
-                            beforeSrc={service.beforeSrc}
-                            afterSrc={service.afterSrc}
-                            beforeAlt={service.beforeAlt}
-                            afterAlt={service.afterAlt}
-                            title={service.name}
-                          />
-                        </div>
-                        <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
-                          <span>&#9664; Slide Left: BEFORE</span>
-                          <span>Slide Right: AFTER &#9654;</span>
-                        </div>
+                        {service.enable360 && service.panorama360Src?.trim() && service.panorama360Placement === "replace" ? (
+                          <div className="w-full max-w-[520px]">
+                            <Panorama360Viewer
+                              src={service.panorama360Src}
+                              beforeSrc={service.panorama360BeforeSrc}
+                              title={service.name}
+                              heightClass="h-[280px] sm:h-[340px]"
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <div className="w-full max-w-[500px]">
+                              <ImageComparisonSlider
+                                beforeSrc={service.beforeSrc}
+                                afterSrc={service.afterSrc}
+                                beforeAlt={service.beforeAlt}
+                                afterAlt={service.afterAlt}
+                                title={service.name}
+                              />
+                            </div>
+                            <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
+                              <span>&#9664; Slide Left: BEFORE</span>
+                              <span>Slide Right: AFTER &#9654;</span>
+                            </div>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

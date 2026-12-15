@@ -8,6 +8,10 @@ export interface SubServiceItem {
   tagline?: string;
   beforeSrc?: string;
   afterSrc?: string;
+  isActive?: boolean;
+  enable360?: boolean;
+  panorama360Src?: string;
+  panorama360BeforeSrc?: string;
 }
 
 export interface ServiceCategory {
@@ -28,6 +32,11 @@ export interface ServiceCategory {
   deliverables: string[];
   keyBenefits: string[];
   displayOrder?: number;
+  isActive?: boolean;
+  enable360?: boolean;
+  panorama360Src?: string;
+  panorama360BeforeSrc?: string;
+  panorama360Placement?: "tab" | "below" | "replace" | string;
 }
 
 export interface ResourceArticle {
@@ -75,6 +84,9 @@ export interface GalleryItem {
   afterAlt: string;
   ctaText?: string;
   ctaLink?: string;
+  viewMode?: "comparison" | "360";
+  panoramaSrc?: string;
+  panoramaBeforeSrc?: string;
 }
 
 export interface GalleryTab {
@@ -150,4 +162,3 @@ export interface AuditLogListResponse {
   pageSize: number;
   totalPages: number;
 }
-

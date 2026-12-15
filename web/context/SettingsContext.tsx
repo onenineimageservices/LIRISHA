@@ -50,9 +50,9 @@ export const SettingsProvider: React.FC<{
   }));
   const [loading, setLoading] = useState(false);
 
-  const fetchSettings = async () => {
+  const fetchSettings = async (skipCache: boolean = false) => {
     try {
-      const data = await getSettings();
+      const data = await getSettings(skipCache);
       if (data && Object.keys(data).length > 0) {
         setSettings((prev) => {
           const merged = { ...prev, ...data };
@@ -89,7 +89,7 @@ export const SettingsProvider: React.FC<{
     const handleCmsUpdate = (e: Event) => {
       const custom = e as CustomEvent<{ type?: string }>;
       if (!custom.detail || custom.detail.type === "settings") {
-        fetchSettings();
+        fetchSettings(true);
       }
     };
     window.addEventListener("lirisha_cms_update", handleCmsUpdate);
@@ -127,7 +127,7 @@ export const SettingsProvider: React.FC<{
         settings,
         loading,
         getSettingValue,
-        refreshSettings: fetchSettings,
+        refreshSettings: () => fetchSettings(true),
       }}
     >
       {children}

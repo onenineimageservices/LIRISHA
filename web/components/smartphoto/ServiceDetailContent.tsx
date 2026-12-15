@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ServiceCategory } from "@/types/content";
 import { ImageComparisonSlider } from "./ImageComparisonSlider";
+import { Panorama360Viewer } from "./Panorama360Viewer";
+import { Panorama360Slot } from "./Panorama360Slot";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
@@ -16,6 +18,18 @@ interface ServiceDetailProps {
 }
 
 export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) => {
+  const visibleSubServices = (service.subServices || []).filter((sub) => sub.isActive !== false);
+  const has360 = Boolean(service.enable360 && service.panorama360Src?.trim());
+  const placement360 = service.panorama360Placement || "tab";
+  const [viewerMode, setViewerMode] = React.useState<"360" | "comparison">(
+    has360 && (placement360 === "tab" || placement360 === "replace") ? "360" : "comparison"
+  );
+  const customHeroImage =
+    service.heroImage &&
+    !service.heroImage.includes("banner-bg") &&
+    !service.heroImage.includes("placeholder")
+      ? service.heroImage
+      : undefined;
   const serviceUrl = `${SITE_URL}/${(service.slug || service.id).replace(/^\/+/, "")}`;
   const serviceJsonLd = {
     "@context": "https://schema.org",
@@ -58,6 +72,8 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
         badgeIcon={service.iconClass}
         title={service.name}
         description={service.tagline}
+        sideImage={customHeroImage}
+        sideImageAlt={service.name}
         actions={
           <>
             <Link
@@ -128,29 +144,98 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
               </div>
             </div>
 
-            {/* Comparison Slider */}
+            {/* Comparison Slider / 360° Interactive Viewer */}
             <div className="lg:col-span-6">
               <div className="bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center">
-                <div className="w-full max-w-[520px]">
-                  <ImageComparisonSlider
-                    beforeSrc={service.beforeSrc}
-                    afterSrc={service.afterSrc}
-                    beforeAlt={service.beforeAlt}
-                    afterAlt={service.afterAlt}
-                    title={service.name}
-                  />
-                </div>
-                <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
-                  <span>&#9664; Slide Left: BEFORE</span>
-                  <span>Slide Right: AFTER &#9654;</span>
-                </div>
+                {has360 && placement360 === "tab" && (
+                  <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#E5DCE8] shadow-2xs mb-3">
+                    <button
+                      type="button"
+                      onClick={() => setViewerMode("360")}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                        viewerMode === "360"
+                          ? "bg-[#331638] text-white shadow-sm"
+                          : "text-[#5C4D61] hover:text-[#331638]"
+                      }`}
+                    >
+                      <i className="fa-solid fa-street-view text-[11px]" />
+                      <span>360° Panorama</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewerMode("comparison")}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                        viewerMode === "comparison"
+                          ? "bg-[#331638] text-white shadow-sm"
+                          : "text-[#5C4D61] hover:text-[#331638]"
+                      }`}
+                    >
+                      <i className="fa-solid fa-sliders text-[11px]" />
+                      <span>Before &amp; After</span>
+                    </button>
+                  </div>
+                )}
+
+                {has360 && (placement360 === "replace" || (placement360 === "tab" && viewerMode === "360")) ? (
+                  <div className="w-full max-w-[560px]">
+                    <Panorama360Viewer
+                      src={service.panorama360Src || ""}
+                      beforeSrc={service.panorama360BeforeSrc}
+                      title={service.name}
+                      heightClass="h-[300px] sm:h-[380px]"
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <div className="w-full max-w-[520px]">
+                      <ImageComparisonSlider
+                        beforeSrc={service.beforeSrc}
+                        afterSrc={service.afterSrc}
+                        beforeAlt={service.beforeAlt}
+                        afterAlt={service.afterAlt}
+                        title={service.name}
+                      />
+                    </div>
+                    <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
+                      <span>&#9664; Slide Left: BEFORE</span>
+                      <span>Slide Right: AFTER &#9654;</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
         </div>
       </section>
 
+      {has360 && placement360 === "below" && (
+        <section className="py-10 sm:py-14 bg-white border-b border-[#E5DCE8]/70">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+              <div>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F3E8F6] border border-[#DFC7E5] text-[#331638] text-xs font-bold uppercase tracking-wider mb-2">
+                  <i className="fa-solid fa-street-view text-[11px]" />
+                  <span>Interactive 360° Preview</span>
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1B0B1E] tracking-tight !mb-0">
+                  Explore {service.name} in 360°
+                </h2>
+              </div>
+            </div>
+            <div className="p-2.5 sm:p-4 rounded-3xl bg-[#FAF8FB] border border-[#E5DCE8] shadow-sm">
+              <Panorama360Viewer
+                src={service.panorama360Src || ""}
+                beforeSrc={service.panorama360BeforeSrc}
+                title={service.name}
+                heightClass="h-[340px] sm:h-[460px] lg:h-[520px]"
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* 3. SUB-SERVICES BREAKDOWN */}
+      <Panorama360Slot sectionKey={`service:${service.slug}`} />
       <section className="py-12 sm:py-16 bg-[#FAF8FB]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-12">
@@ -166,7 +251,7 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {service.subServices.map((sub) => {
+            {visibleSubServices.map((sub) => {
               const subUrl = sub.link
                 ? sub.link.replace(/\.php$/, '')
                 : `/${service.slug}/${sub.id}`;

@@ -11,7 +11,7 @@ import {
   SiteSettingsMap,
 } from '@/types/content';
 import {
-  getServices,
+  getAdminServices,
   saveService,
   deleteService,
   reorderServices,
@@ -55,6 +55,7 @@ import { AccountEditor } from './pages/AccountEditor';
 import { OverviewDashboard } from './pages/OverviewDashboard';
 import { FeaturePagesEditor } from './pages/FeaturePagesEditor';
 import { AuditLogsViewer } from './pages/AuditLogsViewer';
+import { Viewer360PageEditor } from './pages/Viewer360PageEditor';
 
 export type PageMenuId =
   | 'home'
@@ -64,6 +65,7 @@ export type PageMenuId =
   | 'turnaround-time'
   | 'quality'
   | 'sample-images'
+  | '360-viewer'
   | 'testimonials'
   | 'resources'
   | 'blog'
@@ -133,7 +135,7 @@ export default function AdminDashboard() {
     setLoading(true);
     try {
       const [s, r, t, g, p, cfg] = await Promise.all([
-        getServices(),
+        getAdminServices(true),
         getResources(),
         getTestimonials(),
         getGalleryTabs(),
@@ -300,6 +302,13 @@ export default function AdminDashboard() {
       route: '/sample-images',
       icon: 'fa-images',
       badge: `${gallery.length} Tabs`,
+    },
+    {
+      id: '360-viewer',
+      label: '360° Viewer Studio',
+      route: 'Any Section',
+      icon: 'fa-street-view',
+      badge: 'Interactive',
     },
     {
       id: 'dropbox',
@@ -800,6 +809,15 @@ export default function AdminDashboard() {
                       onDeleteTab={handleDeleteGalleryTab}
                       onReorderTabs={handleReorderGalleryTabs}
                       onSavePage={handleSavePageContent}
+                      showToast={showToast}
+                    />
+                  )}
+
+                  {activeMenu === '360-viewer' && (
+                    <Viewer360PageEditor
+                      siteSettings={siteSettings}
+                      services={services}
+                      onSaveSettings={handleSaveSettings}
                       showToast={showToast}
                     />
                   )}

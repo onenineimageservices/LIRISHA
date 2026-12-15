@@ -3,12 +3,35 @@ Service Repository.
 Handles all raw SQL database operations for services and sub-services.
 NO ORM - Uses parameterized SQL queries (%s).
 """
+import json
 from typing import Any, Dict, List, Optional
 from app.repositories.base_repository import BaseRepository
+
+_360_columns_ensured = False
 
 
 class ServiceRepository(BaseRepository):
     """Repository handling SQL queries for the services table."""
+
+    def _ensure_360_columns(self) -> None:
+        """Idempotently ensures 360° viewer columns exist on the services table."""
+        global _360_columns_ensured
+        if _360_columns_ensured:
+            return
+        try:
+            self.execute(
+                """
+                ALTER TABLE services
+                    ADD COLUMN IF NOT EXISTS enable_360 BOOLEAN DEFAULT FALSE,
+                    ADD COLUMN IF NOT EXISTS panorama_360_src TEXT DEFAULT '',
+                    ADD COLUMN IF NOT EXISTS panorama_360_before_src TEXT DEFAULT '',
+                    ADD COLUMN IF NOT EXISTS panorama_360_placement VARCHAR(50) DEFAULT 'tab'
+                """
+            )
+            _360_columns_ensured = True
+        except Exception:
+            # Non-fatal if DB user lacks DDL privileges or DB is temporarily offline
+            pass
 
     def to_camel_case(self, row: Dict[str, Any]) -> Dict[str, Any]:
         """Formats database row to match frontend ServiceCategory interface."""
@@ -30,15 +53,22 @@ class ServiceRepository(BaseRepository):
             "keyBenefits": row.get("key_benefits") or [],
             "subServices": row.get("sub_services") or [],
             "displayOrder": row.get("display_order") if row.get("display_order") is not None else 0,
+            "isActive": row.get("is_active") if row.get("is_active") is not None else True,
+            "enable360": bool(row.get("enable_360")) if row.get("enable_360") is not None else False,
+            "panorama360Src": row.get("panorama_360_src") or "",
+            "panorama360BeforeSrc": row.get("panorama_360_before_src") or "",
+            "panorama360Placement": row.get("panorama_360_placement") or "tab",
         }
 
     def find_all(self, active_only: bool = True) -> List[Dict[str, Any]]:
         """Fetches all services ordered by display_order."""
+        self._ensure_360_columns()
         query = """
             SELECT id, slug, name, tagline, short_desc, full_desc, icon_class,
                    hero_image, before_src, after_src, before_alt, after_alt,
                    turnaround_time, deliverables, key_benefits, sub_services,
-                   display_order
+                   display_order, is_active, enable_360, panorama_360_src,
+                   panorama_360_before_src, panorama_360_placement
             FROM services
         """
         if active_only:
@@ -48,32 +78,38 @@ class ServiceRepository(BaseRepository):
         rows = self.fetch_all(query)
         return [self.to_camel_case(row) for row in rows]
 
-    def find_by_slug_or_id(self, identifier: str) -> Optional[Dict[str, Any]]:
+    def find_by_slug_or_id(self, identifier: str, active_only: bool = True) -> Optional[Dict[str, Any]]:
         """Fetches a single service by slug or id."""
+        self._ensure_360_columns()
         query = """
             SELECT id, slug, name, tagline, short_desc, full_desc, icon_class,
                    hero_image, before_src, after_src, before_alt, after_alt,
                    turnaround_time, deliverables, key_benefits, sub_services,
-                   display_order
+                   display_order, is_active, enable_360, panorama_360_src,
+                   panorama_360_before_src, panorama_360_placement
             FROM services
-            WHERE (slug = %s OR id = %s) AND is_active = TRUE
-            LIMIT 1
+            WHERE (slug = %s OR id = %s)
         """
+        if active_only:
+            query += " AND is_active = TRUE"
+        query += " LIMIT 1"
         row = self.fetch_one(query, (identifier, identifier))
         return self.to_camel_case(row) if row else None
 
     def upsert(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Creates or updates a service record."""
-        import json
+        self._ensure_360_columns()
         query = """
             INSERT INTO services (
                 id, slug, name, tagline, short_desc, full_desc, icon_class,
                 hero_image, before_src, after_src, before_alt, after_alt,
                 turnaround_time, deliverables, key_benefits, sub_services,
-                display_order, is_active, updated_at
+                display_order, is_active, enable_360, panorama_360_src,
+                panorama_360_before_src, panorama_360_placement, updated_at
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s,
+                %s, %s, %s, %s,
                 %s, %s, %s, %s,
                 %s, %s, CURRENT_TIMESTAMP
             )
@@ -95,12 +131,21 @@ class ServiceRepository(BaseRepository):
                 sub_services = EXCLUDED.sub_services,
                 display_order = EXCLUDED.display_order,
                 is_active = EXCLUDED.is_active,
+                enable_360 = EXCLUDED.enable_360,
+                panorama_360_src = EXCLUDED.panorama_360_src,
+                panorama_360_before_src = EXCLUDED.panorama_360_before_src,
+                panorama_360_placement = EXCLUDED.panorama_360_placement,
                 updated_at = CURRENT_TIMESTAMP
             RETURNING id, slug, name, tagline, short_desc, full_desc, icon_class,
                       hero_image, before_src, after_src, before_alt, after_alt,
                       turnaround_time, deliverables, key_benefits, sub_services,
-                      display_order
+                      display_order, is_active, enable_360, panorama_360_src,
+                      panorama_360_before_src, panorama_360_placement
         """
+        is_active = data.get("isActive", data.get("is_active", True))
+        if is_active is None:
+            is_active = True
+
         row = self.execute_returning(
             query,
             (
@@ -121,7 +166,11 @@ class ServiceRepository(BaseRepository):
                 json.dumps(data.get("keyBenefits", data.get("key_benefits", []))),
                 json.dumps(data.get("subServices", data.get("sub_services", []))),
                 data.get("displayOrder", data.get("display_order", 0)),
-                data.get("isActive", True),
+                bool(is_active),
+                bool(data.get("enable360", data.get("enable_360", False))),
+                data.get("panorama360Src", data.get("panorama_360_src", "")) or "",
+                data.get("panorama360BeforeSrc", data.get("panorama_360_before_src", "")) or "",
+                data.get("panorama360Placement", data.get("panorama_360_placement", "tab")) or "tab",
             )
         )
         return self.to_camel_case(row)
@@ -141,10 +190,9 @@ class ServiceRepository(BaseRepository):
                 "UPDATE services SET display_order = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
                 (int(order_val), str(service_id)),
             )
-        return self.find_all()
+        return self.find_all(active_only=False)
 
     def delete(self, service_id: str) -> bool:
         """Deletes a service by id."""
         query = "DELETE FROM services WHERE id = %s"
         return self.execute(query, (service_id,)) > 0
-

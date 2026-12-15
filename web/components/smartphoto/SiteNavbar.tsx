@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSettings } from '@/context/SettingsContext';
 import { ServiceCategory } from '@/types/content';
-import { getServices } from '@/lib/api/content';
+import { getServicesResult } from '@/lib/api/content';
 import { normalizeFaIcon } from '@/lib/icons';
 import { COMPANY_FACTS } from '@/constants/companyFacts';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
@@ -28,7 +28,9 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
   const [mobileExpandedCat, setMobileExpandedCat] = useState<string | null>(
     null,
   );
-  const [services, setServices] = useState<ServiceCategory[]>(initialServices);
+  const [services, setServices] = useState<ServiceCategory[]>(
+    initialServices.filter((s) => s.isActive !== false),
+  );
   const dropdownTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const rawLogo = getSettingValue('site_logo', '');
@@ -62,19 +64,25 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  useEffect(() => {
+    setServices(initialServices.filter((s) => s.isActive !== false));
+  }, [initialServices]);
+
   // Fetch dynamic CMS services directly from backend database
   useEffect(() => {
     let isMounted = true;
-    const fetchServices = () => {
-      getServices()
-        .then((data) => {
+    const fetchServices = (skipCache: boolean = false) => {
+      getServicesResult(skipCache, false)
+        .then((res) => {
+          const data = res.data;
           if (isMounted && Array.isArray(data)) {
-            setServices(data);
-            if (data.length > 0) {
+            const visible = data.filter((s) => s.isActive !== false);
+            setServices(visible);
+            if (visible.length > 0) {
               setActiveServiceTab((prev) =>
-                prev && data.some((s) => s.id === prev || s.slug === prev)
+                prev && visible.some((s) => s.id === prev || s.slug === prev)
                   ? prev
-                  : data[0].id,
+                  : visible[0].id,
               );
             }
           }
@@ -83,24 +91,23 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
     };
 
     if (initialServices.length === 0) {
-      fetchServices();
+      fetchServices(false);
     }
 
     const handleCmsUpdate = (e: any) => {
       if (!e.detail || e.detail.type === 'services') {
-        if (initialServices.length === 0) {
-          fetchServices();
-        }
+        fetchServices(true);
       }
     };
+    const handleStorage = () => fetchServices(true);
 
     window.addEventListener('lirisha_cms_update', handleCmsUpdate);
-    window.addEventListener('storage', fetchServices);
+    window.addEventListener('storage', handleStorage);
 
     return () => {
       isMounted = false;
       window.removeEventListener('lirisha_cms_update', handleCmsUpdate);
-      window.removeEventListener('storage', fetchServices);
+      window.removeEventListener('storage', handleStorage);
     };
   }, []);
 
@@ -194,7 +201,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
         </div>
       )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] h-[76px] sm:h-[84px] lg:h-[88px] gap-3 sm:gap-4">
+        <div className="flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] h-[80px] sm:h-[88px] lg:h-[94px] gap-3 sm:gap-4">
           {/* Logo & Brand */}
           <div className="flex items-center shrink-0 lg:justify-self-start min-w-0">
             <Link
@@ -205,7 +212,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
               <img
                 src={isTransparentTop ? '/images/logo-white.png?v=2' : logoUrl}
                 alt={siteName}
-                className="h-[56px] sm:h-[66px] lg:h-[72px] w-auto max-w-[220px] sm:max-w-[300px] lg:max-w-[340px] object-contain transition-all duration-300"
+                className="h-[66px] sm:h-[76px] lg:h-[84px] w-auto max-w-[250px] sm:max-w-[340px] lg:max-w-[390px] object-contain transition-all duration-300"
                 onError={(e) => {
                   const target = e.currentTarget;
                   if (target.src !== '/images/lirisha-logo-header.png') {
@@ -312,7 +319,9 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
                               : srv.slug?.startsWith('/')
                                 ? srv.slug
                                 : `/${srv.slug || srv.id}`;
-                          const subCount = srv.subServices?.length || 0;
+                          const subCount = (srv.subServices || []).filter(
+                            (sub: any) => typeof sub === 'string' || sub?.isActive !== false,
+                          ).length;
 
                           return (
                             <Link
@@ -400,7 +409,9 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
                               : selectedSrv.slug?.startsWith('/')
                                 ? selectedSrv.slug
                                 : `/${selectedSrv.slug || selectedSrv.id}`;
-                          const subList = selectedSrv.subServices || [];
+                          const subList = (selectedSrv.subServices || []).filter(
+                            (sub: any) => typeof sub === 'string' || sub?.isActive !== false,
+                          );
                           const useThreeCols = subList.length > 6;
 
                           return (
@@ -637,7 +648,9 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
                     : srv.slug?.startsWith('/')
                       ? srv.slug
                       : `/${srv.slug || srv.id}`;
-                const subList = srv.subServices || [];
+                const subList = (srv.subServices || []).filter(
+                  (sub: any) => typeof sub === 'string' || sub?.isActive !== false,
+                );
                 const isExpanded = mobileExpandedCat === srv.id;
 
                 return (

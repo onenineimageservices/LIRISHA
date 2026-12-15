@@ -64,11 +64,17 @@ const publicGetOptions = (tag: string, skipClientCache: boolean = false) => ({
  * Service API Methods - Strictly backed by PostgreSQL backend data
  */
 export const getServicesResult = dedupe(
-  async (skipClientCache: boolean = false): Promise<FetchResult<ServiceCategory[]>> => {
+  async (
+    skipClientCache: boolean = false,
+    includeHidden: boolean = false
+  ): Promise<FetchResult<ServiceCategory[]>> => {
     try {
       const data = await apiClient.get<ServiceCategory[]>(
         ENDPOINTS.SERVICES.BASE,
-        publicGetOptions("services", skipClientCache)
+        {
+          ...publicGetOptions(includeHidden ? "services:admin" : "services", skipClientCache),
+          ...(includeHidden ? { params: { include_hidden: "1" } } : {}),
+        }
       );
       return { data: Array.isArray(data) ? data : [], status: "ok" };
     } catch (err) {
@@ -78,17 +84,29 @@ export const getServicesResult = dedupe(
   }
 );
 
-export const getServices = dedupe(async (): Promise<ServiceCategory[]> => {
-  const res = await getServicesResult();
+export const getServices = dedupe(async (skipClientCache: boolean = false): Promise<ServiceCategory[]> => {
+  const res = await getServicesResult(skipClientCache, false);
   return res.data ?? [];
 });
 
+export async function getAdminServices(skipClientCache: boolean = true): Promise<ServiceCategory[]> {
+  const res = await getServicesResult(skipClientCache, true);
+  return res.data ?? [];
+}
+
 export const getServiceResultBySlug = dedupe(
-  async (slug: string, skipClientCache: boolean = false): Promise<FetchResult<ServiceCategory>> => {
+  async (
+    slug: string,
+    skipClientCache: boolean = false,
+    includeHidden: boolean = false
+  ): Promise<FetchResult<ServiceCategory>> => {
     try {
       const data = await apiClient.get<ServiceCategory>(
         ENDPOINTS.SERVICES.BY_SLUG(slug),
-        publicGetOptions(`service:${slug}`, skipClientCache)
+        {
+          ...publicGetOptions(`service:${slug}`, skipClientCache),
+          ...(includeHidden ? { params: { include_hidden: "1" } } : {}),
+        }
       );
       if (data && data.name) {
         return { data, status: "ok" };
@@ -287,11 +305,11 @@ export async function savePageContent(page: PageContent): Promise<PageContent> {
 /**
  * Site Settings & Branding API Methods
  */
-export const getSettings = dedupe(async (): Promise<SiteSettingsMap> => {
+export const getSettings = dedupe(async (skipClientCache: boolean = false): Promise<SiteSettingsMap> => {
   try {
     return await apiClient.get<SiteSettingsMap>(
       ENDPOINTS.SETTINGS.BASE,
-      publicGetOptions("settings")
+      publicGetOptions("settings", skipClientCache)
     );
   } catch {
     return {};

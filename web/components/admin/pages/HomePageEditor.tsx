@@ -8,6 +8,8 @@ import { IconPicker } from "@/components/admin/IconPicker";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { getServices } from "@/lib/api/content";
 import { COMPANY_FACTS } from "@/constants/companyFacts";
+import type { Viewer360BlockConfig } from "@/components/smartphoto/Panorama360Section";
+import { Panorama360Viewer } from "@/components/smartphoto/Panorama360Viewer";
 
 interface HomePageEditorProps {
   page?: PageContent;
@@ -22,7 +24,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
 }) => {
   const [saving, setSaving] = useState(false);
   const [activeSection, setActiveSection] = useState<
-    "hero" | "counters" | "about" | "cta" | "services_showcase" | "home_testimonials" | "case_studies" | "faqs" | "enquiry_form"
+    "hero" | "counters" | "about" | "cta" | "services_showcase" | "home_testimonials" | "case_studies" | "faqs" | "enquiry_form" | "viewer_360"
   >("hero");
 
   // Local state initialized with fallback defaults matching the live site
@@ -330,7 +332,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
   const handleSyncFromServices = async () => {
     setSyncingServices(true);
     try {
-      const liveServices = await getServices();
+      const liveServices = (await getServices()).filter((s) => s.isActive !== false);
       if (!liveServices || liveServices.length === 0) {
         showToast("No services found in Services Pages to sync.", "error");
         return;
@@ -534,6 +536,12 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
     ]
   );
 
+  // 360° Viewer Blocks (configurable per section)
+  const viewer360Section = page?.sections?.find((s: any) => s.type === "viewer_360");
+  const [viewer360Blocks, setViewer360Blocks] = useState<Viewer360BlockConfig[]>(
+    Array.isArray(viewer360Section?.items) ? viewer360Section.items : []
+  );
+
   // Sync state when page prop changes
   useEffect(() => {
     if (page) {
@@ -625,6 +633,11 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
         if (enq.successMessage) setEnquirySuccessMessage(enq.successMessage);
         if (enq.securityNote) setEnquirySecurityNote(enq.securityNote);
         if (enq.scopeTags) setEnquiryScopeTags(enq.scopeTags);
+      }
+
+      const v360 = page.sections?.find((s: any) => s.type === "viewer_360");
+      if (v360 && Array.isArray(v360.items)) {
+        setViewer360Blocks(v360.items);
       }
     }
   }, [page]);
@@ -730,6 +743,10 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
             securityNote: enquirySecurityNote,
             scopeTags: enquiryScopeTags,
           },
+          {
+            type: "viewer_360",
+            items: viewer360Blocks,
+          },
         ],
       };
 
@@ -807,6 +824,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
           { id: "home_testimonials", label: `Reviews (${homeReviews.length})`, icon: "fa-comments" },
           { id: "faqs", label: `FAQs (${faqs.length})`, icon: "fa-circle-question" },
           { id: "enquiry_form", label: "Enquiry Form", icon: "fa-envelope-open-text" },
+          { id: "viewer_360", label: `360° Viewer (${viewer360Blocks.length})`, icon: "fa-street-view" },
         ].map((tab) => {
           const isActive = activeSection === tab.id;
           return (
@@ -2574,6 +2592,294 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-700 outline-none"
             />
           </div>
+        </div>
+      )}
+
+      {/* 360° VIEWER SECTION TAB */}
+      {activeSection === "viewer_360" && (
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-sm font-bold">
+                  <i className="fa-solid fa-street-view"></i>
+                </span>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Interactive 360° Panorama Viewer Sections
+                </h3>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Add a 360° viewer to whichever Home Page section you select and upload your 360° panorama image.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const newBlock: Viewer360BlockConfig = {
+                  id: `viewer360-${Date.now()}`,
+                  enabled: true,
+                  targetSection: "portfolio_showcase",
+                  badge: "Interactive 360° Showcase",
+                  title: "Explore Our 360° Virtual Staging & Panorama Editing",
+                  description: "Drag or swipe around to inspect realistic 360° lighting, depth, and spatial detail.",
+                  imageSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg",
+                  beforeImageSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg",
+                  autoRotate: true,
+                  ctaText: "Order 360° Editing",
+                  ctaLink: "/contact-us",
+                };
+                setViewer360Blocks([...viewer360Blocks, newBlock]);
+                showToast("360° Viewer block added! Remember to click Save Home Page.");
+              }}
+              className="px-4 py-2.5 rounded-xl bg-[#331638] hover:bg-[#4A2052] text-white text-xs font-bold flex items-center gap-2 shadow-sm transition-all whitespace-nowrap shrink-0 self-start sm:self-auto"
+            >
+              <i className="fa-solid fa-plus"></i>
+              <span>Add 360° Viewer Block</span>
+            </button>
+          </div>
+
+          {viewer360Blocks.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-2">
+              <i className="fa-solid fa-street-view text-3xl text-[#331638]/40"></i>
+              <p className="font-bold text-slate-700 text-sm">No 360° Viewer blocks configured on the Home Page yet.</p>
+              <p className="text-slate-500">Click &ldquo;Add 360° Viewer Block&rdquo;, select which section you want it in, and upload your 360° image.</p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {viewer360Blocks.map((block, bIdx) => (
+                <div
+                  key={block.id || bIdx}
+                  className="p-5 sm:p-6 border border-slate-200 rounded-2xl bg-slate-50/70 space-y-4 shadow-sm"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-3 flex-wrap gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-7 h-7 rounded-lg bg-[#331638] text-white flex items-center justify-center font-black">
+                        {bIdx + 1}
+                      </span>
+                      <span className="font-extrabold text-sm text-slate-900">
+                        {block.title || `360° Viewer #${bIdx + 1}`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer font-bold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={block.enabled !== false}
+                          onChange={(e) => {
+                            const next = [...viewer360Blocks];
+                            next[bIdx] = { ...next[bIdx], enabled: e.target.checked };
+                            setViewer360Blocks(next);
+                          }}
+                          className="rounded border-slate-300 text-[#331638]"
+                        />
+                        <span>Enabled</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer font-bold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={block.autoRotate !== false}
+                          onChange={(e) => {
+                            const next = [...viewer360Blocks];
+                            next[bIdx] = { ...next[bIdx], autoRotate: e.target.checked };
+                            setViewer360Blocks(next);
+                          }}
+                          className="rounded border-slate-300 text-[#331638]"
+                        />
+                        <span>Auto-Rotate</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewer360Blocks(viewer360Blocks.filter((_, i) => i !== bIdx))
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 font-bold"
+                      >
+                        <i className="fa-solid fa-trash-can mr-1"></i>Remove
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1.5">
+                        Target Home Page Section
+                      </label>
+                      <select
+                        value={block.targetSection || "portfolio_showcase"}
+                        onChange={(e) => {
+                          const next = [...viewer360Blocks];
+                          next[bIdx] = { ...next[bIdx], targetSection: e.target.value };
+                          setViewer360Blocks(next);
+                        }}
+                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl font-bold text-slate-900 outline-none"
+                      >
+                        <option value="hero_below">Below Hero Section</option>
+                        <option value="portfolio_showcase">Below Portfolio Showcase</option>
+                        <option value="about_intro">Below About Section</option>
+                        <option value="get_started_cta">Below Get Started Bar</option>
+                        <option value="services_showcase">Below Services Showcase</option>
+                        <option value="home_testimonials">Below Client Testimonials</option>
+                        <option value="faqs">Below FAQ Section</option>
+                        <option value="enquiry_form">Below Enquiry Form</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1.5">Eyebrow Badge</label>
+                      <input
+                        type="text"
+                        value={block.badge || ""}
+                        onChange={(e) => {
+                          const next = [...viewer360Blocks];
+                          next[bIdx] = { ...next[bIdx], badge: e.target.value };
+                          setViewer360Blocks(next);
+                        }}
+                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1.5">Section Heading</label>
+                      <input
+                        type="text"
+                        value={block.title || ""}
+                        onChange={(e) => {
+                          const next = [...viewer360Blocks];
+                          next[bIdx] = { ...next[bIdx], title: e.target.value };
+                          setViewer360Blocks(next);
+                        }}
+                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl font-bold text-slate-900 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-800 mb-1.5">Description</label>
+                    <textarea
+                      rows={2}
+                      value={block.description || ""}
+                      onChange={(e) => {
+                        const next = [...viewer360Blocks];
+                        next[bIdx] = { ...next[bIdx], description: e.target.value };
+                        setViewer360Blocks(next);
+                      }}
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-800 outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-slate-800">360° Panorama Image</span>
+                        <ImageUploadButton
+                          folder="panorama360"
+                          label="Upload 360° Image"
+                          currentValue={block.imageSrc}
+                          onUploadSuccess={(url) => {
+                            const next = [...viewer360Blocks];
+                            next[bIdx] = { ...next[bIdx], imageSrc: url };
+                            setViewer360Blocks(next);
+                            showToast("360° panorama image uploaded!");
+                          }}
+                        />
+                      </div>
+                      {block.imageSrc && (
+                        <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200">
+                          <img src={block.imageSrc} alt="360 preview" className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                      <input
+                        type="text"
+                        value={block.imageSrc || ""}
+                        onChange={(e) => {
+                          const next = [...viewer360Blocks];
+                          next[bIdx] = { ...next[bIdx], imageSrc: e.target.value };
+                          setViewer360Blocks(next);
+                        }}
+                        placeholder="/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg"
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none"
+                      />
+                    </div>
+
+                    <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-slate-800">Optional Before 360° Image</span>
+                        <ImageUploadButton
+                          folder="panorama360"
+                          label="Upload Before 360°"
+                          currentValue={block.beforeImageSrc}
+                          onUploadSuccess={(url) => {
+                            const next = [...viewer360Blocks];
+                            next[bIdx] = { ...next[bIdx], beforeImageSrc: url };
+                            setViewer360Blocks(next);
+                            showToast("Before 360° panorama image uploaded!");
+                          }}
+                        />
+                      </div>
+                      {block.beforeImageSrc && (
+                        <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200">
+                          <img src={block.beforeImageSrc} alt="Before 360 preview" className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                      <input
+                        type="text"
+                        value={block.beforeImageSrc || ""}
+                        onChange={(e) => {
+                          const next = [...viewer360Blocks];
+                          next[bIdx] = { ...next[bIdx], beforeImageSrc: e.target.value };
+                          setViewer360Blocks(next);
+                        }}
+                        placeholder="Optional empty/raw 360° image URL"
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1.5">Optional CTA Button Text</label>
+                      <input
+                        type="text"
+                        value={block.ctaText || ""}
+                        onChange={(e) => {
+                          const next = [...viewer360Blocks];
+                          next[bIdx] = { ...next[bIdx], ctaText: e.target.value };
+                          setViewer360Blocks(next);
+                        }}
+                        placeholder="e.g. Order 360° Editing"
+                        className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-800 mb-1.5">Optional CTA Link</label>
+                      <input
+                        type="text"
+                        value={block.ctaLink || ""}
+                        onChange={(e) => {
+                          const next = [...viewer360Blocks];
+                          next[bIdx] = { ...next[bIdx], ctaLink: e.target.value };
+                          setViewer360Blocks(next);
+                        }}
+                        placeholder="/contact-us"
+                        className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-mono text-slate-900 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-2">
+                    <span className="block font-bold text-slate-700 uppercase tracking-wider text-[11px]">
+                      Live 360° Interactive Preview (Drag to Move &amp; Inspect)
+                    </span>
+                    <Panorama360Viewer
+                      src={block.imageSrc || ""}
+                      beforeSrc={block.beforeImageSrc}
+                      title={block.title}
+                      autoRotate={block.autoRotate !== false}
+                      heightClass="h-[260px] sm:h-[320px]"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

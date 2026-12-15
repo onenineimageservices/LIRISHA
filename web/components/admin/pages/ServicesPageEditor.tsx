@@ -37,6 +37,15 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
   const [expandedOrderServiceId, setExpandedOrderServiceId] = useState<string | null>(null);
   const [dirtySubOrderIds, setDirtySubOrderIds] = useState<Record<string, boolean>>({});
   const [syncHomeOrder, setSyncHomeOrder] = useState(true);
+  const [isCreatingNew, setIsCreatingNew] = useState(false);
+  const [slugTouched, setSlugTouched] = useState(false);
+
+  const toSlug = (val: string) =>
+    val
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
 
   // --- HUB PAGE (/services) STATES ---
   const [hubTitle, setHubTitle] = useState(
@@ -231,10 +240,11 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
 
   // Sync form when activeService changes
   React.useEffect(() => {
-    if (activeService) {
+    if (activeService && !isCreatingNew) {
       setServiceForm({ ...activeService });
+      setSlugTouched(true);
     }
-  }, [selectedServiceId, services]);
+  }, [selectedServiceId, services, isCreatingNew]);
 
   React.useEffect(() => {
     setOrderedServices(services);
@@ -332,10 +342,11 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
   };
 
   const handleCreateNewService = () => {
-    const newId = `service-${Date.now()}`;
+    const stamp = Date.now();
+    const newId = `service-${stamp}`;
     const newService: ServiceCategory = {
       id: newId,
-      slug: `new-service-${Date.now()}`,
+      slug: `new-service-${stamp}`,
       name: "New Service Page",
       tagline: "High-precision image post-production",
       shortDesc: "Short marketing summary...",
@@ -351,18 +362,57 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
       keyBenefits: ["100% Quality Output", "Dedicated Senior Artists"],
       subServices: [],
       displayOrder: services.length,
+      isActive: true,
+      enable360: false,
+      panorama360Src: "",
+      panorama360BeforeSrc: "",
+      panorama360Placement: "tab",
     };
+    setEditorMode("service_pages");
+    setIsCreatingNew(true);
+    setSlugTouched(false);
     setServiceForm(newService);
     setSelectedServiceId(newId);
+  };
+
+  const handleToggleServiceVisibility = async (targetService: ServiceCategory) => {
+    const currentlyActive = targetService.isActive !== false;
+    const nextActive = !currentlyActive;
+    setSaving(true);
+    try {
+      const updated = { ...targetService, isActive: nextActive };
+      await onSaveService(updated);
+      if (serviceForm?.id === targetService.id) {
+        setServiceForm(updated);
+      }
+      showToast(
+        nextActive
+          ? `'${targetService.name}' is now visible in the Services dropdown & website.`
+          : `'${targetService.name}' is now hidden from the Services dropdown & website.`
+      );
+    } catch (err: any) {
+      showToast(err.message || "Failed to update visibility", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!serviceForm) return;
+    const cleanSlug = toSlug(serviceForm.slug || serviceForm.name) || serviceForm.id;
+    const payload: ServiceCategory = {
+      ...serviceForm,
+      slug: cleanSlug,
+      isActive: serviceForm.isActive !== false,
+    };
     setSaving(true);
     try {
-      await onSaveService(serviceForm);
-      showToast(`Service '${serviceForm.name}' saved successfully!`);
+      await onSaveService(payload);
+      setIsCreatingNew(false);
+      setSelectedServiceId(payload.id);
+      setServiceForm(payload);
+      showToast(`Service '${payload.name}' saved successfully!`);
     } catch (err: any) {
       showToast(err.message || "Failed to save service", "error");
     } finally {
@@ -590,6 +640,24 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleServiceVisibility(srv)}
+                        disabled={saving}
+                        className={`px-3 py-2 rounded-xl border font-bold flex items-center gap-1.5 transition-all ${
+                          srv.isActive === false
+                            ? "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                        }`}
+                        title={
+                          srv.isActive === false
+                            ? "Hidden from dropdown — click to show"
+                            : "Visible in dropdown — click to hide"
+                        }
+                      >
+                        <i className={`fa-solid ${srv.isActive === false ? "fa-eye-slash" : "fa-eye"}`}></i>
+                        <span>{srv.isActive === false ? "Hidden" : "Visible"}</span>
+                      </button>
                       {subs.length > 0 && (
                         <button
                           type="button"
@@ -1113,17 +1181,22 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
           {filteredServices.map((service) => {
             const isSelected = service.id === (serviceForm?.id || selectedServiceId);
             const globalIdx = services.findIndex((s) => s.id === service.id);
+            const isHidden = service.isActive === false;
             return (
               <button
                 key={service.id}
                 type="button"
                 onClick={() => {
+                  setIsCreatingNew(false);
+                  setSlugTouched(true);
                   setSelectedServiceId(service.id);
                   setServiceForm({ ...service });
                 }}
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all ${
                   isSelected
                     ? "bg-[#331638] text-white shadow-md shadow-[#331638]/20"
+                    : isHidden
+                    ? "bg-amber-50/70 hover:bg-amber-100/70 text-amber-900 border border-amber-200/80 opacity-85"
                     : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
                 }`}
               >
@@ -1132,6 +1205,12 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                 </span>
                 <i className={`${service.iconClass || "fa-solid fa-wand-magic-sparkles"} ${isSelected ? "text-[#E9D5FF]" : "text-slate-400"} text-xs`}></i>
                 <span>{service.name}</span>
+                {isHidden && (
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full inline-flex items-center gap-1 ${isSelected ? "bg-amber-400/20 text-amber-200" : "bg-amber-200/70 text-amber-900"}`}>
+                    <i className="fa-solid fa-eye-slash text-[9px]"></i>
+                    Hidden
+                  </span>
+                )}
                 <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isSelected ? "bg-white/20 text-white" : "bg-slate-200/70 text-slate-600"}`}>
                   /{service.slug}
                 </span>
@@ -1161,8 +1240,31 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
             </div>
 
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-xs font-bold px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full flex items-center gap-1.5">
-                <i className="fa-regular fa-clock text-emerald-600"></i>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isCreatingNew) {
+                    setServiceForm({
+                      ...serviceForm,
+                      isActive: serviceForm.isActive === false,
+                    });
+                  } else {
+                    handleToggleServiceVisibility(serviceForm);
+                  }
+                }}
+                disabled={saving}
+                className={`px-3.5 py-1.5 text-xs font-bold border rounded-xl transition-all flex items-center gap-1.5 shadow-xs ${
+                  serviceForm.isActive === false
+                    ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                    : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                }`}
+                title="Hide or show this service in the header dropdown and public website"
+              >
+                <i className={`fa-solid ${serviceForm.isActive === false ? "fa-eye-slash" : "fa-eye"}`}></i>
+                <span>{serviceForm.isActive === false ? "Hidden from Dropdown (Click to Show)" : "Shown in Dropdown (Click to Hide)"}</span>
+              </button>
+              <span className="text-xs font-bold px-3 py-1.5 bg-slate-50 text-slate-700 border border-slate-200 rounded-full flex items-center gap-1.5">
+                <i className="fa-regular fa-clock text-[#331638]"></i>
                 Turnaround: {serviceForm.turnaroundTime || "12-24 Hours"}
               </span>
               <a
@@ -1204,7 +1306,14 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                 <input
                   type="text"
                   value={serviceForm.name}
-                  onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    const nextSlug =
+                      isCreatingNew && !slugTouched
+                        ? toSlug(nextName) || serviceForm.slug
+                        : serviceForm.slug;
+                    setServiceForm({ ...serviceForm, name: nextName, slug: nextSlug });
+                  }}
                   className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-bold border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
                   placeholder="Portrait Photo Retouching"
                   required
@@ -1216,7 +1325,10 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                 <input
                   type="text"
                   value={serviceForm.slug}
-                  onChange={(e) => setServiceForm({ ...serviceForm, slug: e.target.value })}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    setServiceForm({ ...serviceForm, slug: e.target.value });
+                  }}
                   className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-bold font-mono border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
                   placeholder="portrait"
                   required
@@ -1370,6 +1482,13 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                   className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
                   placeholder="Before image URL"
                 />
+                <input
+                  type="text"
+                  value={serviceForm.beforeAlt || ""}
+                  onChange={(e) => setServiceForm({ ...serviceForm, beforeAlt: e.target.value })}
+                  className="w-full px-3 py-2 bg-white text-slate-700 font-medium border border-slate-300 rounded-xl focus:border-[#331638] shadow-sm outline-none transition-all"
+                  placeholder="Before image alt text"
+                />
               </div>
 
               {/* After Image */}
@@ -1402,8 +1521,132 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                   className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
                   placeholder="After image URL"
                 />
+                <input
+                  type="text"
+                  value={serviceForm.afterAlt || ""}
+                  onChange={(e) => setServiceForm({ ...serviceForm, afterAlt: e.target.value })}
+                  className="w-full px-3 py-2 bg-white text-slate-700 font-medium border border-slate-300 rounded-xl focus:border-[#331638] shadow-sm outline-none transition-all"
+                  placeholder="After image alt text"
+                />
               </div>
             </div>
+          </div>
+
+          {/* Section 3B: Interactive 360° Panorama Viewer */}
+          <div className="space-y-4 text-xs border-t border-slate-100 pt-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-xs font-bold">
+                  <i className="fa-solid fa-street-view"></i>
+                </span>
+                <div>
+                  <h4 className="font-extrabold text-slate-900 text-sm uppercase tracking-wide">
+                    360° Panorama Viewer (Optional)
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Enable an interactive 360° viewer on this service page and upload your 360° image.
+                  </p>
+                </div>
+              </div>
+              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FAF5FB] border border-[#E5D4E8] cursor-pointer select-none self-start">
+                <input
+                  type="checkbox"
+                  checked={Boolean(serviceForm.enable360)}
+                  onChange={(e) =>
+                    setServiceForm({ ...serviceForm, enable360: e.target.checked })
+                  }
+                  className="rounded border-slate-300 text-[#331638] focus:ring-[#331638]"
+                />
+                <span className="font-bold text-[#331638]">Enable 360° Viewer on /{serviceForm.slug}</span>
+              </label>
+            </div>
+
+            {serviceForm.enable360 && (
+              <div className="p-5 rounded-2xl bg-[#FAF8FB] border border-[#E5D4E8] space-y-4">
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1.5">360° Viewer Placement</label>
+                  <select
+                    value={serviceForm.panorama360Placement || "tab"}
+                    onChange={(e) =>
+                      setServiceForm({ ...serviceForm, panorama360Placement: e.target.value })
+                    }
+                    className="w-full sm:w-80 px-3.5 py-2.5 bg-white text-slate-900 font-bold border border-slate-300 rounded-xl outline-none"
+                  >
+                    <option value="tab">Switchable Tab (360° Panorama + Before/After)</option>
+                    <option value="below">Dedicated 360° Section Below Overview</option>
+                    <option value="replace">Replace Before/After With 360° Viewer</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-slate-800">360° Panorama Image (Main / After)</span>
+                      <ImageUploadButton
+                        folder="panorama360"
+                        label="Upload 360° Image"
+                        currentValue={serviceForm.panorama360Src}
+                        onUploadSuccess={(url) => {
+                          setServiceForm({ ...serviceForm, panorama360Src: url });
+                          showToast("360° panorama image uploaded!");
+                        }}
+                      />
+                    </div>
+                    {serviceForm.panorama360Src && (
+                      <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200">
+                        <img
+                          src={serviceForm.panorama360Src}
+                          alt="360 Panorama Preview"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <input
+                      type="text"
+                      value={serviceForm.panorama360Src || ""}
+                      onChange={(e) =>
+                        setServiceForm({ ...serviceForm, panorama360Src: e.target.value })
+                      }
+                      className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
+                      placeholder="/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg"
+                    />
+                  </div>
+
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-slate-800">Optional Before 360° Image</span>
+                      <ImageUploadButton
+                        folder="panorama360"
+                        label="Upload Before 360°"
+                        currentValue={serviceForm.panorama360BeforeSrc}
+                        onUploadSuccess={(url) => {
+                          setServiceForm({ ...serviceForm, panorama360BeforeSrc: url });
+                          showToast("Before 360° panorama image uploaded!");
+                        }}
+                      />
+                    </div>
+                    {serviceForm.panorama360BeforeSrc && (
+                      <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200">
+                        <img
+                          src={serviceForm.panorama360BeforeSrc}
+                          alt="Before 360 Panorama Preview"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <input
+                      type="text"
+                      value={serviceForm.panorama360BeforeSrc || ""}
+                      onChange={(e) =>
+                        setServiceForm({ ...serviceForm, panorama360BeforeSrc: e.target.value })
+                      }
+                      className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
+                      placeholder="Optional empty/raw 360° image URL"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Section 4: Sub-Services Included */}
@@ -1427,8 +1670,16 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                   const newItem: SubServiceItem = {
                     id: newSlug,
                     name: "New Sub-Service",
+                    tagline: "Precision sub-service with 12-24h turnaround",
                     description: "Specific task description and editing techniques...",
                     link: `/${serviceForm.slug}/${newSlug}`,
+                    features: ["Handcrafted Editing", "12-24h Turnaround"],
+                    beforeSrc: serviceForm.beforeSrc || "",
+                    afterSrc: serviceForm.afterSrc || "",
+                    isActive: true,
+                    enable360: false,
+                    panorama360Src: "",
+                    panorama360BeforeSrc: "",
                   };
                   setServiceForm({
                     ...serviceForm,
@@ -1443,10 +1694,37 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {serviceForm.subServices?.map((sub, idx) => (
-                <div key={sub.id || idx} className="p-5 border border-slate-200 rounded-2xl bg-slate-50/70 hover:border-[#331638]/40 hover:bg-slate-50 transition-all space-y-3.5 shadow-sm">
-                  <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                <div
+                  key={sub.id || idx}
+                  className={`p-5 border rounded-2xl transition-all space-y-3.5 shadow-sm ${
+                    sub.isActive === false
+                      ? "border-amber-200 bg-amber-50/40"
+                      : "border-slate-200 bg-slate-50/70 hover:border-[#331638]/40 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5 gap-2">
                     <span className="font-extrabold text-slate-900 truncate pr-2">#{idx + 1} {sub.name}</span>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = [...serviceForm.subServices];
+                          updated[idx] = {
+                            ...updated[idx],
+                            isActive: updated[idx].isActive === false,
+                          };
+                          setServiceForm({ ...serviceForm, subServices: updated });
+                        }}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border inline-flex items-center gap-1 ${
+                          sub.isActive === false
+                            ? "bg-amber-100 text-amber-800 border-amber-300"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        }`}
+                        title="Hide or show this sub-service in dropdown & page"
+                      >
+                        <i className={`fa-solid ${sub.isActive === false ? "fa-eye-slash" : "fa-eye"}`}></i>
+                        <span>{sub.isActive === false ? "Hidden" : "Shown"}</span>
+                      </button>
                       <button
                         type="button"
                         disabled={idx === 0}
@@ -1508,10 +1786,38 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                       value={sub.name}
                       onChange={(e) => {
                         const updated = [...serviceForm.subServices];
-                        updated[idx].name = e.target.value;
+                        const nextName = e.target.value;
+                        const wasAutoLink =
+                          !updated[idx].link ||
+                          updated[idx].link.includes("/sub-");
+                        const nextSlug = toSlug(nextName);
+                        updated[idx] = {
+                          ...updated[idx],
+                          name: nextName,
+                          ...(wasAutoLink && nextSlug
+                            ? {
+                                id: nextSlug,
+                                link: `/${serviceForm.slug}/${nextSlug}`,
+                              }
+                            : {}),
+                        };
                         setServiceForm({ ...serviceForm, subServices: updated });
                       }}
                       className="w-full px-3 py-2 bg-white text-slate-900 font-bold border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-1.5">Page Tagline</label>
+                    <input
+                      type="text"
+                      value={sub.tagline || ""}
+                      onChange={(e) => {
+                        const updated = [...serviceForm.subServices];
+                        updated[idx] = { ...updated[idx], tagline: e.target.value };
+                        setServiceForm({ ...serviceForm, subServices: updated });
+                      }}
+                      placeholder="Short hero subtitle for this sub-service page..."
+                      className="w-full px-3 py-2 bg-white text-slate-900 font-medium border border-slate-300 rounded-xl focus:border-[#331638] shadow-sm outline-none transition-all"
                     />
                   </div>
                   <div>
@@ -1521,7 +1827,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                       value={sub.description}
                       onChange={(e) => {
                         const updated = [...serviceForm.subServices];
-                        updated[idx].description = e.target.value;
+                        updated[idx] = { ...updated[idx], description: e.target.value };
                         setServiceForm({ ...serviceForm, subServices: updated });
                       }}
                       className="w-full px-3 py-2 bg-white text-slate-900 font-medium border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
@@ -1534,11 +1840,165 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                       value={sub.link}
                       onChange={(e) => {
                         const updated = [...serviceForm.subServices];
-                        updated[idx].link = e.target.value;
+                        updated[idx] = { ...updated[idx], link: e.target.value };
                         setServiceForm({ ...serviceForm, subServices: updated });
                       }}
                       className="w-full px-3 py-2 bg-white text-slate-900 font-bold font-mono text-xs border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                      Key Features (Comma-Separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={(sub.features || []).join(", ")}
+                      onChange={(e) => {
+                        const updated = [...serviceForm.subServices];
+                        updated[idx] = {
+                          ...updated[idx],
+                          features: e.target.value
+                            .split(",")
+                            .map((f) => f.trim())
+                            .filter(Boolean),
+                        };
+                        setServiceForm({ ...serviceForm, subServices: updated });
+                      }}
+                      placeholder="Feature 1, Feature 2, 12-24h Turnaround"
+                      className="w-full px-3 py-2 bg-white text-slate-900 font-medium border border-slate-300 rounded-xl outline-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <label className="text-[11px] font-bold text-slate-700">Before Image</label>
+                        <ImageUploadButton
+                          folder="services"
+                          label="Upload"
+                          currentValue={sub.beforeSrc}
+                          onUploadSuccess={(url) => {
+                            const updated = [...serviceForm.subServices];
+                            updated[idx] = { ...updated[idx], beforeSrc: url };
+                            setServiceForm({ ...serviceForm, subServices: updated });
+                            showToast("Sub-service before image uploaded!");
+                          }}
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={sub.beforeSrc || ""}
+                        onChange={(e) => {
+                          const updated = [...serviceForm.subServices];
+                          updated[idx] = { ...updated[idx], beforeSrc: e.target.value };
+                          setServiceForm({ ...serviceForm, subServices: updated });
+                        }}
+                        placeholder="Before image URL"
+                        className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <label className="text-[11px] font-bold text-slate-700">After Image</label>
+                        <ImageUploadButton
+                          folder="services"
+                          label="Upload"
+                          currentValue={sub.afterSrc}
+                          onUploadSuccess={(url) => {
+                            const updated = [...serviceForm.subServices];
+                            updated[idx] = { ...updated[idx], afterSrc: url };
+                            setServiceForm({ ...serviceForm, subServices: updated });
+                            showToast("Sub-service after image uploaded!");
+                          }}
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={sub.afterSrc || ""}
+                        onChange={(e) => {
+                          const updated = [...serviceForm.subServices];
+                          updated[idx] = { ...updated[idx], afterSrc: e.target.value };
+                          setServiceForm({ ...serviceForm, subServices: updated });
+                        }}
+                        placeholder="After image URL"
+                        className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white border border-[#E5D4E8] space-y-2.5">
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(sub.enable360)}
+                        onChange={(e) => {
+                          const updated = [...serviceForm.subServices];
+                          updated[idx] = { ...updated[idx], enable360: e.target.checked };
+                          setServiceForm({ ...serviceForm, subServices: updated });
+                        }}
+                        className="rounded border-slate-300 text-[#331638] focus:ring-[#331638]"
+                      />
+                      <span className="font-bold text-[#331638] text-[11px]">
+                        <i className="fa-solid fa-street-view mr-1"></i>
+                        Enable 360° Viewer for this Sub-Service
+                      </span>
+                    </label>
+                    {sub.enable360 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-bold text-slate-700">360° Image</label>
+                            <ImageUploadButton
+                              folder="panorama360"
+                              label="Upload 360°"
+                              currentValue={sub.panorama360Src}
+                              onUploadSuccess={(url) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = { ...updated[idx], panorama360Src: url };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                                showToast("Sub-service 360° image uploaded!");
+                              }}
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={sub.panorama360Src || ""}
+                            onChange={(e) => {
+                              const updated = [...serviceForm.subServices];
+                              updated[idx] = { ...updated[idx], panorama360Src: e.target.value };
+                              setServiceForm({ ...serviceForm, subServices: updated });
+                            }}
+                            placeholder="360° panorama URL"
+                            className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-bold text-slate-700">Optional Before 360°</label>
+                            <ImageUploadButton
+                              folder="panorama360"
+                              label="Upload"
+                              currentValue={sub.panorama360BeforeSrc}
+                              onUploadSuccess={(url) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = { ...updated[idx], panorama360BeforeSrc: url };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                                showToast("Sub-service before 360° image uploaded!");
+                              }}
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={sub.panorama360BeforeSrc || ""}
+                            onChange={(e) => {
+                              const updated = [...serviceForm.subServices];
+                              updated[idx] = { ...updated[idx], panorama360BeforeSrc: e.target.value };
+                              setServiceForm({ ...serviceForm, subServices: updated });
+                            }}
+                            placeholder="Optional before 360° URL"
+                            className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <IconPicker
                     label="Sub-Service Card Icon"
