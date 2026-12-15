@@ -146,7 +146,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
             slides[index % slides.length]?.image || "/images/homepage/banner-1.webp";
           return (
             <SwiperSlide key={slide.id || index}>
-              <div className="relative overflow-hidden w-full bg-[#160819] min-h-0 md:h-[80dvh] md:min-h-[580px] lg:h-[82dvh] lg:min-h-[620px] md:max-h-[780px] flex flex-col md:flex-row md:items-center">
+              <div className="relative overflow-hidden w-full bg-[#160819] min-h-0 md:h-[80dvh] md:min-h-[600px] lg:h-[82dvh] lg:min-h-[650px] md:max-h-[780px] flex flex-col md:flex-row md:items-center">
                 {/* Background Image: full-bleed from top on mobile & desktop */}
                 <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] md:aspect-auto md:absolute md:inset-0 md:h-full overflow-hidden shrink-0">
                   <img
@@ -178,7 +178,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
                 />
 
                 {/* Content Container */}
-                <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 pt-0 pb-14 sm:-mt-8 md:mt-0 md:pt-36 md:pb-24 lg:pt-40 lg:pb-24">
+                <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 pt-0 pb-14 sm:-mt-8 md:mt-0 md:pt-44 md:pb-24 lg:pt-56 lg:pb-32">
                   <div className="w-full max-w-xl lg:max-w-3xl">
                     {/* Headline */}
                     <h1 className="font-display text-[1.75rem] sm:text-[2.65rem] md:text-[3.35rem] lg:text-[4rem] font-extrabold text-white tracking-tight leading-[1.14] sm:leading-[1.08] mb-2.5 md:mb-4 drop-shadow-md">
