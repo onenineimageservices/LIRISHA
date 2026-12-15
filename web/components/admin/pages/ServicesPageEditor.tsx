@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageContent, ServiceCategory, SubServiceItem } from "@/types/content";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 import { IconPicker } from "@/components/admin/IconPicker";
+import { Panorama360Viewer } from "@/components/smartphoto/Panorama360Viewer";
 
 interface ServicesPageEditorProps {
   services: ServiceCategory[];
@@ -1437,26 +1438,195 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
             </div>
           </div>
 
-          {/* Section 3: Interactive Before / After Comparison */}
-          <div className="space-y-4 text-xs border-t border-slate-100 pt-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-xs font-bold">3</span>
-                <h4 className="font-extrabold text-slate-900 text-sm uppercase tracking-wide">
-                  Before / After Interactive Slider Images
-                </h4>
+          {/* Section 3: Interactive Showcase (Before / After Stack vs 360° Degree) */}
+          <div className="space-y-5 text-xs border-t border-slate-100 pt-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-xs font-bold shrink-0">3</span>
+                <div>
+                  <h4 className="font-extrabold text-slate-900 text-sm uppercase tracking-wide">
+                    Interactive Showcase Component ({serviceForm.enable360 ? "360° Degree" : "Before / After Stack"})
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Choose whether /{serviceForm.slug} uses the 2D Before/After stack or the enlarged synchronized Before &amp; After 360° viewer.
+                  </p>
+                </div>
               </div>
-              <span className="text-slate-500 text-[11px] font-medium hidden sm:inline">
-                Displayed in the interactive comparison widget on this service page
-              </span>
+
+              {/* Primary Mode Switcher: Before / After Stack vs 360° Degree */}
+              <div className="inline-flex items-center p-1 rounded-2xl bg-slate-100 border border-slate-200 self-start lg:self-auto">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setServiceForm({ ...serviceForm, enable360: false })
+                  }
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                    !serviceForm.enable360
+                      ? "bg-[#331638] text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <i className="fa-solid fa-sliders text-[11px]" />
+                  <span>Before / After Stack</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setServiceForm({
+                      ...serviceForm,
+                      enable360: true,
+                      panorama360Placement: serviceForm.panorama360Placement || "replace",
+                    })
+                  }
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                    serviceForm.enable360
+                      ? "bg-[#331638] text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <i className="fa-solid fa-street-view text-[11px]" />
+                  <span>360° Degree</span>
+                </button>
+              </div>
             </div>
 
+            {serviceForm.enable360 && (
+              <div className="p-5 rounded-2xl bg-[#FAF8FB] border border-[#E5D4E8] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E5D4E8]/80 pb-4">
+                  <div>
+                    <span className="font-extrabold text-[#331638] text-xs uppercase tracking-wider flex items-center gap-1.5">
+                      <i className="fa-solid fa-street-view" />
+                      <span>360° Before &amp; After Viewer Configuration</span>
+                    </span>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      Upload both Before and After 360° images to render the enlarged dual 360° viewer with synchronized common movement &amp; zoom.
+                    </p>
+                  </div>
+                  <div className="shrink-0">
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">Display Behavior</label>
+                    <select
+                      value={serviceForm.panorama360Placement || "replace"}
+                      onChange={(e) =>
+                        setServiceForm({ ...serviceForm, panorama360Placement: e.target.value })
+                      }
+                      className="w-full sm:w-72 px-3 py-2 bg-white text-slate-900 font-bold border border-slate-300 rounded-xl outline-none"
+                    >
+                      <option value="replace">360° Before/After Only (Expanded Size)</option>
+                      <option value="tab">Switchable Tab (360° + 2D Before/After)</option>
+                      <option value="below">2D Slider + 360° Section Below</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {/* Before 360° Image */}
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-slate-800 flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Before 360° Image
+                      </span>
+                      <ImageUploadButton
+                        folder="panorama360"
+                        label="Upload Before 360°"
+                        currentValue={serviceForm.panorama360BeforeSrc}
+                        onUploadSuccess={(url) => {
+                          setServiceForm({ ...serviceForm, panorama360BeforeSrc: url });
+                          showToast("Before 360° panorama image uploaded!");
+                        }}
+                      />
+                    </div>
+                    <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200 flex items-center justify-center">
+                      {serviceForm.panorama360BeforeSrc ? (
+                        <img
+                          src={serviceForm.panorama360BeforeSrc}
+                          alt="Before 360 Panorama Preview"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-slate-400 font-medium">No Before 360° Image</span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={serviceForm.panorama360BeforeSrc || ""}
+                      onChange={(e) =>
+                        setServiceForm({ ...serviceForm, panorama360BeforeSrc: e.target.value })
+                      }
+                      className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
+                      placeholder="/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg"
+                    />
+                  </div>
+
+                  {/* After 360° Image */}
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-slate-800 flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> After 360° Image
+                      </span>
+                      <ImageUploadButton
+                        folder="panorama360"
+                        label="Upload After 360°"
+                        currentValue={serviceForm.panorama360Src}
+                        onUploadSuccess={(url) => {
+                          setServiceForm({ ...serviceForm, panorama360Src: url });
+                          showToast("After 360° panorama image uploaded!");
+                        }}
+                      />
+                    </div>
+                    <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200 flex items-center justify-center">
+                      {serviceForm.panorama360Src ? (
+                        <img
+                          src={serviceForm.panorama360Src}
+                          alt="After 360 Panorama Preview"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-slate-400 font-medium">No After 360° Image</span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={serviceForm.panorama360Src || ""}
+                      onChange={(e) =>
+                        setServiceForm({ ...serviceForm, panorama360Src: e.target.value })
+                      }
+                      className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
+                      placeholder="/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg"
+                    />
+                  </div>
+                </div>
+
+                {/* Live Enlarged Synchronized 360° Preview */}
+                {(serviceForm.panorama360Src?.trim() || serviceForm.panorama360BeforeSrc?.trim()) && (
+                  <div className="space-y-2 pt-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="font-extrabold text-[#331638] uppercase tracking-wider text-[11px]">
+                        Live Synchronized 360° Preview (Increased Size)
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Drag or zoom either view to test common movement
+                      </span>
+                    </div>
+                    <Panorama360Viewer
+                      src={serviceForm.panorama360Src?.trim() || serviceForm.panorama360BeforeSrc?.trim() || ""}
+                      beforeSrc={
+                        serviceForm.panorama360Src?.trim() ? serviceForm.panorama360BeforeSrc : undefined
+                      }
+                      title={serviceForm.name}
+                      heightClass="h-[340px] sm:h-[420px]"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(!serviceForm.enable360 || (serviceForm.panorama360Placement && serviceForm.panorama360Placement !== "replace")) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Before Image */}
               <div className="p-5 border border-slate-200 rounded-2xl bg-slate-50/70 space-y-3.5 shadow-sm">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-slate-800 flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-red-500"></span> Before Editing Image
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-500"></span> Before Editing Image (2D Stack)
                   </span>
                   <ImageUploadButton
                     folder="services"
@@ -1495,7 +1665,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
               <div className="p-5 border border-slate-200 rounded-2xl bg-slate-50/70 space-y-3.5 shadow-sm">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-slate-800 flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> After Editing Image
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> After Editing Image (2D Stack)
                   </span>
                   <ImageUploadButton
                     folder="services"
@@ -1530,122 +1700,6 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                 />
               </div>
             </div>
-          </div>
-
-          {/* Section 3B: Interactive 360° Panorama Viewer */}
-          <div className="space-y-4 text-xs border-t border-slate-100 pt-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-xs font-bold">
-                  <i className="fa-solid fa-street-view"></i>
-                </span>
-                <div>
-                  <h4 className="font-extrabold text-slate-900 text-sm uppercase tracking-wide">
-                    360° Panorama Viewer (Optional)
-                  </h4>
-                  <p className="text-[11px] text-slate-500">
-                    Enable an interactive 360° viewer on this service page and upload your 360° image.
-                  </p>
-                </div>
-              </div>
-              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FAF5FB] border border-[#E5D4E8] cursor-pointer select-none self-start">
-                <input
-                  type="checkbox"
-                  checked={Boolean(serviceForm.enable360)}
-                  onChange={(e) =>
-                    setServiceForm({ ...serviceForm, enable360: e.target.checked })
-                  }
-                  className="rounded border-slate-300 text-[#331638] focus:ring-[#331638]"
-                />
-                <span className="font-bold text-[#331638]">Enable 360° Viewer on /{serviceForm.slug}</span>
-              </label>
-            </div>
-
-            {serviceForm.enable360 && (
-              <div className="p-5 rounded-2xl bg-[#FAF8FB] border border-[#E5D4E8] space-y-4">
-                <div>
-                  <label className="block font-bold text-slate-800 mb-1.5">360° Viewer Placement</label>
-                  <select
-                    value={serviceForm.panorama360Placement || "tab"}
-                    onChange={(e) =>
-                      setServiceForm({ ...serviceForm, panorama360Placement: e.target.value })
-                    }
-                    className="w-full sm:w-80 px-3.5 py-2.5 bg-white text-slate-900 font-bold border border-slate-300 rounded-xl outline-none"
-                  >
-                    <option value="tab">Switchable Tab (360° Panorama + Before/After)</option>
-                    <option value="below">Dedicated 360° Section Below Overview</option>
-                    <option value="replace">Replace Before/After With 360° Viewer</option>
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-slate-800">360° Panorama Image (Main / After)</span>
-                      <ImageUploadButton
-                        folder="panorama360"
-                        label="Upload 360° Image"
-                        currentValue={serviceForm.panorama360Src}
-                        onUploadSuccess={(url) => {
-                          setServiceForm({ ...serviceForm, panorama360Src: url });
-                          showToast("360° panorama image uploaded!");
-                        }}
-                      />
-                    </div>
-                    {serviceForm.panorama360Src && (
-                      <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200">
-                        <img
-                          src={serviceForm.panorama360Src}
-                          alt="360 Panorama Preview"
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    )}
-                    <input
-                      type="text"
-                      value={serviceForm.panorama360Src || ""}
-                      onChange={(e) =>
-                        setServiceForm({ ...serviceForm, panorama360Src: e.target.value })
-                      }
-                      className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
-                      placeholder="/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg"
-                    />
-                  </div>
-
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-slate-800">Optional Before 360° Image</span>
-                      <ImageUploadButton
-                        folder="panorama360"
-                        label="Upload Before 360°"
-                        currentValue={serviceForm.panorama360BeforeSrc}
-                        onUploadSuccess={(url) => {
-                          setServiceForm({ ...serviceForm, panorama360BeforeSrc: url });
-                          showToast("Before 360° panorama image uploaded!");
-                        }}
-                      />
-                    </div>
-                    {serviceForm.panorama360BeforeSrc && (
-                      <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200">
-                        <img
-                          src={serviceForm.panorama360BeforeSrc}
-                          alt="Before 360 Panorama Preview"
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    )}
-                    <input
-                      type="text"
-                      value={serviceForm.panorama360BeforeSrc || ""}
-                      onChange={(e) =>
-                        setServiceForm({ ...serviceForm, panorama360BeforeSrc: e.target.value })
-                      }
-                      className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
-                      placeholder="Optional empty/raw 360° image URL"
-                    />
-                  </div>
-                </div>
-              </div>
             )}
           </div>
 
@@ -1868,132 +1922,198 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                       className="w-full px-3 py-2 bg-white text-slate-900 font-medium border border-slate-300 rounded-xl outline-none"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-1">
-                        <label className="text-[11px] font-bold text-slate-700">Before Image</label>
-                        <ImageUploadButton
-                          folder="services"
-                          label="Upload"
-                          currentValue={sub.beforeSrc}
-                          onUploadSuccess={(url) => {
-                            const updated = [...serviceForm.subServices];
-                            updated[idx] = { ...updated[idx], beforeSrc: url };
-                            setServiceForm({ ...serviceForm, subServices: updated });
-                            showToast("Sub-service before image uploaded!");
-                          }}
-                        />
-                      </div>
-                      <input
-                        type="text"
-                        value={sub.beforeSrc || ""}
-                        onChange={(e) => {
-                          const updated = [...serviceForm.subServices];
-                          updated[idx] = { ...updated[idx], beforeSrc: e.target.value };
-                          setServiceForm({ ...serviceForm, subServices: updated });
-                        }}
-                        placeholder="Before image URL"
-                        className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-1">
-                        <label className="text-[11px] font-bold text-slate-700">After Image</label>
-                        <ImageUploadButton
-                          folder="services"
-                          label="Upload"
-                          currentValue={sub.afterSrc}
-                          onUploadSuccess={(url) => {
-                            const updated = [...serviceForm.subServices];
-                            updated[idx] = { ...updated[idx], afterSrc: url };
-                            setServiceForm({ ...serviceForm, subServices: updated });
-                            showToast("Sub-service after image uploaded!");
-                          }}
-                        />
-                      </div>
-                      <input
-                        type="text"
-                        value={sub.afterSrc || ""}
-                        onChange={(e) => {
-                          const updated = [...serviceForm.subServices];
-                          updated[idx] = { ...updated[idx], afterSrc: e.target.value };
-                          setServiceForm({ ...serviceForm, subServices: updated });
-                        }}
-                        placeholder="After image URL"
-                        className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
-                      />
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-white border border-[#E5D4E8] space-y-2.5">
-                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(sub.enable360)}
-                        onChange={(e) => {
-                          const updated = [...serviceForm.subServices];
-                          updated[idx] = { ...updated[idx], enable360: e.target.checked };
-                          setServiceForm({ ...serviceForm, subServices: updated });
-                        }}
-                        className="rounded border-slate-300 text-[#331638] focus:ring-[#331638]"
-                      />
-                      <span className="font-bold text-[#331638] text-[11px]">
-                        <i className="fa-solid fa-street-view mr-1"></i>
-                        Enable 360° Viewer for this Sub-Service
+                  <div className="p-3.5 rounded-xl bg-white border border-[#E5D4E8] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-extrabold text-slate-800 text-[11px] uppercase tracking-wider">
+                        Sub-Service Showcase Mode
                       </span>
-                    </label>
+                      <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = [...serviceForm.subServices];
+                            updated[idx] = { ...updated[idx], enable360: false };
+                            setServiceForm({ ...serviceForm, subServices: updated });
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition-all ${
+                            !sub.enable360
+                              ? "bg-[#331638] text-white shadow-2xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          <i className="fa-solid fa-sliders text-[10px]" />
+                          <span>Before / After Stack</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = [...serviceForm.subServices];
+                            updated[idx] = {
+                              ...updated[idx],
+                              enable360: true,
+                              panorama360Placement: updated[idx].panorama360Placement || "replace",
+                            };
+                            setServiceForm({ ...serviceForm, subServices: updated });
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition-all ${
+                            sub.enable360
+                              ? "bg-[#331638] text-white shadow-2xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          <i className="fa-solid fa-street-view text-[10px]" />
+                          <span>360° Degree</span>
+                        </button>
+                      </div>
+                    </div>
+
                     {sub.enable360 && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-bold text-slate-700">360° Image</label>
+                      <div className="space-y-3 pt-1 border-t border-slate-100">
+                        <div className="flex items-center justify-between gap-2 flex-wrap pt-2">
+                          <span className="text-[11px] font-bold text-[#331638]">
+                            360° Before &amp; After Images
+                          </span>
+                          <select
+                            value={sub.panorama360Placement || "replace"}
+                            onChange={(e) => {
+                              const updated = [...serviceForm.subServices];
+                              updated[idx] = {
+                                ...updated[idx],
+                                panorama360Placement: e.target.value,
+                              };
+                              setServiceForm({ ...serviceForm, subServices: updated });
+                            }}
+                            className="px-2.5 py-1 bg-slate-50 text-slate-800 font-bold border border-slate-300 rounded-lg text-[11px] outline-none"
+                          >
+                            <option value="replace">360° Before/After Only (Expanded)</option>
+                            <option value="tab">Switchable Tab (360° + 2D Stack)</option>
+                          </select>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <label className="text-[11px] font-bold text-slate-700">Before 360° Image</label>
+                              <ImageUploadButton
+                                folder="panorama360"
+                                label="Upload Before"
+                                currentValue={sub.panorama360BeforeSrc}
+                                onUploadSuccess={(url) => {
+                                  const updated = [...serviceForm.subServices];
+                                  updated[idx] = { ...updated[idx], panorama360BeforeSrc: url };
+                                  setServiceForm({ ...serviceForm, subServices: updated });
+                                  showToast("Sub-service before 360° image uploaded!");
+                                }}
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              value={sub.panorama360BeforeSrc || ""}
+                              onChange={(e) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = { ...updated[idx], panorama360BeforeSrc: e.target.value };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                              }}
+                              placeholder="Before 360° URL"
+                              className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <label className="text-[11px] font-bold text-slate-700">After 360° Image</label>
+                              <ImageUploadButton
+                                folder="panorama360"
+                                label="Upload After"
+                                currentValue={sub.panorama360Src}
+                                onUploadSuccess={(url) => {
+                                  const updated = [...serviceForm.subServices];
+                                  updated[idx] = { ...updated[idx], panorama360Src: url };
+                                  setServiceForm({ ...serviceForm, subServices: updated });
+                                  showToast("Sub-service after 360° image uploaded!");
+                                }}
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              value={sub.panorama360Src || ""}
+                              onChange={(e) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = { ...updated[idx], panorama360Src: e.target.value };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                              }}
+                              placeholder="After 360° URL"
+                              className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        {(sub.panorama360Src?.trim() || sub.panorama360BeforeSrc?.trim()) && (
+                          <div className="pt-1">
+                            <Panorama360Viewer
+                              src={sub.panorama360Src?.trim() || sub.panorama360BeforeSrc?.trim() || ""}
+                              beforeSrc={sub.panorama360Src?.trim() ? sub.panorama360BeforeSrc : undefined}
+                              title={sub.name}
+                              heightClass="h-[240px] sm:h-[280px]"
+                              autoRotate={false}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(!sub.enable360 || sub.panorama360Placement === "tab") && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100">
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <label className="text-[11px] font-bold text-slate-700">Before Image (2D Stack)</label>
                             <ImageUploadButton
-                              folder="panorama360"
-                              label="Upload 360°"
-                              currentValue={sub.panorama360Src}
+                              folder="services"
+                              label="Upload"
+                              currentValue={sub.beforeSrc}
                               onUploadSuccess={(url) => {
                                 const updated = [...serviceForm.subServices];
-                                updated[idx] = { ...updated[idx], panorama360Src: url };
+                                updated[idx] = { ...updated[idx], beforeSrc: url };
                                 setServiceForm({ ...serviceForm, subServices: updated });
-                                showToast("Sub-service 360° image uploaded!");
+                                showToast("Sub-service before image uploaded!");
                               }}
                             />
                           </div>
                           <input
                             type="text"
-                            value={sub.panorama360Src || ""}
+                            value={sub.beforeSrc || ""}
                             onChange={(e) => {
                               const updated = [...serviceForm.subServices];
-                              updated[idx] = { ...updated[idx], panorama360Src: e.target.value };
+                              updated[idx] = { ...updated[idx], beforeSrc: e.target.value };
                               setServiceForm({ ...serviceForm, subServices: updated });
                             }}
-                            placeholder="360° panorama URL"
+                            placeholder="Before image URL"
                             className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
                           />
                         </div>
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-bold text-slate-700">Optional Before 360°</label>
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <label className="text-[11px] font-bold text-slate-700">After Image (2D Stack)</label>
                             <ImageUploadButton
-                              folder="panorama360"
+                              folder="services"
                               label="Upload"
-                              currentValue={sub.panorama360BeforeSrc}
+                              currentValue={sub.afterSrc}
                               onUploadSuccess={(url) => {
                                 const updated = [...serviceForm.subServices];
-                                updated[idx] = { ...updated[idx], panorama360BeforeSrc: url };
+                                updated[idx] = { ...updated[idx], afterSrc: url };
                                 setServiceForm({ ...serviceForm, subServices: updated });
-                                showToast("Sub-service before 360° image uploaded!");
+                                showToast("Sub-service after image uploaded!");
                               }}
                             />
                           </div>
                           <input
                             type="text"
-                            value={sub.panorama360BeforeSrc || ""}
+                            value={sub.afterSrc || ""}
                             onChange={(e) => {
                               const updated = [...serviceForm.subServices];
-                              updated[idx] = { ...updated[idx], panorama360BeforeSrc: e.target.value };
+                              updated[idx] = { ...updated[idx], afterSrc: e.target.value };
                               setServiceForm({ ...serviceForm, subServices: updated });
                             }}
-                            placeholder="Optional before 360° URL"
+                            placeholder="After image URL"
                             className="w-full px-2.5 py-1.5 bg-white text-slate-800 border border-slate-300 rounded-lg text-[11px] outline-none"
                           />
                         </div>

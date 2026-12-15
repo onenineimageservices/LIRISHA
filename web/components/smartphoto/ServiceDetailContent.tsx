@@ -19,7 +19,9 @@ interface ServiceDetailProps {
 
 export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) => {
   const visibleSubServices = (service.subServices || []).filter((sub) => sub.isActive !== false);
-  const has360 = Boolean(service.enable360 && service.panorama360Src?.trim());
+  const has360 = Boolean(
+    service.enable360 && (service.panorama360Src?.trim() || service.panorama360BeforeSrc?.trim())
+  );
   const placement360 = service.panorama360Placement || "tab";
   const [viewerMode, setViewerMode] = React.useState<"360" | "comparison">(
     has360 && (placement360 === "tab" || placement360 === "replace") ? "360" : "comparison"
@@ -96,115 +98,123 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
       {/* 2. OVERVIEW & BEFORE/AFTER SHOWCASE */}
       <section className="py-10 sm:py-16 bg-white border-b border-[#E5DCE8]/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-6">
-              <span className="text-[#331638] text-xs font-bold uppercase tracking-widest">
-                Overview &amp; Value
-              </span>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#1B0B1E] mt-1.5 mb-4 tracking-tight leading-tight">
-                Scale Your Production Without Compromising on Quality
-              </h2>
-              <p className="text-[#5C4D61] text-sm sm:text-base leading-relaxed mb-4">
-                {service.fullDesc}
-              </p>
-              <p className="text-[#6B5B70] text-sm leading-relaxed mb-6">
-                One Nine acts as a seamless extension of your in-house creative team. Our dedicated Adobe-certified specialists execute pixel-level adjustments while maintaining rigorous turnaround SLAs.
-              </p>
+          {(() => {
+            const is360ViewActive =
+              has360 && (placement360 === "replace" || (placement360 === "tab" && viewerMode === "360"));
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
+                <div className={is360ViewActive ? "lg:col-span-12" : "lg:col-span-6"}>
+                  <span className="text-[#331638] text-xs font-bold uppercase tracking-widest">
+                    Overview &amp; Value
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#1B0B1E] mt-1.5 mb-4 tracking-tight leading-tight">
+                    Scale Your Production Without Compromising on Quality
+                  </h2>
+                  <p className="text-[#5C4D61] text-sm sm:text-base leading-relaxed mb-4">
+                    {service.fullDesc}
+                  </p>
+                  <p className="text-[#6B5B70] text-sm leading-relaxed mb-6">
+                    One Nine acts as a seamless extension of your in-house creative team. Our dedicated Adobe-certified specialists execute pixel-level adjustments while maintaining rigorous turnaround SLAs.
+                  </p>
 
-              {/* Metrics Pills */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 mb-6">
-                <div className="bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center">
-                  <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">Turnaround</div>
-                  <div className="text-sm sm:text-base font-bold text-[#331638]">{service.turnaroundTime}</div>
-                </div>
-                <div className="bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center">
-                  <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">Format</div>
-                  <div className="text-sm sm:text-base font-bold text-[#1B0B1E]">PSD / TIFF / JPG</div>
-                </div>
-                <div className="bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center col-span-2 sm:col-span-1">
-                  <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">Quality SLA</div>
-                  <div className="text-sm sm:text-base font-bold text-[#331638]">99.4% Pass</div>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3">
-                <Link
-                  href="/contact-us"
-                  className="btn-brand-primary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-md w-full sm:w-auto"
-                >
-                  Request Free Pilot Trial
-                  <i className="fa-solid fa-arrow-right text-xs"></i>
-                </Link>
-                <Link
-                  href="/sample-images"
-                  className="btn-brand-secondary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 w-full sm:w-auto"
-                >
-                  View Sample Images
-                </Link>
-              </div>
-            </div>
-
-            {/* Comparison Slider / 360° Interactive Viewer */}
-            <div className="lg:col-span-6">
-              <div className="bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center">
-                {has360 && placement360 === "tab" && (
-                  <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#E5DCE8] shadow-2xs mb-3">
-                    <button
-                      type="button"
-                      onClick={() => setViewerMode("360")}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
-                        viewerMode === "360"
-                          ? "bg-[#331638] text-white shadow-sm"
-                          : "text-[#5C4D61] hover:text-[#331638]"
-                      }`}
-                    >
-                      <i className="fa-solid fa-street-view text-[11px]" />
-                      <span>360° Panorama</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewerMode("comparison")}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
-                        viewerMode === "comparison"
-                          ? "bg-[#331638] text-white shadow-sm"
-                          : "text-[#5C4D61] hover:text-[#331638]"
-                      }`}
-                    >
-                      <i className="fa-solid fa-sliders text-[11px]" />
-                      <span>Before &amp; After</span>
-                    </button>
-                  </div>
-                )}
-
-                {has360 && (placement360 === "replace" || (placement360 === "tab" && viewerMode === "360")) ? (
-                  <div className="w-full max-w-[560px]">
-                    <Panorama360Viewer
-                      src={service.panorama360Src || ""}
-                      beforeSrc={service.panorama360BeforeSrc}
-                      title={service.name}
-                      heightClass="h-[300px] sm:h-[380px]"
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <div className="w-full max-w-[520px]">
-                      <ImageComparisonSlider
-                        beforeSrc={service.beforeSrc}
-                        afterSrc={service.afterSrc}
-                        beforeAlt={service.beforeAlt}
-                        afterAlt={service.afterAlt}
-                        title={service.name}
-                      />
+                  {/* Metrics Pills */}
+                  <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 mb-6 ${is360ViewActive ? "max-w-2xl" : ""}`}>
+                    <div className="bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center">
+                      <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">Turnaround</div>
+                      <div className="text-sm sm:text-base font-bold text-[#331638]">{service.turnaroundTime}</div>
                     </div>
-                    <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
-                      <span>&#9664; Slide Left: BEFORE</span>
-                      <span>Slide Right: AFTER &#9654;</span>
+                    <div className="bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center">
+                      <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">Format</div>
+                      <div className="text-sm sm:text-base font-bold text-[#1B0B1E]">PSD / TIFF / JPG</div>
                     </div>
-                  </>
-                )}
+                    <div className="bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center col-span-2 sm:col-span-1">
+                      <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">Quality SLA</div>
+                      <div className="text-sm sm:text-base font-bold text-[#331638]">99.4% Pass</div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3">
+                    <Link
+                      href="/contact-us"
+                      className="btn-brand-primary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-md w-full sm:w-auto"
+                    >
+                      Request Free Pilot Trial
+                      <i className="fa-solid fa-arrow-right text-xs"></i>
+                    </Link>
+                    <Link
+                      href="/sample-images"
+                      className="btn-brand-secondary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 w-full sm:w-auto"
+                    >
+                      View Sample Images
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Comparison Slider / Expanded Dual 360° Interactive Viewer */}
+                <div className={is360ViewActive ? "lg:col-span-12 w-full" : "lg:col-span-6"}>
+                  <div className="bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center w-full">
+                    {has360 && placement360 === "tab" && (
+                      <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#E5DCE8] shadow-2xs mb-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewerMode("360")}
+                          className={`px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                            viewerMode === "360"
+                              ? "bg-[#331638] text-white shadow-sm"
+                              : "text-[#5C4D61] hover:text-[#331638]"
+                          }`}
+                        >
+                          <i className="fa-solid fa-street-view text-[11px]" />
+                          <span>360° Panorama</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setViewerMode("comparison")}
+                          className={`px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                            viewerMode === "comparison"
+                              ? "bg-[#331638] text-white shadow-sm"
+                              : "text-[#5C4D61] hover:text-[#331638]"
+                          }`}
+                        >
+                          <i className="fa-solid fa-sliders text-[11px]" />
+                          <span>Before &amp; After</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {is360ViewActive ? (
+                      <div className="w-full">
+                        <Panorama360Viewer
+                          src={service.panorama360Src?.trim() || service.panorama360BeforeSrc?.trim() || ""}
+                          beforeSrc={
+                            service.panorama360Src?.trim() ? service.panorama360BeforeSrc : undefined
+                          }
+                          title={service.name}
+                          heightClass="h-[340px] sm:h-[440px] lg:h-[520px]"
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        <div className="w-full max-w-[520px]">
+                          <ImageComparisonSlider
+                            beforeSrc={service.beforeSrc}
+                            afterSrc={service.afterSrc}
+                            beforeAlt={service.beforeAlt}
+                            afterAlt={service.afterAlt}
+                            title={service.name}
+                          />
+                        </div>
+                        <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
+                          <span>&#9664; Slide Left: BEFORE</span>
+                          <span>Slide Right: AFTER &#9654;</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
         </div>
       </section>
 

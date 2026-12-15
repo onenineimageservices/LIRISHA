@@ -1164,13 +1164,16 @@ img { vertical-align: middle; border-style: none; }
   overflow: hidden;
 }
 
-.slide-img {
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  position: absolute !important;
-  inset: 0 !important;
+@media (min-width: 768px) {
+  .slide-img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    position: absolute !important;
+    inset: 0 !important;
+  }
 }
 
 .slider-container { position: relative; overflow: hidden; }
@@ -1615,9 +1618,13 @@ footer a:hover { color: #E9D5FF; }
 
 @media (max-width: 767px) {
   .slide-img {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
+    object-position: right center !important;
   }
 
   .slide-content-title {
@@ -1686,7 +1693,7 @@ footer a:hover { color: #E9D5FF; }
     width: auto !important;
     height: auto !important;
     position: absolute !important;
-    bottom: 14px !important;
+    bottom: 12px !important;
     top: auto !important;
     left: 50% !important;
     right: auto !important;
@@ -1923,4 +1930,50 @@ footer a:hover { color: #E9D5FF; }
   .animate-studio-marquee {
     animation: none;
   }
+}
+
+/* Dual & Single 360° Fullscreen Layout */
+.dual-360-wrapper:fullscreen,
+.dual-360-wrapper:-webkit-full-screen,
+.single-360-wrapper:fullscreen,
+.single-360-wrapper:-webkit-full-screen {
+  position: relative !important;
+  display: block !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  background-color: #160819 !important;
+}
+
+.dual-360-wrapper:fullscreen .dual-360-grid,
+.dual-360-wrapper:-webkit-full-screen .dual-360-grid {
+  position: absolute !important;
+  inset: 10px !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+@media (min-width: 768px) {
+  .dual-360-wrapper:fullscreen .dual-360-grid,
+  .dual-360-wrapper:-webkit-full-screen .dual-360-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+  }
+}
+
+.dual-360-wrapper:fullscreen .dual-360-pane,
+.dual-360-wrapper:-webkit-full-screen .dual-360-pane {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
 }

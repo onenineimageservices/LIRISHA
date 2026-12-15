@@ -29,6 +29,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   const [selectedTabId, setSelectedTabId] = useState<string>(
     galleryTabs[0]?.id || ""
   );
+  const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savingPage, setSavingPage] = useState(false);
   const [orderedTabs, setOrderedTabs] = useState<GalleryTab[]>(galleryTabs);
@@ -173,10 +174,13 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   );
 
   useEffect(() => {
-    if (activeTab) {
-      setTabForm({ ...activeTab });
+    if (activeTab && !isCreatingNew) {
+      setTabForm({
+        ...activeTab,
+        items: (activeTab.items || []).map((item) => ({ ...item })),
+      });
     }
-  }, [selectedTabId, galleryTabs]);
+  }, [selectedTabId, galleryTabs, isCreatingNew]);
 
   useEffect(() => {
     setOrderedTabs(galleryTabs);
@@ -245,22 +249,24 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   }, [sampleImagesPage]);
 
   const handleAddNewTab = () => {
-    const newId = `tab-${Date.now()}`;
+    const stamp = Date.now();
+    const newId = `tab-${stamp}`;
     const newTab: GalleryTab = {
       id: newId,
       name: "New Gallery Category",
       displayOrder: galleryTabs.length,
       items: [
         {
-          id: `item-${Date.now()}`,
+          id: `item-${stamp}`,
           title: "Comparison Sample",
-          beforeSrc: "/images/gallery/sample-before.webp",
+          beforeSrc: "",
           beforeAlt: "Before",
-          afterSrc: "/images/gallery/sample-after.webp",
+          afterSrc: "",
           afterAlt: "After",
         },
       ],
     };
+    setIsCreatingNew(true);
     setTabForm(newTab);
     setSelectedTabId(newId);
     setMode("tabs");
@@ -269,10 +275,26 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!tabForm) return;
+    const trimmedName = tabForm.name.trim();
+    if (!trimmedName) {
+      showToast("Please enter a category name", "error");
+      return;
+    }
+    const payload: GalleryTab = {
+      ...tabForm,
+      name: trimmedName,
+      displayOrder:
+        typeof tabForm.displayOrder === "number"
+          ? tabForm.displayOrder
+          : galleryTabs.length,
+    };
     setSaving(true);
     try {
-      await onSaveTab(tabForm);
-      showToast(`Gallery Tab '${tabForm.name}' saved successfully!`);
+      await onSaveTab(payload);
+      setIsCreatingNew(false);
+      setSelectedTabId(payload.id);
+      setTabForm(payload);
+      showToast(`Gallery Tab '${payload.name}' saved successfully!`);
     } catch (err: any) {
       showToast(err.message || "Failed to save gallery tab", "error");
     } finally {
@@ -374,6 +396,21 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
 
   const handleDelete = async () => {
     if (!tabForm) return;
+    if (isCreatingNew) {
+      setIsCreatingNew(false);
+      const fallback = galleryTabs[0];
+      setSelectedTabId(fallback?.id || "");
+      setTabForm(
+        fallback
+          ? {
+              ...fallback,
+              items: (fallback.items || []).map((item) => ({ ...item })),
+            }
+          : null
+      );
+      showToast("Draft category discarded");
+      return;
+    }
     if (!confirm(`Delete gallery category '${tabForm.name}' and all its comparison photos?`)) {
       return;
     }
@@ -383,6 +420,9 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
       const remaining = galleryTabs.filter((t) => t.id !== tabForm.id);
       if (remaining.length > 0) {
         setSelectedTabId(remaining[0].id);
+      } else {
+        setSelectedTabId("");
+        setTabForm(null);
       }
     } catch (err: any) {
       showToast(err.message || "Failed to delete tab", "error");
@@ -1014,14 +1054,18 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
           {/* Tabs Selector */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
             {galleryTabs.map((tab, tIdx) => {
-              const isSelected = tab.id === (tabForm?.id || selectedTabId);
+              const isSelected = !isCreatingNew && tab.id === (tabForm?.id || selectedTabId);
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => {
+                    setIsCreatingNew(false);
                     setSelectedTabId(tab.id);
-                    setTabForm({ ...tab });
+                    setTabForm({
+                      ...tab,
+                      items: (tab.items || []).map((item) => ({ ...item })),
+                    });
                   }}
                   className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all ${
                     isSelected
@@ -1040,6 +1084,21 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                 </button>
               );
             })}
+            {isCreatingNew && tabForm && (
+              <button
+                type="button"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 bg-[#331638] text-white shadow-md shadow-[#331638]/20 ring-2 ring-amber-400/70"
+              >
+                <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-[#160819]">
+                  NEW
+                </span>
+                <i className="fa-solid fa-folder-plus text-[#E9D5FF]"></i>
+                <span>{tabForm.name || "New Gallery Category"}</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-white/20 text-white">
+                  {tabForm.items?.length || 0}
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Active Tab Form */}

@@ -319,7 +319,15 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
                 >
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-center">
                     {/* Left/Right Text Column */}
-                    <div className={`lg:col-span-6 ${isEven ? "" : "lg:order-2"}`}>
+                    <div
+                      className={
+                        service.enable360 &&
+                        service.panorama360Src?.trim() &&
+                        service.panorama360Placement === "replace"
+                          ? "lg:col-span-12"
+                          : `lg:col-span-6 ${isEven ? "" : "lg:order-2"}`
+                      }
+                    >
                       <div className="flex items-center gap-3 mb-3">
                         <span className="w-10 h-10 rounded-xl bg-[#F3E8F6] border border-[#DFC7E5] text-[#331638] flex items-center justify-center text-lg">
                           <i className={service.iconClass}></i>
@@ -393,15 +401,23 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
                     </div>
 
                     {/* Interactive Before/After or 360° Viewer Column */}
-                    <div className={`lg:col-span-6 ${isEven ? "" : "lg:order-1"}`}>
-                      <div className="bg-white p-3 md:p-4 rounded-2xl border border-[#E5DCE8] shadow-inner flex flex-col items-center">
+                    <div
+                      className={
+                        service.enable360 &&
+                        service.panorama360Src?.trim() &&
+                        service.panorama360Placement === "replace"
+                          ? "lg:col-span-12 w-full"
+                          : `lg:col-span-6 ${isEven ? "" : "lg:order-1"}`
+                      }
+                    >
+                      <div className="bg-white p-3 md:p-4 rounded-2xl border border-[#E5DCE8] shadow-inner flex flex-col items-center w-full">
                         {service.enable360 && service.panorama360Src?.trim() && service.panorama360Placement === "replace" ? (
-                          <div className="w-full max-w-[520px]">
+                          <div className="w-full">
                             <Panorama360Viewer
                               src={service.panorama360Src}
                               beforeSrc={service.panorama360BeforeSrc}
                               title={service.name}
-                              heightClass="h-[280px] sm:h-[340px]"
+                              heightClass="h-[320px] sm:h-[400px] lg:h-[460px]"
                             />
                           </div>
                         ) : (

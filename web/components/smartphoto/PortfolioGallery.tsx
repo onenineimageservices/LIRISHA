@@ -321,6 +321,7 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                             title={item.title}
                             heightClass="h-[240px] sm:h-[270px]"
                             autoRotate={false}
+                            comparisonLayout="toggle"
                           />
                         ) : (
                           <ImageComparisonSlider

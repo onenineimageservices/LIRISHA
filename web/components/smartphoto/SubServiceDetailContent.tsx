@@ -81,7 +81,8 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
   );
   const sub360Src = matchedSubService?.panorama360Src?.trim() || "";
   const sub360BeforeSrc = matchedSubService?.panorama360BeforeSrc?.trim() || "";
-  const hasSub360 = Boolean(matchedSubService?.enable360 && sub360Src);
+  const hasSub360 = Boolean(matchedSubService?.enable360 && (sub360Src || sub360BeforeSrc));
+  const subPlacement360 = matchedSubService?.panorama360Placement || "tab";
   const [viewerMode, setViewerMode] = useState<"360" | "comparison">(
     hasSub360 ? "360" : "comparison"
   );
@@ -157,117 +158,123 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
       {/* 2. MAIN CONTENT & BEFORE/AFTER */}
       <section className="py-10 sm:py-16 bg-white border-b border-[#E5DCE8]/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-6">
-              <span className="text-[#331638] text-xs font-bold uppercase tracking-widest">
-                Service Overview
-              </span>
-              <h2 className="text-2xl md:text-4xl font-extrabold text-[#1B0B1E] mt-1.5 mb-4 leading-tight">
-                High-Quality, Consistent {resolvedTitle} Solutions
-              </h2>
-              <p className="text-[#5C4D61] text-sm sm:text-base leading-relaxed mb-4">
-                {resolvedDescription}
-              </p>
-              <p className="text-[#6B5B70] text-sm leading-relaxed mb-6">
-                Our specialized editing team delivers handcrafted quality adhering strictly to your color standards, file format specifications, and turnaround timelines.
-              </p>
+          {(() => {
+            const is360ViewActive =
+              hasSub360 && (subPlacement360 === "replace" || viewerMode === "360");
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
+                <div className={is360ViewActive ? "lg:col-span-12" : "lg:col-span-6"}>
+                  <span className="text-[#331638] text-xs font-bold uppercase tracking-widest">
+                    Service Overview
+                  </span>
+                  <h2 className="text-2xl md:text-4xl font-extrabold text-[#1B0B1E] mt-1.5 mb-4 leading-tight">
+                    High-Quality, Consistent {resolvedTitle} Solutions
+                  </h2>
+                  <p className="text-[#5C4D61] text-sm sm:text-base leading-relaxed mb-4">
+                    {resolvedDescription}
+                  </p>
+                  <p className="text-[#6B5B70] text-sm leading-relaxed mb-6">
+                    Our specialized editing team delivers handcrafted quality adhering strictly to your color standards, file format specifications, and turnaround timelines.
+                  </p>
 
-              {/* Key Features */}
-              {resolvedFeatures && resolvedFeatures.length > 0 && (
-                <div className="mb-6">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#6B5B70] mb-3">
-                    Key Deliverables &amp; Capabilities:
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {resolvedFeatures.map((f, i) => (
-                      <div key={i} className="flex items-center gap-2 text-sm text-[#1B0B1E]">
-                        <i className="fa-solid fa-circle-check text-[#331638] text-xs shrink-0"></i>
-                        <span>{f}</span>
+                  {/* Key Features */}
+                  {resolvedFeatures && resolvedFeatures.length > 0 && (
+                    <div className="mb-6">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#6B5B70] mb-3">
+                        Key Deliverables &amp; Capabilities:
+                      </h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {resolvedFeatures.map((f, i) => (
+                          <div key={i} className="flex items-center gap-2 text-sm text-[#1B0B1E]">
+                            <i className="fa-solid fa-circle-check text-[#331638] text-xs shrink-0"></i>
+                            <span>{f}</span>
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    </div>
+                  )}
+
+                  {/* Action Buttons */}
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3 mt-6">
+                    <Link
+                      href="/contact-us"
+                      className="btn-brand-primary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-md w-full sm:w-auto"
+                    >
+                      Order Free Sample Edit
+                      <i className="fa-solid fa-arrow-right text-xs"></i>
+                    </Link>
+                    <Link
+                      href="/sample-images"
+                      className="btn-brand-secondary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 w-full sm:w-auto"
+                    >
+                      View Sample Gallery
+                    </Link>
                   </div>
                 </div>
-              )}
 
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3 mt-6">
-                <Link
-                  href="/contact-us"
-                  className="btn-brand-primary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-md w-full sm:w-auto"
-                >
-                  Order Free Sample Edit
-                  <i className="fa-solid fa-arrow-right text-xs"></i>
-                </Link>
-                <Link
-                  href="/sample-images"
-                  className="btn-brand-secondary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 w-full sm:w-auto"
-                >
-                  View Sample Gallery
-                </Link>
-              </div>
-            </div>
+                {/* Comparison Slider / Expanded Dual 360° Interactive Viewer */}
+                <div className={is360ViewActive ? "lg:col-span-12 w-full" : "lg:col-span-6"}>
+                  <div className="bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center w-full">
+                    {hasSub360 && subPlacement360 !== "replace" && (
+                      <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#E5DCE8] shadow-2xs mb-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewerMode("360")}
+                          className={`px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                            viewerMode === "360"
+                              ? "bg-[#331638] text-white shadow-sm"
+                              : "text-[#5C4D61] hover:text-[#331638]"
+                          }`}
+                        >
+                          <i className="fa-solid fa-street-view text-[11px]" />
+                          <span>360° Panorama</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setViewerMode("comparison")}
+                          className={`px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                            viewerMode === "comparison"
+                              ? "bg-[#331638] text-white shadow-sm"
+                              : "text-[#5C4D61] hover:text-[#331638]"
+                          }`}
+                        >
+                          <i className="fa-solid fa-sliders text-[11px]" />
+                          <span>Before &amp; After</span>
+                        </button>
+                      </div>
+                    )}
 
-            {/* Comparison Slider / 360° Interactive Viewer */}
-            <div className="lg:col-span-6">
-              <div className="bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center">
-                {hasSub360 && (
-                  <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#E5DCE8] shadow-2xs mb-3">
-                    <button
-                      type="button"
-                      onClick={() => setViewerMode("360")}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
-                        viewerMode === "360"
-                          ? "bg-[#331638] text-white shadow-sm"
-                          : "text-[#5C4D61] hover:text-[#331638]"
-                      }`}
-                    >
-                      <i className="fa-solid fa-street-view text-[11px]" />
-                      <span>360° Panorama</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewerMode("comparison")}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
-                        viewerMode === "comparison"
-                          ? "bg-[#331638] text-white shadow-sm"
-                          : "text-[#5C4D61] hover:text-[#331638]"
-                      }`}
-                    >
-                      <i className="fa-solid fa-sliders text-[11px]" />
-                      <span>Before &amp; After</span>
-                    </button>
+                    {is360ViewActive ? (
+                      <div className="w-full">
+                        <Panorama360Viewer
+                          src={sub360Src || sub360BeforeSrc}
+                          beforeSrc={sub360Src ? sub360BeforeSrc : undefined}
+                          title={resolvedTitle}
+                          heightClass="h-[340px] sm:h-[440px] lg:h-[520px]"
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        <div className="w-full max-w-[520px]">
+                          <ImageComparisonSlider
+                            beforeSrc={defaultBefore}
+                            afterSrc={defaultAfter}
+                            beforeAlt={`${resolvedTitle} Before`}
+                            afterAlt={`${resolvedTitle} After`}
+                            title={resolvedTitle}
+                          />
+                        </div>
+                        <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
+                          <span>&#9664; Slide Left: BEFORE</span>
+                          <span>Slide Right: AFTER &#9654;</span>
+                        </div>
+                      </>
+                    )}
                   </div>
-                )}
-
-                {hasSub360 && viewerMode === "360" ? (
-                  <div className="w-full max-w-[560px]">
-                    <Panorama360Viewer
-                      src={sub360Src}
-                      beforeSrc={sub360BeforeSrc}
-                      title={resolvedTitle}
-                      heightClass="h-[300px] sm:h-[380px]"
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <div className="w-full max-w-[520px]">
-                      <ImageComparisonSlider
-                        beforeSrc={defaultBefore}
-                        afterSrc={defaultAfter}
-                        beforeAlt={`${resolvedTitle} Before`}
-                        afterAlt={`${resolvedTitle} After`}
-                        title={resolvedTitle}
-                      />
-                    </div>
-                    <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
-                      <span>&#9664; Slide Left: BEFORE</span>
-                      <span>Slide Right: AFTER &#9654;</span>
-                    </div>
-                  </>
-                )}
+                </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
         </div>
       </section>
 

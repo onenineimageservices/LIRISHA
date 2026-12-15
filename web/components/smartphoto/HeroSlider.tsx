@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination, Autoplay, EffectCreative, EffectCoverflow } from "swiper/modules";
@@ -94,16 +94,28 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
   const rawEffect = heroConfig?.transitionEffect as string | undefined;
   const transitionEffect: HeroTransitionEffect =
     rawEffect === "slide" || rawEffect === "coverflow" ? rawEffect : "creative";
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobileViewport(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  const activeEffect: HeroTransitionEffect = isMobileViewport ? "slide" : transitionEffect;
 
   return (
     <div className="relative overflow-hidden w-full bg-[#160819]">
       <Swiper
-        key={transitionEffect}
+        key={`${activeEffect}-${isMobileViewport ? "m" : "d"}`}
         modules={[Pagination, Autoplay, EffectCreative, EffectCoverflow]}
-        effect={transitionEffect}
+        effect={activeEffect}
+        autoHeight={isMobileViewport}
         grabCursor={true}
         creativeEffect={
-          transitionEffect === "creative"
+          activeEffect === "creative"
             ? {
                 prev: {
                   shadow: true,
@@ -117,7 +129,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
             : undefined
         }
         coverflowEffect={
-          transitionEffect === "coverflow"
+          activeEffect === "coverflow"
             ? {
                 rotate: 25,
                 stretch: 0,
@@ -146,13 +158,13 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
             slides[index % slides.length]?.image || "/images/homepage/banner-1.webp";
           return (
             <SwiperSlide key={slide.id || index}>
-              <div className="relative overflow-hidden w-full bg-[#160819] min-h-0 md:h-[80dvh] md:min-h-[600px] lg:h-[82dvh] lg:min-h-[650px] md:max-h-[780px] flex flex-col md:flex-row md:items-center">
-                {/* Background Image: full-bleed from top on mobile & desktop */}
-                <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] md:aspect-auto md:absolute md:inset-0 md:h-full overflow-hidden shrink-0">
+              <div className="relative overflow-hidden w-full bg-[#160819] pt-[88px] sm:pt-[96px] md:pt-0 min-h-0 md:h-[80dvh] md:min-h-[600px] lg:h-[82dvh] lg:min-h-[650px] md:max-h-[780px] flex flex-col md:flex-row md:items-end">
+                {/* Background Image: right-anchored on mobile so right subject stays visible (crops left side), full-bleed on desktop */}
+                <div className="relative w-full aspect-[16/11] sm:aspect-[16/10] md:aspect-auto md:absolute md:inset-0 md:h-full overflow-hidden shrink-0 bg-[#160819]">
                   <img
                     src={slide.image || fallbackBanner}
                     alt={slide.alt || "Banner"}
-                    className="slide-img no-reveal w-full h-full object-cover object-center transition-opacity duration-700"
+                    className="slide-img no-reveal w-full h-full object-cover object-right md:object-center transition-opacity duration-700"
                     onError={(e) => {
                       const target = e.currentTarget;
                       if (target.src !== fallbackBanner && !target.src.endsWith(fallbackBanner)) {
@@ -160,9 +172,8 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
                       }
                     }}
                   />
-                  {/* Primary-color top & seamless bottom dissolve on mobile slides */}
-                  <div className="absolute inset-0 bg-gradient-to-b from-[#160819]/75 via-[#240F29]/10 via-45% to-[#160819] md:hidden pointer-events-none" />
-                  <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#160819] via-[#160819]/85 to-transparent md:hidden pointer-events-none" />
+                  {/* Subtle bottom edge feather on mobile */}
+                  <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#160819] to-transparent md:hidden pointer-events-none" />
                 </div>
 
                 {/* Cinematic Vignette & Ambient Gradient Overlays (Desktop/Tablet overlay view only) */}
@@ -178,15 +189,15 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
                 />
 
                 {/* Content Container */}
-                <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 pt-0 pb-14 sm:-mt-8 md:mt-0 md:pt-44 md:pb-24 lg:pt-56 lg:pb-32">
+                <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-14 md:pt-40 md:pb-28 lg:pt-44 lg:pb-36">
                   <div className="w-full max-w-xl lg:max-w-3xl">
                     {/* Headline */}
-                    <h1 className="font-display text-[1.75rem] sm:text-[2.65rem] md:text-[3.35rem] lg:text-[4rem] font-extrabold text-white tracking-tight leading-[1.14] sm:leading-[1.08] mb-2.5 md:mb-4 drop-shadow-md">
+                    <h1 className="font-display text-[1.55rem] sm:text-3xl md:text-[2.65rem] lg:text-[3.1rem] font-extrabold text-white tracking-tight leading-[1.14] sm:leading-[1.1] mb-2.5 md:mb-4 drop-shadow-md">
                       {slide.title}
                     </h1>
 
                     {/* Description */}
-                    <p className="text-slate-200/95 text-[15px] sm:text-lg lg:text-xl leading-relaxed mb-5 md:mb-7 drop-shadow max-w-xl lg:max-w-2xl">
+                    <p className="text-slate-200/95 text-[13.5px] sm:text-[15px] lg:text-base leading-relaxed mb-5 md:mb-7 drop-shadow max-w-xl lg:max-w-2xl">
                       {slide.description}
                     </p>
 

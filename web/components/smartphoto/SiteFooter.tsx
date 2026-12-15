@@ -219,7 +219,7 @@ export const SiteFooter: React.FC = () => {
               <img
                 src={footerLogo || '/images/lirisha-camera-logo.png'}
                 alt={`${siteName} Footer Logo`}
-                className="h-20 sm:h-24 lg:h-28 w-auto max-w-[280px] sm:max-w-[340px] lg:max-w-[380px] object-contain"
+                className="h-[66px] sm:h-[76px] lg:h-[84px] w-auto max-w-[250px] sm:max-w-[340px] lg:max-w-[390px] object-contain shrink-0"
                 onError={(e) => {
                   const target = e.currentTarget;
                   if (

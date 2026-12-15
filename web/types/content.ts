@@ -12,6 +12,7 @@ export interface SubServiceItem {
   enable360?: boolean;
   panorama360Src?: string;
   panorama360BeforeSrc?: string;
+  panorama360Placement?: "tab" | "replace" | string;
 }
 
 export interface ServiceCategory {
