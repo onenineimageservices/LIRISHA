@@ -102,10 +102,14 @@ export const SiteFooter: React.FC = () => {
   const [copied, setCopied] = useState(false);
 
   const siteName = getSettingValue('site_name', COMPANY_FACTS.brandName);
-  const footerLogo = getSettingValue(
+  const rawFooterLogo = getSettingValue(
     'site_footer_logo',
-    getSettingValue('site_logo', '/images/lirisha-camera-logo.png'),
+    getSettingValue('site_logo', ''),
   );
+  const footerLogo =
+    rawFooterLogo && !/lirisha|camera-logo|SPE-logo/i.test(rawFooterLogo)
+      ? rawFooterLogo
+      : '/images/logo-white.png';
   const brandDesc = getSettingValue(
     'footer_brand_desc',
     `${siteName} is a global outsourced image editing studio with ${COMPANY_FACTS.metrics.teamSize} dedicated photo artists, delivering ${COMPANY_FACTS.turnaround.standardCompact} turnaround, multi-stage QA consistency, and pixel-level accuracy for top commercial photographers and e-commerce brands.`,
@@ -217,16 +221,16 @@ export const SiteFooter: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
             <Link href="/" className="inline-block transition-transform hover:scale-105">
               <img
-                src={footerLogo || '/images/lirisha-camera-logo.png'}
+                src={footerLogo || '/images/logo-white.png'}
                 alt={`${siteName} Footer Logo`}
                 className="h-[66px] sm:h-[76px] lg:h-[84px] w-auto max-w-[250px] sm:max-w-[340px] lg:max-w-[390px] object-contain shrink-0"
                 onError={(e) => {
                   const target = e.currentTarget;
                   if (
-                    target.src !== '/images/lirisha-camera-logo.png' &&
-                    !target.src.endsWith('/images/lirisha-camera-logo.png')
+                    target.src !== '/images/logo-white.png' &&
+                    !target.src.endsWith('/images/logo-white.png')
                   ) {
-                    target.src = '/images/lirisha-camera-logo.png';
+                    target.src = '/images/logo-white.png';
                   }
                 }}
               />

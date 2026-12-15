@@ -35,9 +35,9 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
 
   const rawLogo = getSettingValue('site_logo', '');
   const logoUrl =
-    rawLogo && !rawLogo.includes('camera-logo')
+    rawLogo && !/lirisha|camera-logo|SPE-logo/i.test(rawLogo)
       ? rawLogo
-      : '/images/lirisha-logo-header.png';
+      : '/images/onenine-logo-dark.png';
   const siteName = getSettingValue('site_name', 'One Nine');
   const whatsappHref = buildWhatsAppUrl(
     "Hi One Nine team, I'd like to start my 5 free sample edits.",
@@ -215,8 +215,8 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
                 className="h-[66px] sm:h-[76px] lg:h-[84px] w-auto max-w-[250px] sm:max-w-[340px] lg:max-w-[390px] object-contain transition-all duration-300"
                 onError={(e) => {
                   const target = e.currentTarget;
-                  if (target.src !== '/images/lirisha-logo-header.png') {
-                    target.src = '/images/lirisha-logo-header.png';
+                  if (target.src !== '/images/onenine-logo-dark.png' && !target.src.endsWith('/images/onenine-logo-dark.png')) {
+                    target.src = '/images/onenine-logo-dark.png';
                   }
                 }}
               />

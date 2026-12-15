@@ -8,7 +8,7 @@ export const SITE_URL = (
 
 export const SITE_BRAND_NAME = COMPANY_FACTS.brandName;
 export const SITE_BRAND_ALT_NAME = COMPANY_FACTS.brandAltName;
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/images/lirisha-logo-header.png`;
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/images/onenine-og.png`;
 
 export const SEO_KEYWORDS: string[] = [
   "One Nine Image Services",
@@ -106,6 +106,8 @@ export async function getDynamicPageMetadata(
         images: [
           {
             url: DEFAULT_OG_IMAGE,
+            width: 1200,
+            height: 630,
             alt: `${SITE_BRAND_NAME} — Outsourced Photo Editing`,
           },
         ],
@@ -170,7 +172,14 @@ export async function getDynamicServiceMetadata(
           siteName: SITE_BRAND_NAME,
           locale: "en_US",
           type: "website",
-          images: [{ url: DEFAULT_OG_IMAGE, alt: title }],
+          images: [
+            {
+              url: DEFAULT_OG_IMAGE,
+              width: 1200,
+              height: 630,
+              alt: title,
+            },
+          ],
         },
         twitter: {
           card: "summary_large_image",
@@ -188,11 +197,15 @@ export async function getDynamicServiceMetadata(
       /\b(?:SmartPHOTOeditors|SmartPhotoEditors|Smart\s*Photo\s*Editors|LIRISHA)\b/gi,
       "One Nine Image Services"
     );
+    const heroImg = service?.heroImage || "";
+    const isCustomServiceOg =
+      Boolean(heroImg) &&
+      !/lirisha|camera-logo|SPE-logo|banner-bg|placeholder/i.test(heroImg);
     const ogImage =
-      service?.heroImage && service.heroImage.startsWith("http")
-        ? service.heroImage
-        : service?.heroImage && service.heroImage.startsWith("/")
-        ? `${SITE_URL}${service.heroImage}`
+      isCustomServiceOg && heroImg.startsWith("http")
+        ? heroImg
+        : isCustomServiceOg && heroImg.startsWith("/")
+        ? `${SITE_URL}${heroImg}`
         : DEFAULT_OG_IMAGE;
 
     return {
@@ -207,7 +220,13 @@ export async function getDynamicServiceMetadata(
         siteName: SITE_BRAND_NAME,
         locale: "en_US",
         type: "website",
-        images: [{ url: ogImage, alt: title }],
+        images: [
+          {
+            url: ogImage,
+            ...(ogImage === DEFAULT_OG_IMAGE ? { width: 1200, height: 630 } : {}),
+            alt: title,
+          },
+        ],
       },
       twitter: {
         card: "summary_large_image",

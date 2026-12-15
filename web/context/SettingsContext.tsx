@@ -14,11 +14,11 @@ interface SettingsContextType {
 const defaultSettings: SiteSettingsMap = {
   site_name: { value: "One Nine" },
   site_tagline: { value: "Outsource Image Editing Services" },
-  site_logo: { value: "/images/lirisha-camera-logo.png" },
-  site_footer_logo: { value: "/images/lirisha-camera-logo.png" },
+  site_logo: { value: "/images/onenine-logo-dark.png" },
+  site_footer_logo: { value: "/images/logo-white.png" },
   site_favicon: { value: "/favicon.png?v=2" },
   contact_phone: { value: "1-855-695-6028" },
-  contact_email: { value: "info@lirisha.com" },
+  contact_email: { value: "info@onenineimageservices.com" },
 };
 
 function normalizeBrandSetting(value: string): string {

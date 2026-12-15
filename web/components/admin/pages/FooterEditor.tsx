@@ -56,7 +56,7 @@ export const FooterEditor: React.FC<FooterEditorProps> = ({
 
   // 1. Brand & Logo
   const [footerLogo, setFooterLogo] = useState(
-    getInitial("site_footer_logo", "/images/lirisha-camera-logo.png")
+    getInitial("site_footer_logo", "/images/logo-white.png")
   );
   const [brandDesc, setBrandDesc] = useState(
     getInitial(
@@ -373,7 +373,7 @@ export const FooterEditor: React.FC<FooterEditorProps> = ({
                   value={footerLogo}
                   onChange={(e) => setFooterLogo(e.target.value)}
                   className="w-full px-3 py-2 bg-white text-gray-900 font-mono text-xs border border-gray-300 rounded-xl focus:border-[#331638] outline-none shadow-sm"
-                  placeholder="/images/lirisha-camera-logo.png"
+                  placeholder="/images/logo-white.png"
                 />
                 <div className="flex items-center gap-3">
                   <ImageUploadButton
@@ -384,10 +384,10 @@ export const FooterEditor: React.FC<FooterEditorProps> = ({
                     }}
                     buttonText="Upload New Footer Logo"
                   />
-                  {footerLogo !== "/images/lirisha-camera-logo.png" && (
+                  {footerLogo !== "/images/logo-white.png" && (
                     <button
                       type="button"
-                      onClick={() => setFooterLogo("/images/lirisha-camera-logo.png")}
+                      onClick={() => setFooterLogo("/images/logo-white.png")}
                       className="text-xs text-gray-500 hover:text-red-500 underline"
                     >
                       Reset Default

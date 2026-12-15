@@ -104,6 +104,7 @@ export interface Portfolio360TabConfig {
   heading?: string;
   subtitle?: string;
   autoRotate?: boolean;
+  tabOrder?: number;
   mappedCategoryIds: Record<string, boolean>;
 }
 

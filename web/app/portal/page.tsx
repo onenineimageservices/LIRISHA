@@ -20,9 +20,9 @@ export default function ClientPortalPage() {
   const { getSettingValue } = useSettings();
   const rawSiteLogo = getSettingValue("site_logo", "");
   const headerLogoUrl =
-    rawSiteLogo && !rawSiteLogo.includes("camera-logo")
+    rawSiteLogo && !/lirisha|camera-logo|SPE-logo/i.test(rawSiteLogo)
       ? rawSiteLogo
-      : "/images/lirisha-logo-header.png";
+      : "/images/onenine-logo-dark.png";
 
   const [deliverables, setDeliverables] = useState<ClientSharedDeliverable[]>(
     defaultSharedDeliverables.map(normalizeDeliverable)
@@ -234,8 +234,8 @@ export default function ClientPortalPage() {
                 className="h-9 sm:h-11 w-auto max-w-[115px] sm:max-w-[160px] object-contain transition-transform group-hover:scale-[1.03] shrink-0"
                 onError={(e) => {
                   const target = e.currentTarget;
-                  if (target.src !== "/images/lirisha-logo-header.png" && !target.src.endsWith("/images/lirisha-logo-header.png")) {
-                    target.src = "/images/lirisha-logo-header.png";
+                  if (target.src !== "/images/onenine-logo-dark.png" && !target.src.endsWith("/images/onenine-logo-dark.png")) {
+                    target.src = "/images/onenine-logo-dark.png";
                   }
                 }}
               />

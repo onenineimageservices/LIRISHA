@@ -13,13 +13,32 @@ import { IconPicker } from "@/components/admin/IconPicker";
 import { Panorama360Viewer } from "@/components/smartphoto/Panorama360Viewer";
 import {
   DEFAULT_REAL_ESTATE_360_ITEMS,
+  PORTFOLIO_360_TAB_ID,
   parsePortfolio360Config,
   isCategoryMappedTo360,
   get360ItemsForTab,
   getMapped360Items,
   isRealEstateTab,
   is360GalleryItem,
+  sortGalleryTabsByOrder,
+  buildOrderedPortfolioTabEntries,
+  OrderedPortfolioTabEntry,
 } from "@/lib/portfolio360";
+
+function formatOrdinal(position: number): string {
+  const mod100 = position % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${position}th`;
+  switch (position % 10) {
+    case 1:
+      return `${position}st`;
+    case 2:
+      return `${position}nd`;
+    case 3:
+      return `${position}rd`;
+    default:
+      return `${position}th`;
+  }
+}
 
 interface GalleryPageEditorProps {
   galleryTabs: GalleryTab[];
@@ -40,9 +59,14 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   onSavePage,
   showToast,
 }) => {
+  const sortedGalleryTabs = useMemo(
+    () => sortGalleryTabsByOrder(galleryTabs),
+    [galleryTabs]
+  );
+
   const [mode, setMode] = useState<"tabs" | "page_settings" | "tab_order" | "tab_360">("tabs");
   const [selectedTabId, setSelectedTabId] = useState<string>(
-    galleryTabs[0]?.id || ""
+    sortedGalleryTabs[0]?.id || ""
   );
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -50,10 +74,10 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   const [mappingDirty, setMappingDirty] = useState(false);
   const [preview360Id, setPreview360Id] = useState<string>("");
   const [adding360CatId, setAdding360CatId] = useState<string | null>(null);
-  const [orderedTabs, setOrderedTabs] = useState<GalleryTab[]>(galleryTabs);
+  const [draggedOrderIdx, setDraggedOrderIdx] = useState<number | null>(null);
 
   const activeTab =
-    galleryTabs.find((t) => t.id === selectedTabId) || galleryTabs[0];
+    sortedGalleryTabs.find((t) => t.id === selectedTabId) || sortedGalleryTabs[0];
 
   const [tabForm, setTabForm] = useState<GalleryTab | null>(
     activeTab ? { ...activeTab } : null
@@ -195,6 +219,12 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   const [tab360Config, setTab360Config] = useState<Portfolio360TabConfig>(() =>
     parsePortfolio360Config(sampleImagesPage)
   );
+  const [orderedEntries, setOrderedEntries] = useState<OrderedPortfolioTabEntry[]>(() =>
+    buildOrderedPortfolioTabEntries(
+      sortedGalleryTabs,
+      parsePortfolio360Config(sampleImagesPage)
+    )
+  );
 
   useEffect(() => {
     if (activeTab && !isCreatingNew) {
@@ -206,8 +236,10 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   }, [selectedTabId, galleryTabs, isCreatingNew]);
 
   useEffect(() => {
-    setOrderedTabs(galleryTabs);
-  }, [galleryTabs]);
+    setOrderedEntries(
+      buildOrderedPortfolioTabEntries(sortedGalleryTabs, tab360Config)
+    );
+  }, [sortedGalleryTabs, tab360Config.enabled, tab360Config.tabOrder]);
 
   useEffect(() => {
     if (sampleImagesPage) {
@@ -387,6 +419,9 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
           heading: active360Cfg.heading,
           subtitle: active360Cfg.subtitle,
           autoRotate: active360Cfg.autoRotate !== false,
+          ...(typeof active360Cfg.tabOrder === "number"
+            ? { tabOrder: active360Cfg.tabOrder }
+            : {}),
           mappedCategoryIds: active360Cfg.mappedCategoryIds || {},
         },
         {
@@ -526,18 +561,33 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
   const handleSaveTabOrder = async () => {
     setSaving(true);
     try {
-      const payload = orderedTabs.map((t, idx) => ({
-        id: t.id,
+      const categoryEntries = orderedEntries.filter(
+        (entry): entry is Extract<OrderedPortfolioTabEntry, { kind: "category" }> =>
+          entry.kind === "category"
+      );
+      const payload = categoryEntries.map((entry, idx) => ({
+        id: entry.tab.id,
         displayOrder: idx,
       }));
       if (onReorderTabs) {
         await onReorderTabs(payload);
       } else {
-        for (let i = 0; i < orderedTabs.length; i++) {
-          await onSaveTab({ ...orderedTabs[i], displayOrder: i });
+        for (let i = 0; i < categoryEntries.length; i++) {
+          await onSaveTab({ ...categoryEntries[i].tab, displayOrder: i });
         }
       }
-      showToast("Portfolio category tab order saved!");
+
+      const idx360 = orderedEntries.findIndex((e) => e.kind === "360");
+      if (idx360 >= 0 && onSavePage) {
+        const nextCfg: Portfolio360TabConfig = {
+          ...tab360Config,
+          tabOrder: idx360,
+        };
+        setTab360Config(nextCfg);
+        await onSavePage(buildSampleImagesPayload(nextCfg));
+      }
+
+      showToast("Portfolio category tab order saved! (1st, 2nd, etc. updated live)");
     } catch (err: any) {
       showToast(err.message || "Failed to save category order", "error");
     } finally {
@@ -590,13 +640,24 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
     setTabForm({ ...tabForm, items: updated });
   };
 
+  const moveEntryToIndex = (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx < 0 ||
+      fromIdx >= orderedEntries.length ||
+      toIdx < 0 ||
+      toIdx >= orderedEntries.length ||
+      fromIdx === toIdx
+    ) {
+      return;
+    }
+    const next = [...orderedEntries];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setOrderedEntries(next);
+  };
+
   const moveCategoryInOrder = (idx: number, direction: -1 | 1) => {
-    const target = idx + direction;
-    if (target < 0 || target >= orderedTabs.length) return;
-    const next = [...orderedTabs];
-    const [moved] = next.splice(idx, 1);
-    next.splice(target, 0, moved);
-    setOrderedTabs(next);
+    moveEntryToIndex(idx, idx + direction);
   };
 
   return (
@@ -633,6 +694,14 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
           </Link>
           {mode === "tabs" ? (
             <>
+              <button
+                type="button"
+                onClick={() => setMode("tab_order")}
+                className="px-4 py-2.5 rounded-xl bg-white text-[#331638] border border-[#E5D4E8] hover:bg-[#FAF5FB] text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all"
+                title="Choose which category is 1st, 2nd, 3rd..."
+              >
+                <i className="fa-solid fa-arrow-up-down"></i> Reorder (1st, 2nd...)
+              </button>
               <button
                 type="button"
                 onClick={handleAddNewTab}
@@ -1051,57 +1120,133 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
         </div>
       ) : mode === "tab_order" ? (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5 text-xs">
-          <div>
-            <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-              <i className="fa-solid fa-arrow-up-down text-[#331638]"></i>
-              <span>Portfolio Category Tabs Display Order</span>
-            </h3>
-            <p className="text-slate-500 mt-1">
-              Control the left-to-right order of category tabs shown on the Portfolio page.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <i className="fa-solid fa-arrow-up-down text-[#331638]"></i>
+                <span>Portfolio Category Tabs Display Order (1st, 2nd, 3rd...)</span>
+              </h3>
+              <p className="text-slate-500 mt-1">
+                Drag rows, pick an exact position (1st, 2nd, 3rd...), or click arrows to control which category tab appears first on the Portfolio page.
+              </p>
+            </div>
+            <span className="font-mono text-[11px] font-bold px-3 py-1 rounded-full bg-[#F3E8F6] text-[#331638] shrink-0 self-start sm:self-auto">
+              {orderedEntries.length} tabs in bar
+            </span>
           </div>
           <div className="space-y-2.5">
-            {orderedTabs.map((tab, idx) => (
-              <div
-                key={tab.id}
-                className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-7 h-7 rounded-lg bg-[#331638] text-white font-black flex items-center justify-center shrink-0">
-                    {idx + 1}
-                  </span>
-                  <i className={`${tabIcons[tab.id] || "fa-solid fa-images"} text-[#331638] shrink-0`}></i>
-                  <span className="font-extrabold text-sm text-slate-900 truncate">
-                    {tab.name}
-                  </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-500">
-                    {tab.items?.length || 0} comparisons
-                  </span>
+            {orderedEntries.map((entry, idx) => {
+              const is360Entry = entry.kind === "360";
+              const title = is360Entry ? tab360Config.tabLabel : entry.tab.name;
+              const icon = is360Entry
+                ? tab360Config.tabIcon || "fa-solid fa-street-view"
+                : tabIcons[entry.tab.id] || "fa-solid fa-images";
+              const countText = is360Entry
+                ? `${mapped360Summary.items.length} 360° scenes`
+                : `${entry.tab.items?.length || 0} comparisons`;
+
+              return (
+                <div
+                  key={entry.id}
+                  draggable
+                  onDragStart={() => setDraggedOrderIdx(idx)}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                  }}
+                  onDrop={() => {
+                    if (draggedOrderIdx !== null && draggedOrderIdx !== idx) {
+                      moveEntryToIndex(draggedOrderIdx, idx);
+                    }
+                    setDraggedOrderIdx(null);
+                  }}
+                  onDragEnd={() => setDraggedOrderIdx(null)}
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all cursor-grab active:cursor-grabbing ${
+                    draggedOrderIdx === idx
+                      ? "opacity-50 bg-[#FAF5FB] border-[#331638]"
+                      : is360Entry
+                        ? "bg-[#FAF5FB] border-[#DFC7E5]"
+                        : "bg-slate-50 border-slate-200 hover:border-[#331638]/40"
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <i
+                      className="fa-solid fa-grip-vertical text-slate-400 shrink-0"
+                      title="Drag to reorder"
+                    />
+                    <span
+                      className={`px-2.5 h-7 rounded-lg font-black flex items-center justify-center shrink-0 text-[11px] ${
+                        idx === 0
+                          ? "bg-[#331638] text-white"
+                          : "bg-white text-[#331638] border border-slate-300"
+                      }`}
+                    >
+                      {formatOrdinal(idx + 1)}
+                    </span>
+                    <i className={`${icon} text-[#331638] shrink-0`}></i>
+                    <span className="font-extrabold text-sm text-slate-900 truncate">
+                      {title}
+                    </span>
+                    {idx === 0 && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+                        Default 1st
+                      </span>
+                    )}
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-500 shrink-0">
+                      {countText}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto flex-wrap">
+                    <select
+                      aria-label={`Set position for ${title}`}
+                      value={idx}
+                      onChange={(e) => moveEntryToIndex(idx, Number(e.target.value))}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold text-[11px] outline-none focus:border-[#331638]"
+                      title="Jump to exact position"
+                    >
+                      {orderedEntries.map((_, posIdx) => (
+                        <option key={posIdx} value={posIdx}>
+                          {formatOrdinal(posIdx + 1)}
+                        </option>
+                      ))}
+                    </select>
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => moveEntryToIndex(idx, 0)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-[#DFC7E5] hover:bg-[#331638] hover:text-white text-[#331638] font-bold text-[11px] transition-colors"
+                        title="Move to 1st position"
+                      >
+                        Make 1st
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => moveCategoryInOrder(idx, -1)}
+                      disabled={idx === 0}
+                      className="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center justify-center disabled:opacity-35"
+                      title="Move Up"
+                    >
+                      <i className="fa-solid fa-arrow-up"></i>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveCategoryInOrder(idx, 1)}
+                      disabled={idx === orderedEntries.length - 1}
+                      className="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center justify-center disabled:opacity-35"
+                      title="Move Down"
+                    >
+                      <i className="fa-solid fa-arrow-down"></i>
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => moveCategoryInOrder(idx, -1)}
-                    disabled={idx === 0}
-                    className="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center justify-center disabled:opacity-35"
-                    title="Move Up"
-                  >
-                    <i className="fa-solid fa-arrow-up"></i>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveCategoryInOrder(idx, 1)}
-                    disabled={idx === orderedTabs.length - 1}
-                    className="w-8 h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center justify-center disabled:opacity-35"
-                    title="Move Down"
-                  >
-                    <i className="fa-solid fa-arrow-down"></i>
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
-          <div className="pt-3 border-t border-slate-100 flex justify-end">
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+            <span className="text-slate-500">
+              Click Save Category Order to publish the new tab sequence to <span className="font-mono">/sample-images</span>.
+            </span>
             <button
               type="button"
               onClick={handleSaveTabOrder}
@@ -1539,7 +1684,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
         <>
           {/* Tabs Selector */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-            {galleryTabs.map((tab, tIdx) => {
+            {sortedGalleryTabs.map((tab, tIdx) => {
               const isSelected = !isCreatingNew && tab.id === (tabForm?.id || selectedTabId);
               return (
                 <button

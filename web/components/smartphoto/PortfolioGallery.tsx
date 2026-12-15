@@ -17,6 +17,8 @@ import {
   parsePortfolio360Config,
   getMapped360Items,
   get360ItemsForTab,
+  sortGalleryTabsByOrder,
+  buildOrderedPortfolioTabEntries,
 } from "@/lib/portfolio360";
 
 interface PortfolioGalleryProps {
@@ -50,12 +52,18 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
   initialTabs,
   initialPage,
 }) => {
-  const [tabs, setTabs] = useState<GalleryTab[]>(initialTabs || []);
+  const [tabs, setTabs] = useState<GalleryTab[]>(() =>
+    sortGalleryTabsByOrder(initialTabs || [])
+  );
   const [pageData, setPageData] = useState<PageContent | null>(initialPage || null);
   const [loading, setLoading] = useState(false);
-  const [activeTabId, setActiveTabId] = useState<string>(
-    initialTabs && initialTabs.length > 0 ? initialTabs[0].id : "tab-sm1"
-  );
+  const [activeTabId, setActiveTabId] = useState<string>(() => {
+    const initialOrdered = buildOrderedPortfolioTabEntries(
+      initialTabs || [],
+      parsePortfolio360Config(initialPage)
+    );
+    return initialOrdered[0]?.id || "tab-sm1";
+  });
   const [selected360CategoryId, setSelected360CategoryId] = useState<string>("all");
   const [selected360SceneId, setSelected360SceneId] = useState<string>("");
   const viewerStageRef = useRef<HTMLDivElement>(null);
@@ -87,11 +95,12 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
       getGalleryTabs()
         .then(async (data) => {
           if (isMounted && data && data.length > 0) {
-            setTabs(data);
+            const orderedData = sortGalleryTabsByOrder(data);
+            setTabs(orderedData);
             setActiveTabId((prev) =>
-              prev === PORTFOLIO_360_TAB_ID || (prev && data.some((t) => t.id === prev))
+              prev === PORTFOLIO_360_TAB_ID || (prev && orderedData.some((t) => t.id === prev))
                 ? prev
-                : data[0].id
+                : orderedData[0].id
             );
           } else {
             try {
@@ -99,8 +108,9 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
               if (res.ok) {
                 const sampleTabs = await res.json();
                 if (isMounted && sampleTabs && sampleTabs.length > 0) {
-                  setTabs(sampleTabs);
-                  setActiveTabId(sampleTabs[0].id);
+                  const orderedSample = sortGalleryTabsByOrder(sampleTabs);
+                  setTabs(orderedSample);
+                  setActiveTabId(orderedSample[0].id);
                 }
               }
             } catch (err) {
@@ -138,12 +148,18 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
     };
   }, [initialTabs, initialPage]);
 
+  const sortedTabs = useMemo(() => sortGalleryTabsByOrder(tabs), [tabs]);
   const tab360Config = useMemo(() => parsePortfolio360Config(pageData), [pageData]);
   const show360Tab = tab360Config.enabled !== false;
 
+  const orderedTabEntries = useMemo(
+    () => buildOrderedPortfolioTabEntries(sortedTabs, tab360Config),
+    [sortedTabs, tab360Config]
+  );
+
   const { mappedTabs: mapped360Tabs, items: all360Items } = useMemo(
-    () => getMapped360Items(tabs, tab360Config),
-    [tabs, tab360Config]
+    () => getMapped360Items(sortedTabs, tab360Config),
+    [sortedTabs, tab360Config]
   );
 
   const is360TabActive = show360Tab && activeTabId === PORTFOLIO_360_TAB_ID;
@@ -189,8 +205,8 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
   };
 
   const activeTab =
-    tabs.find((t) => t.id === activeTabId) ||
-    tabs[0] || { id: "default", name: "Gallery", items: [] };
+    sortedTabs.find((t) => t.id === activeTabId) ||
+    sortedTabs[0] || { id: "default", name: "Gallery", items: [] };
 
   const totalComparisons = tabs.reduce((sum, t) => sum + (t.items?.length || 0), 0);
 
@@ -303,10 +319,45 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
           ) : (
             <div className="space-y-7 sm:space-y-10">
               {/* Interactive Category Pill Tabs */}
-              {(tabs.length > 0 || show360Tab) && (
+              {orderedTabEntries.length > 0 && (
                 <div className="bg-white rounded-2xl p-2 sm:p-2.5 border border-[#E5DCE8] shadow-sm">
                   <div className="flex items-center justify-start lg:justify-center flex-nowrap lg:flex-wrap gap-2 overflow-x-auto touch-pan-x scrollbar-none pb-1 lg:pb-0">
-                    {tabs.map((tab) => {
+                    {orderedTabEntries.map((entry) => {
+                      if (entry.kind === "360") {
+                        return (
+                          <button
+                            key={PORTFOLIO_360_TAB_ID}
+                            type="button"
+                            onClick={() => setActiveTabId(PORTFOLIO_360_TAB_ID)}
+                            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none ${
+                              is360TabActive
+                                ? "bg-[#331638] text-white shadow-md shadow-[#331638]/20"
+                                : "bg-[#FAF5FB] text-[#331638] hover:bg-[#F3E8F6] border border-[#DFC7E5]"
+                            }`}
+                          >
+                            <i
+                              className={`${normalizeFaIcon(
+                                tab360Config.tabIcon,
+                                "fa-solid fa-street-view"
+                              )} text-xs ${
+                                is360TabActive ? "text-[#E9D5FF]" : "text-[#331638]"
+                              }`}
+                            ></i>
+                            <span>{tab360Config.tabLabel}</span>
+                            <span
+                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
+                                is360TabActive
+                                  ? "bg-white/20 text-white"
+                                  : "bg-white text-[#331638] border border-[#DFC7E5]"
+                              }`}
+                            >
+                              {all360Items.length}
+                            </span>
+                          </button>
+                        );
+                      }
+
+                      const tab = entry.tab;
                       const isActive = !is360TabActive && tab.id === activeTab.id;
                       const tabIcon = resolveTabIcon(tab, customTabIcons);
                       return (
@@ -338,38 +389,6 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                         </button>
                       );
                     })}
-
-                    {show360Tab && (
-                      <button
-                        key={PORTFOLIO_360_TAB_ID}
-                        type="button"
-                        onClick={() => setActiveTabId(PORTFOLIO_360_TAB_ID)}
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none ${
-                          is360TabActive
-                            ? "bg-[#331638] text-white shadow-md shadow-[#331638]/20"
-                            : "bg-[#FAF5FB] text-[#331638] hover:bg-[#F3E8F6] border border-[#DFC7E5]"
-                        }`}
-                      >
-                        <i
-                          className={`${normalizeFaIcon(
-                            tab360Config.tabIcon,
-                            "fa-solid fa-street-view"
-                          )} text-xs ${
-                            is360TabActive ? "text-[#E9D5FF]" : "text-[#331638]"
-                          }`}
-                        ></i>
-                        <span>{tab360Config.tabLabel}</span>
-                        <span
-                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
-                            is360TabActive
-                              ? "bg-white/20 text-white"
-                              : "bg-white text-[#331638] border border-[#DFC7E5]"
-                          }`}
-                        >
-                          {all360Items.length}
-                        </span>
-                      </button>
-                    )}
                   </div>
                 </div>
               )}

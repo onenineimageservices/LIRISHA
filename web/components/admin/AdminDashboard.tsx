@@ -92,12 +92,12 @@ export default function AdminDashboard() {
   const { getSettingValue } = useSettings();
   const rawSiteLogo = getSettingValue('site_logo', '');
   const headerLogoUrl =
-    rawSiteLogo && !rawSiteLogo.includes('camera-logo')
+    rawSiteLogo && !/lirisha|camera-logo|SPE-logo/i.test(rawSiteLogo)
       ? rawSiteLogo
-      : '/images/lirisha-logo-header.png';
+      : '/images/onenine-logo-dark.png';
   const rawDarkLogo = getSettingValue('site_footer_logo', '');
   const darkHeaderLogoUrl =
-    rawDarkLogo && !rawDarkLogo.includes('camera-logo')
+    rawDarkLogo && !/lirisha|camera-logo|SPE-logo/i.test(rawDarkLogo)
       ? rawDarkLogo
       : '/images/logo-white.png';
   const [activeMenu, setActiveMenu] = useState<PageMenuId>('home');
@@ -416,8 +416,8 @@ export default function AdminDashboard() {
               className="h-12 sm:h-14 w-auto max-w-[220px] object-contain mx-auto"
               onError={(e) => {
                 const target = e.currentTarget;
-                if (target.src !== '/images/lirisha-logo-header.png' && !target.src.endsWith('/images/lirisha-logo-header.png')) {
-                  target.src = '/images/lirisha-logo-header.png';
+                if (target.src !== '/images/onenine-logo-dark.png' && !target.src.endsWith('/images/onenine-logo-dark.png')) {
+                  target.src = '/images/onenine-logo-dark.png';
                 }
               }}
             />

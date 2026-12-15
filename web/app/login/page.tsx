@@ -15,9 +15,9 @@ function LoginForm() {
   const { getSettingValue } = useSettings();
   const rawLogo = getSettingValue("site_logo", "");
   const headerLogoUrl =
-    rawLogo && !rawLogo.includes("camera-logo")
+    rawLogo && !/lirisha|camera-logo|SPE-logo/i.test(rawLogo)
       ? rawLogo
-      : "/images/lirisha-logo-header.png";
+      : "/images/onenine-logo-dark.png";
 
   // Sign In Fields
   const [email, setEmail] = useState("");
@@ -78,8 +78,8 @@ function LoginForm() {
             className="h-14 sm:h-16 w-auto max-w-[220px] object-contain mx-auto transition-transform group-hover:scale-[1.03]"
             onError={(e) => {
               const target = e.currentTarget;
-              if (target.src !== "/images/lirisha-logo-header.png" && !target.src.endsWith("/images/lirisha-logo-header.png")) {
-                target.src = "/images/lirisha-logo-header.png";
+              if (target.src !== "/images/onenine-logo-dark.png" && !target.src.endsWith("/images/onenine-logo-dark.png")) {
+                target.src = "/images/onenine-logo-dark.png";
               }
             }}
           />

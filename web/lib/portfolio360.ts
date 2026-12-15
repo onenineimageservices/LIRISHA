@@ -138,11 +138,52 @@ export function parsePortfolio360Config(
         ? sec.subtitle.trim()
         : DEFAULT_PORTFOLIO_360_CONFIG.subtitle,
     autoRotate: sec.autoRotate !== false,
+    tabOrder:
+      typeof sec.tabOrder === "number" && Number.isFinite(sec.tabOrder)
+        ? Math.max(0, Math.floor(sec.tabOrder))
+        : undefined,
     mappedCategoryIds:
       sec.mappedCategoryIds && typeof sec.mappedCategoryIds === "object"
         ? { ...sec.mappedCategoryIds }
         : {},
   };
+}
+
+export function sortGalleryTabsByOrder(tabs: GalleryTab[]): GalleryTab[] {
+  return [...(tabs || [])].sort((a, b) => {
+    const orderA =
+      typeof a.displayOrder === "number" ? a.displayOrder : Number.MAX_SAFE_INTEGER;
+    const orderB =
+      typeof b.displayOrder === "number" ? b.displayOrder : Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+    return 0;
+  });
+}
+
+export type OrderedPortfolioTabEntry =
+  | { kind: "category"; id: string; tab: GalleryTab }
+  | { kind: "360"; id: typeof PORTFOLIO_360_TAB_ID };
+
+export function buildOrderedPortfolioTabEntries(
+  tabs: GalleryTab[],
+  config: Portfolio360TabConfig
+): OrderedPortfolioTabEntry[] {
+  const sorted = sortGalleryTabsByOrder(tabs);
+  const entries: OrderedPortfolioTabEntry[] = sorted.map((tab) => ({
+    kind: "category",
+    id: tab.id,
+    tab,
+  }));
+
+  if (config.enabled !== false) {
+    const insertAt =
+      typeof config.tabOrder === "number" && Number.isFinite(config.tabOrder)
+        ? Math.max(0, Math.min(entries.length, Math.floor(config.tabOrder)))
+        : entries.length;
+    entries.splice(insertAt, 0, { kind: "360", id: PORTFOLIO_360_TAB_ID });
+  }
+
+  return entries;
 }
 
 export function is360GalleryItem(item: GalleryItem): boolean {

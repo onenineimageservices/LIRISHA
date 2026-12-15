@@ -46,6 +46,8 @@ export const metadata: Metadata = {
     images: [
       {
         url: DEFAULT_OG_IMAGE,
+        width: 1200,
+        height: 630,
         alt: SITE_BRAND_NAME,
       },
     ],
@@ -123,7 +125,7 @@ export default async function RootLayout({
         name: SITE_BRAND_NAME,
         alternateName: [SITE_BRAND_ALT_NAME, "One Nine"],
         url: SITE_URL,
-        logo: DEFAULT_OG_IMAGE,
+        logo: `${SITE_URL}/images/onenine-logo-dark.png`,
         image: DEFAULT_OG_IMAGE,
         email: initialSettings?.contact_email?.value || COMPANY_FACTS.contact.email,
         telephone: initialSettings?.contact_phone?.value || COMPANY_FACTS.contact.phone,
