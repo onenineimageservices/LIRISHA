@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useSettings } from '@/context/SettingsContext';
 import { COMPANY_FACTS } from '@/constants/companyFacts';
-import { buildWhatsAppUrl } from '@/lib/whatsapp';
 
 interface FooterLocation {
   id: string;
@@ -168,10 +167,6 @@ export const SiteFooter: React.FC = () => {
 
   const contactEmail = getSettingValue('contact_email', COMPANY_FACTS.contact.email);
   const contactPhone = getSettingValue('contact_phone', COMPANY_FACTS.contact.phone);
-  const whatsappUrl = buildWhatsAppUrl(
-    "Hi One Nine team, I have a question about your photo editing services.",
-    getSettingValue('contact_whatsapp', COMPANY_FACTS.contact.whatsappNumber)
-  );
 
   const copyrightText = getSettingValue(
     'footer_copyright',
@@ -359,17 +354,6 @@ export const SiteFooter: React.FC = () => {
                   </a>
                 </div>
               )}
-
-              {/* WhatsApp Quick Chat */}
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 px-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 hover:bg-emerald-500/25 text-emerald-200 hover:text-white font-semibold flex items-center justify-center gap-2 transition-colors"
-              >
-                <i className="fa-brands fa-whatsapp text-emerald-400 text-sm" />
-                <span>WhatsApp Direct Chat</span>
-              </a>
             </div>
           </div>
         </div>
