@@ -92,7 +92,7 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
     <div className="w-full">
       <div
         ref={containerRef}
-        className="twentytwenty-container relative overflow-hidden rounded-2xl shadow-md select-none cursor-ew-resize touch-pan-y bg-gray-100 aspect-[4/3] w-full"
+        className="twentytwenty-container group/slider relative overflow-hidden rounded-2xl shadow-md select-none cursor-ew-resize touch-pan-y bg-gray-100 aspect-[4/3] w-full"
         onMouseDown={(e) => {
           setIsDragging(true);
           handleMove(e.clientX);
@@ -158,7 +158,13 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
           className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_rgba(0,0,0,0.5)] z-20 focus:outline-none"
           style={{ left: `${sliderPosition}%` }}
         >
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 bg-white rounded-full shadow-lg flex items-center justify-center border-2 border-[#331638] text-[#331638]">
+          <div
+            className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 bg-white rounded-full shadow-lg flex items-center justify-center border-2 border-[#331638] text-[#331638] transition-all duration-200 ease-out pointer-events-none ${
+              isDragging
+                ? "opacity-100 scale-100"
+                : "opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100 group-hover/slider:opacity-100 group-hover/slider:scale-100 group-focus-within/slider:opacity-100 group-focus-within/slider:scale-100"
+            }`}
+          >
             <svg
               className="w-4 h-4 text-gray-800"
               fill="none"

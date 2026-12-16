@@ -19,10 +19,17 @@ interface ServiceDetailProps {
 
 export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) => {
   const visibleSubServices = (service.subServices || []).filter((sub) => sub.isActive !== false);
-  const has360 = Boolean(
-    service.enable360 && (service.panorama360Src?.trim() || service.panorama360BeforeSrc?.trim())
-  );
-  const placement360 = service.panorama360Placement || "tab";
+  const isNamed360 = /\b360\b|360°/i.test(service.name || "");
+  const is360Enabled =
+    service.enable360 === true || (service.enable360 !== false && isNamed360);
+  const explicit360Src = service.panorama360Src?.trim() || "";
+  const explicit360BeforeSrc = service.panorama360BeforeSrc?.trim() || "";
+  const resolved360Src = explicit360Src || (is360Enabled ? service.afterSrc || "" : "");
+  const resolved360BeforeSrc =
+    explicit360BeforeSrc ||
+    (is360Enabled && !explicit360Src ? service.beforeSrc || "" : "");
+  const has360 = Boolean(is360Enabled && (resolved360Src || resolved360BeforeSrc));
+  const placement360 = service.panorama360Placement || (isNamed360 ? "replace" : "tab");
   const [viewerMode, setViewerMode] = React.useState<"360" | "comparison">(
     has360 && (placement360 === "tab" || placement360 === "replace") ? "360" : "comparison"
   );
@@ -144,7 +151,7 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
 
                 {/* Comparison Slider / Expanded Dual 360° Interactive Viewer */}
                 <div className={is360ViewActive ? "lg:col-span-12 w-full" : "lg:col-span-6"}>
-                  <div className="bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center w-full">
+                  <div className="group bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center w-full">
                     {has360 && placement360 === "tab" && (
                       <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#E5DCE8] shadow-2xs mb-3.5">
                         <button
@@ -177,10 +184,8 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
                     {is360ViewActive ? (
                       <div className="w-full">
                         <Panorama360Viewer
-                          src={service.panorama360Src?.trim() || service.panorama360BeforeSrc?.trim() || ""}
-                          beforeSrc={
-                            service.panorama360Src?.trim() ? service.panorama360BeforeSrc : undefined
-                          }
+                          src={resolved360Src || resolved360BeforeSrc}
+                          beforeSrc={resolved360Src ? resolved360BeforeSrc || undefined : undefined}
                           title={service.name}
                           heightClass="h-[340px] sm:h-[440px] lg:h-[520px]"
                         />
@@ -226,8 +231,8 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
             </div>
             <div className="p-2.5 sm:p-4 rounded-3xl bg-[#FAF8FB] border border-[#E5DCE8] shadow-sm">
               <Panorama360Viewer
-                src={service.panorama360Src || ""}
-                beforeSrc={service.panorama360BeforeSrc}
+                src={resolved360Src || resolved360BeforeSrc}
+                beforeSrc={resolved360Src ? resolved360BeforeSrc || undefined : undefined}
                 title={service.name}
                 heightClass="h-[340px] sm:h-[460px] lg:h-[520px]"
               />

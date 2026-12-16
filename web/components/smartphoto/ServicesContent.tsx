@@ -409,7 +409,7 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
                           : `lg:col-span-6 ${isEven ? "" : "lg:order-1"}`
                       }
                     >
-                      <div className="bg-white p-3 md:p-4 rounded-2xl border border-[#E5DCE8] shadow-inner flex flex-col items-center w-full">
+                      <div className="group bg-white p-3 md:p-4 rounded-2xl border border-[#E5DCE8] shadow-inner flex flex-col items-center w-full">
                         {service.enable360 && service.panorama360Src?.trim() && service.panorama360Placement === "replace" ? (
                           <div className="w-full">
                             <Panorama360Viewer

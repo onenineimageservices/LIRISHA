@@ -77,6 +77,10 @@ services_data = [
         "id": "360-panorama",
         "link": "/real-estate/360-panorama",
         "name": "360 Panorama",
+        "enable360": True,
+        "panorama360BeforeSrc": "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525.jpg",
+        "panorama360Src": "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525_panoa.jpg",
+        "panorama360Placement": "replace",
         "features": [
           "Seamless 360° x 180° equirectangular stitching",
           "Nadir tripod and shadow removal with floor patch",
@@ -89,6 +93,10 @@ services_data = [
         "id": "360-image-enhancement",
         "link": "/real-estate/360-image-enhancement",
         "name": "360 Image Enhancement",
+        "enable360": True,
+        "panorama360BeforeSrc": "/Portfolio/Real Estate/360 Enhancement/R0011263_20220813120950.jpg",
+        "panorama360Src": "/Portfolio/Real Estate/360 Enhancement/R0011263_20220813120950_panoa.jpg",
+        "panorama360Placement": "replace",
         "features": [
           "Spherical projection editing preventing polar pinch distortion",
           "Mirror and window reflection removal for cameras and gear",
@@ -149,6 +157,10 @@ services_data = [
         "id": "360-virtual-tours",
         "link": "/real-estate/360-virtual-tours",
         "name": "360 Virtual Tours",
+        "enable360": True,
+        "panorama360BeforeSrc": "/Portfolio/Real Estate/360 Virtual Staging/kitchen.livingroompano.jpg",
+        "panorama360Src": "/Portfolio/Real Estate/360 Virtual Staging/kitchen.livingroompano_final.jpg",
+        "panorama360Placement": "replace",
         "features": [
           "Fluid walkthrough hotspot navigation linking rooms logically",
           "Integrated 2D mini floor plan with live radar orientation",

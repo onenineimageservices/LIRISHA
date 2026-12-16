@@ -79,10 +79,18 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
   const siblingSubServices = (parentCategory?.subServices || []).filter(
     (s) => s.isActive !== false
   );
-  const sub360Src = matchedSubService?.panorama360Src?.trim() || "";
-  const sub360BeforeSrc = matchedSubService?.panorama360BeforeSrc?.trim() || "";
-  const hasSub360 = Boolean(matchedSubService?.enable360 && (sub360Src || sub360BeforeSrc));
-  const subPlacement360 = matchedSubService?.panorama360Placement || "tab";
+  const isNamed360 = /\b360\b|360°/i.test(resolvedTitle || "");
+  const is360Enabled =
+    matchedSubService?.enable360 === true ||
+    (matchedSubService?.enable360 !== false && isNamed360);
+  const explicit360Src = matchedSubService?.panorama360Src?.trim() || "";
+  const explicit360BeforeSrc = matchedSubService?.panorama360BeforeSrc?.trim() || "";
+  const sub360Src = explicit360Src || (is360Enabled ? defaultAfter : "");
+  const sub360BeforeSrc =
+    explicit360BeforeSrc || (is360Enabled && !explicit360Src ? defaultBefore : "");
+  const hasSub360 = Boolean(is360Enabled && (sub360Src || sub360BeforeSrc));
+  const subPlacement360 =
+    matchedSubService?.panorama360Placement || (isNamed360 ? "replace" : "tab");
   const [viewerMode, setViewerMode] = useState<"360" | "comparison">(
     hasSub360 ? "360" : "comparison"
   );
@@ -214,7 +222,7 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
 
                 {/* Comparison Slider / Expanded Dual 360° Interactive Viewer */}
                 <div className={is360ViewActive ? "lg:col-span-12 w-full" : "lg:col-span-6"}>
-                  <div className="bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center w-full">
+                  <div className="group bg-[#FAF8FB] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm flex flex-col items-center w-full">
                     {hasSub360 && subPlacement360 !== "replace" && (
                       <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#E5DCE8] shadow-2xs mb-3.5">
                         <button
