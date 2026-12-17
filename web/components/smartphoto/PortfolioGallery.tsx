@@ -3,12 +3,13 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { GalleryTab, PageContent } from "@/types/content";
-import { getGalleryTabs, getPageContent } from "@/lib/api/content";
+import { getGalleryTabsResult, getPageContentResult } from "@/lib/api/content";
 import { ImageComparisonSlider } from "./ImageComparisonSlider";
 import { Panorama360Viewer } from "./Panorama360Viewer";
 import { Panorama360Slot } from "./Panorama360Slot";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
+import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
@@ -52,6 +53,7 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
   initialTabs,
   initialPage,
 }) => {
+  const { reportStrictFailure } = useStrictGuard();
   const [tabs, setTabs] = useState<GalleryTab[]>(() =>
     sortGalleryTabsByOrder(initialTabs || [])
   );
@@ -83,19 +85,29 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
   useEffect(() => {
     let isMounted = true;
 
-    const fetchPage = () => {
-      getPageContent("sample-images")
-        .then((data) => {
-          if (isMounted && data) setPageData(data);
+    const fetchPage = (skipCache: boolean = false) => {
+      getPageContentResult("sample-images", skipCache)
+        .then((res) => {
+          if (!isMounted) return;
+          if (res.status === "ok" && res.data) {
+            setPageData(res.data);
+          } else if (res.status === "error") {
+            reportStrictFailure({
+              reasonCode: "BACKEND_UNAVAILABLE",
+              message: res.error || "Failed to load sample-images page metadata.",
+              backendCheck: { ok: false, endpoint: "/pages/sample-images", status: res.status, error: res.error },
+            });
+          }
         })
         .catch(() => {});
     };
 
-    const fetchTabs = () => {
-      getGalleryTabs()
-        .then(async (data) => {
-          if (isMounted && data && data.length > 0) {
-            const orderedData = sortGalleryTabsByOrder(data);
+    const fetchTabs = (skipCache: boolean = false) => {
+      getGalleryTabsResult(skipCache)
+        .then((res) => {
+          if (!isMounted) return;
+          if (res.status === "ok" && res.data && res.data.length > 0) {
+            const orderedData = sortGalleryTabsByOrder(res.data);
             setTabs(orderedData);
             setActiveTabId((prev) =>
               prev === PORTFOLIO_360_TAB_ID || (prev && orderedData.some((t) => t.id === prev))
@@ -103,19 +115,11 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                 : orderedData[0].id
             );
           } else {
-            try {
-              const res = await fetch("/sample_gallery_clean.json");
-              if (res.ok) {
-                const sampleTabs = await res.json();
-                if (isMounted && sampleTabs && sampleTabs.length > 0) {
-                  const orderedSample = sortGalleryTabsByOrder(sampleTabs);
-                  setTabs(orderedSample);
-                  setActiveTabId(orderedSample[0].id);
-                }
-              }
-            } catch (err) {
-              console.warn("Could not load sample_gallery_clean.json:", err);
-            }
+            reportStrictFailure({
+              reasonCode: res.status === "error" ? "BACKEND_UNAVAILABLE" : "BACKEND_EMPTY_DATA",
+              message: res.error || "Portfolio gallery tabs returned empty from backend.",
+              backendCheck: { ok: false, endpoint: "/gallery", status: res.status, error: res.error },
+            });
           }
         })
         .finally(() => {
@@ -134,10 +138,10 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
 
     const handleCmsUpdate = (e: any) => {
       if (!e.detail || e.detail.type === "pages") {
-        fetchPage();
+        fetchPage(true);
       }
       if (!e.detail || e.detail.type === "gallery") {
-        fetchTabs();
+        fetchTabs(true);
       }
     };
     window.addEventListener("lirisha_cms_update", handleCmsUpdate);
@@ -749,11 +753,12 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                         message={emptyStateMessage}
                         onRetry={() => {
                           setLoading(true);
-                          getGalleryTabs()
-                            .then((data) => {
-                              if (data && data.length > 0) {
-                                setTabs(data);
-                                setActiveTabId(data[0].id);
+                          getGalleryTabsResult(true)
+                            .then((res) => {
+                              if (res.status === "ok" && res.data && res.data.length > 0) {
+                                const ordered = sortGalleryTabsByOrder(res.data);
+                                setTabs(ordered);
+                                setActiveTabId(ordered[0].id);
                               }
                             })
                             .finally(() => setLoading(false));

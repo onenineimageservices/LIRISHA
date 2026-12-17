@@ -7,12 +7,14 @@ import { PageContent } from "@/types/content";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
+import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 
 interface AboutUsContentProps {
   initialPage?: PageContent | null;
 }
 
 export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = null }) => {
+  const { reportBrokenImage } = useStrictGuard();
   const [pageData, setPageData] = useState<PageContent | null>(initialPage);
 
   useEffect(() => {
@@ -272,9 +274,8 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
               alt="One Nine Image Editing Services Studio Workflow"
               src={automationImage}
               className="w-full h-auto max-h-[540px] object-contain mx-auto block mix-blend-multiply"
-              onError={(e) => {
-                const target = e.currentTarget;
-                target.src = "/images/about/country-info-1000x250.webp";
+              onError={() => {
+                reportBrokenImage(automationImage, "About Us workflow image");
               }}
             />
           </div>
@@ -341,9 +342,8 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
                 alt="One Nine Image Editing Services Retouching Team"
                 src={scaleImage}
                 className="w-full h-auto max-h-[520px] object-contain mx-auto block mix-blend-multiply"
-                onError={(e) => {
-                  const target = e.currentTarget;
-                  target.src = "/images/about/professionals-1.webp";
+                onError={() => {
+                  reportBrokenImage(scaleImage, "About Us team scale image");
                 }}
               />
             </div>
@@ -498,11 +498,10 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
                   <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#E5D4E8] shrink-0 bg-[#FAF5FB]">
                     <img
                       alt={item.author || "Client Testimonial"}
-                      src={item.avatar || "/images/about/test2.webp"}
+                      src={item.avatar}
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        target.src = "/images/about/test2.webp";
+                      onError={() => {
+                        reportBrokenImage(item.avatar || "", `About Us testimonial avatar: ${item.author}`);
                       }}
                     />
                   </div>

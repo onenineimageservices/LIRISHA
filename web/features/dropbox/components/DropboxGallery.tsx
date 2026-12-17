@@ -111,8 +111,25 @@ export function DropboxGallery({
             compact
             badge="GALLERY // UNDER WORK"
             title="Cloud Gallery Is Currently Under Work"
-            message={error || "We could not load images from the backend right now. Please retry in a moment."}
+            message={error || "We could not load images from the backend right now. Please refresh in a moment."}
+            errorCode="DROPBOX_GALLERY_FAILED"
             onRetry={() => refetch(true)}
+            alertPayload={{
+              route: "/dropbox-gallery",
+              triggerSource: "dropbox_gallery",
+              reasonCode: "DROPBOX_GALLERY_FAILED",
+              errorCode: "DROPBOX_GALLERY_FAILED",
+              message: error || `Failed to load Dropbox cloud folder '${folderPath}'`,
+              backendCheck: {
+                ok: false,
+                endpoint: `/dropbox/folder?path=${encodeURIComponent(folderPath)}`,
+                error: error || "Dropbox gallery API failed",
+              },
+              cloudCheck: {
+                ok: false,
+                error: error || "Dropbox folder fetch failed",
+              },
+            }}
           />
         </div>
       )}

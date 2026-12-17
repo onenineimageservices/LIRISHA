@@ -6,6 +6,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination, Autoplay, EffectCreative, EffectCoverflow } from "swiper/modules";
 import { normalizeFaIcon } from "@/lib/icons";
 import { COMPANY_FACTS } from "@/constants/companyFacts";
+import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 
 // Import Swiper styles
 import "swiper/css";
@@ -86,7 +87,8 @@ export interface HeroSliderProps {
 }
 
 export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfig }) => {
-  const activeSlides = initialSlides && initialSlides.length > 0 ? initialSlides : slides;
+  const { reportStrictFailure, reportBrokenImage } = useStrictGuard();
+  const activeSlides = initialSlides && initialSlides.length > 0 ? initialSlides : [];
   const primaryCtaText = heroConfig?.primaryCtaText || COMPANY_FACTS.samplePolicy.ctaLabel;
   const primaryCtaLink = heroConfig?.primaryCtaLink || "/contact-us";
   const primaryCtaIcon = heroConfig?.primaryCtaIcon || "fa-solid fa-arrow-right";
@@ -97,12 +99,26 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
   useEffect(() => {
+    if (activeSlides.length === 0) {
+      reportStrictFailure({
+        reasonCode: "BACKEND_EMPTY_DATA",
+        message: "Home hero slides missing from backend.",
+        backendCheck: { ok: false, endpoint: "/pages/home", error: "hero.slides is empty" },
+      });
+    }
+  }, [activeSlides.length, reportStrictFailure]);
+
+  useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
     const update = () => setIsMobileViewport(mq.matches);
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
+
+  if (activeSlides.length === 0) {
+    return null;
+  }
 
   const activeEffect: HeroTransitionEffect = isMobileViewport ? "slide" : transitionEffect;
 
@@ -154,22 +170,17 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
         className="slide-swiper relative w-full"
       >
         {activeSlides.map((slide, index) => {
-          const fallbackBanner =
-            slides[index % slides.length]?.image || "/images/homepage/banner-1.webp";
           return (
             <SwiperSlide key={slide.id || index}>
               <div className="relative overflow-hidden w-full bg-[#160819] pt-[88px] sm:pt-[96px] md:pt-0 min-h-0 md:h-[80dvh] md:min-h-[600px] lg:h-[82dvh] lg:min-h-[650px] md:max-h-[780px] flex flex-col md:flex-row md:items-end">
                 {/* Background Image: right-anchored on mobile so right subject stays visible (crops left side), full-bleed on desktop */}
                 <div className="relative w-full aspect-[16/11] sm:aspect-[16/10] md:aspect-auto md:absolute md:inset-0 md:h-full overflow-hidden shrink-0 bg-[#160819]">
                   <img
-                    src={slide.image || fallbackBanner}
+                    src={slide.image}
                     alt={slide.alt || "Banner"}
                     className="slide-img no-reveal w-full h-full object-cover object-right md:object-center transition-opacity duration-700"
-                    onError={(e) => {
-                      const target = e.currentTarget;
-                      if (target.src !== fallbackBanner && !target.src.endsWith(fallbackBanner)) {
-                        target.src = fallbackBanner;
-                      }
+                    onError={() => {
+                      reportBrokenImage(slide.image || "", `Hero slide: ${slide.title}`);
                     }}
                   />
                   {/* Subtle bottom edge feather on mobile */}

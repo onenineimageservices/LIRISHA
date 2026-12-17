@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
-import { getPageContent } from "@/lib/api/content";
+import { getPageContentResult } from "@/lib/api/content";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
+import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 
 export interface ServiceCardItem {
   id?: string | number;
@@ -27,9 +28,8 @@ interface ServicesScrollProps {
   initialData?: ServicesScrollData;
 }
 
-const DEFAULT_FALLBACK_IMG = "/Portfolio/Real Estate/HDR Blending/07-Front Facade_1.jpg";
-
 export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) => {
+  const { reportStrictFailure, reportBrokenImage } = useStrictGuard();
   const [cards, setCards] = useState<ServiceCardItem[]>(() => {
     return initialData?.items && Array.isArray(initialData.items) ? initialData.items : [];
   });
@@ -45,10 +45,19 @@ export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) =
   // Synchronize strictly from backend home page services_showcase data
   useEffect(() => {
     let isMounted = true;
-    const syncFromBackend = () => {
-      getPageContent("home")
-        .then((pageData) => {
-          if (!isMounted || !pageData) return;
+    const syncFromBackend = (skipCache: boolean = false) => {
+      getPageContentResult("home", skipCache)
+        .then((res) => {
+          if (!isMounted) return;
+          if (res.status !== "ok" || !res.data) {
+            reportStrictFailure({
+              reasonCode: res.status === "error" ? "BACKEND_UNAVAILABLE" : "BACKEND_EMPTY_DATA",
+              message: res.error || "Failed to load services showcase from backend.",
+              backendCheck: { ok: false, endpoint: "/pages/home", status: res.status, error: res.error },
+            });
+            return;
+          }
+          const pageData = res.data;
           const showcase = pageData.sections?.find(
             (s: any) => s.type === "services_showcase"
           );
@@ -60,7 +69,14 @@ export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) =
             if (showcase.headingLine2) setHeading2(showcase.headingLine2);
           }
         })
-        .catch(() => {})
+        .catch((err) => {
+          if (!isMounted) return;
+          reportStrictFailure({
+            reasonCode: "BACKEND_UNAVAILABLE",
+            message: err instanceof Error ? err.message : "Failed to load services showcase.",
+            backendCheck: { ok: false, endpoint: "/pages/home", error: String(err) },
+          });
+        })
         .finally(() => {
           if (isMounted) setSyncDone(true);
         });
@@ -72,7 +88,7 @@ export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) =
 
     const handleCmsUpdate = (e: any) => {
       if (!e.detail || e.detail.type === "pages" || e.detail.scope === "pages") {
-        syncFromBackend();
+        syncFromBackend(true);
       }
     };
 
@@ -81,7 +97,7 @@ export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) =
       isMounted = false;
       window.removeEventListener("lirisha_cms_update", handleCmsUpdate);
     };
-  }, [initialData]);
+  }, [initialData, reportStrictFailure]);
 
   if (cards.length === 0) {
     if (!syncDone) return null;
@@ -208,14 +224,11 @@ export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) =
                 {/* Unobstructed Showcase Image Frame (No Primary Color Fade Overlay) */}
                 <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#F4EFF6] shrink-0">
                   <img
-                    src={card.image || DEFAULT_FALLBACK_IMG}
+                    src={card.image}
                     alt={card.alt || card.title}
                     loading="lazy"
-                    onError={(e) => {
-                      const target = e.currentTarget;
-                      if (target.src !== DEFAULT_FALLBACK_IMG && !target.src.endsWith(DEFAULT_FALLBACK_IMG)) {
-                        target.src = DEFAULT_FALLBACK_IMG;
-                      }
+                    onError={() => {
+                      reportBrokenImage(card.image || "", `Service card: ${card.title}`);
                     }}
                     className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105"
                   />

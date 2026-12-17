@@ -1,13 +1,22 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { getPageContent } from "@/lib/api/content";
+import { getPageContentResult, getSettingsResult } from "@/lib/api/content";
 import { PageContent } from "@/types/content";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { PricingShowcase } from "./PricingShowcase";
 import { normalizeFaIcon } from "@/lib/icons";
+import { BrandLoader } from "@/components/ui/BrandLoader";
+import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
+import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
+import {
+  extractImageUrlsFromPage,
+  isCloudImageUrl,
+  isStrictCloudImagesEnabled,
+} from "@/lib/strict/strictContentGuard";
+import type { UnderWorkAlertInput } from "@/lib/alerts/underWorkMailer";
 
 export interface FeaturePageProps {
   pageType:
@@ -27,34 +36,139 @@ export interface FeaturePageProps {
 
 export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => {
   const [dynamicPage, setDynamicPage] = useState<PageContent | null>(null);
+  const [verifying, setVerifying] = useState<boolean>(true);
+  const [strictError, setStrictError] = useState<{
+    errorCode: string;
+    message: string;
+    alertPayload: UnderWorkAlertInput;
+  } | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    const fetchPage = () => {
-      getPageContent(pageType)
-        .then((data) => {
-          if (isMounted && data) {
-            setDynamicPage(data);
+  const verifyAndLoad = useCallback(
+    (skipCache: boolean = false) => {
+      setVerifying(true);
+      setStrictError(null);
+      Promise.all([
+        getPageContentResult(pageType, skipCache),
+        getSettingsResult(skipCache),
+      ])
+        .then(([pageRes, settingsRes]) => {
+          if (settingsRes.status !== "ok") {
+            const msg =
+              settingsRes.error || "Backend settings unavailable.";
+            setStrictError({
+              errorCode: "BACKEND_UNAVAILABLE",
+              message: msg,
+              alertPayload: {
+                route: `/${pageType}`,
+                triggerSource: "client_gate",
+                reasonCode: "BACKEND_UNAVAILABLE",
+                errorCode: "BACKEND_UNAVAILABLE",
+                message: msg,
+                backendCheck: {
+                  ok: false,
+                  endpoint: "/settings",
+                  status: settingsRes.status,
+                  error: msg,
+                },
+              },
+            });
+            return;
+          }
+
+          if (pageRes.status === "error") {
+            const msg =
+              pageRes.error || `Failed to load page '${pageType}' from backend.`;
+            setStrictError({
+              errorCode: "BACKEND_UNAVAILABLE",
+              message: msg,
+              alertPayload: {
+                route: `/${pageType}`,
+                triggerSource: "client_gate",
+                reasonCode: "BACKEND_UNAVAILABLE",
+                errorCode: "BACKEND_UNAVAILABLE",
+                message: msg,
+                backendCheck: {
+                  ok: false,
+                  endpoint: `/pages/${pageType}`,
+                  status: pageRes.status,
+                  error: msg,
+                },
+              },
+            });
+            return;
+          }
+
+          if (pageRes.data) {
+            const imgs = extractImageUrlsFromPage(pageRes.data);
+            const nonCloud = isStrictCloudImagesEnabled()
+              ? imgs.filter((u) => !isCloudImageUrl(u))
+              : [];
+            if (nonCloud.length > 0) {
+              const msg = `Non-cloud image URL(s) detected on /${pageType}: ${nonCloud.join(", ")}`;
+              setStrictError({
+                errorCode: "CLOUD_IMAGE_INVALID",
+                message: msg,
+                alertPayload: {
+                  route: `/${pageType}`,
+                  triggerSource: "client_gate",
+                  reasonCode: "CLOUD_IMAGE_INVALID",
+                  errorCode: "CLOUD_IMAGE_INVALID",
+                  message: msg,
+                  backendCheck: { ok: true, endpoint: `/pages/${pageType}` },
+                  cloudCheck: {
+                    ok: false,
+                    totalChecked: imgs.length,
+                    nonCloudUrls: nonCloud,
+                    error: msg,
+                  },
+                },
+              });
+              return;
+            }
+            setDynamicPage(pageRes.data);
           }
         })
         .catch((err) => {
-          console.warn(`Could not load dynamic page for ${pageType}`, err);
+          const msg =
+            err instanceof Error ? err.message : "Backend verification error.";
+          setStrictError({
+            errorCode: "BACKEND_UNAVAILABLE",
+            message: msg,
+            alertPayload: {
+              route: `/${pageType}`,
+              triggerSource: "client_gate",
+              reasonCode: "BACKEND_UNAVAILABLE",
+              errorCode: "BACKEND_UNAVAILABLE",
+              message: msg,
+              backendCheck: {
+                ok: false,
+                endpoint: `/pages/${pageType}`,
+                error: msg,
+              },
+            },
+          });
+        })
+        .finally(() => {
+          setVerifying(false);
         });
-    };
-    fetchPage();
+    },
+    [pageType]
+  );
+
+  useEffect(() => {
+    verifyAndLoad(false);
 
     const handleCmsUpdate = (e: any) => {
       if (!e.detail || e.detail.type === "pages") {
-        fetchPage();
+        verifyAndLoad(true);
       }
     };
     window.addEventListener("lirisha_cms_update", handleCmsUpdate);
 
     return () => {
-      isMounted = false;
       window.removeEventListener("lirisha_cms_update", handleCmsUpdate);
     };
-  }, [pageType]);
+  }, [verifyAndLoad]);
 
   const contentConfig = {
     security: {
@@ -378,7 +492,33 @@ export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => 
     sections: resolvedSections,
   };
 
+  if (verifying) {
+    return (
+      <div className="min-h-[75vh] flex items-center justify-center bg-white">
+        <BrandLoader
+          size="lg"
+          message="Verifying Live Backend Data..."
+          subMessage="Syncing page content from servers"
+        />
+      </div>
+    );
+  }
+
+  if (strictError) {
+    return (
+      <BackendMaintenanceState
+        badge="SYSTEM // UNDER WORK"
+        title={`${current.title} Is Currently Under Work`}
+        message="We are syncing live content from our backend servers and cloud media storage. Please click Refresh in a moment or contact our studio desk."
+        errorCode={strictError.errorCode}
+        onRetry={() => verifyAndLoad(true)}
+        alertPayload={strictError.alertPayload}
+      />
+    );
+  }
+
   return (
+    <StrictPageGuard pageLabel={current.title}>
     <div className="feature-page-inner bg-white">
       {/* 1. MODERN INDUSTRIAL HERO BANNER */}
       <InnerPageHero
@@ -636,5 +776,6 @@ export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => 
         secondaryButtonLink={ctaObj?.secondaryButtonLink || "/sample-images"}
       />
     </div>
+    </StrictPageGuard>
   );
 };

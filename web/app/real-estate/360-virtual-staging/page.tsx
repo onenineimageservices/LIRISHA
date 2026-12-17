@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import { SubServiceDetailContent } from "@/components/smartphoto/SubServiceDetailContent";
 import { FAQSection } from "@/components/smartphoto/FAQSection";
+import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
+import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
+import { getServiceResultBySlug, getSettingsResult } from "@/lib/api/content";
+import {
+  evaluateStrictPageGate,
+  extractImageUrlsFromSubService,
+} from "@/lib/strict/strictContentGuard";
 import { DEFAULT_OG_IMAGE, SEO_KEYWORDS, SITE_BRAND_NAME, SITE_URL } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -69,17 +76,62 @@ const virtualStaging360Faqs = [
   },
 ];
 
-export default function VirtualStaging360Page() {
+export default async function VirtualStaging360Page() {
+  const [res, settingsRes] = await Promise.all([
+    getServiceResultBySlug("real-estate"),
+    getSettingsResult(),
+  ]);
+
+  const category = res.data;
+  const matched = category?.subServices?.find(
+    (s) =>
+      s.id === "360-virtual-staging" ||
+      (s.link && s.link.replace(/\.php$/, "").endsWith("360-virtual-staging"))
+  );
+
+  const gate = await evaluateStrictPageGate({
+    route: "/real-estate/360-virtual-staging",
+    pageLabel: matched?.name || "360° Virtual Staging Services",
+    backendChecks: [
+      {
+        name: "Real Estate Service",
+        endpoint: "/services/real-estate",
+        result: res,
+      },
+      {
+        name: "Site Settings",
+        endpoint: "/settings",
+        result: settingsRes,
+      },
+    ],
+    imageUrls: extractImageUrlsFromSubService(matched, category),
+    requireCloudImages: true,
+    triggerSource: "ssr_gate",
+  });
+
+  if (!gate.ok || !category) {
+    return (
+      <BackendMaintenanceState
+        badge={gate.badge}
+        title={gate.title}
+        message={gate.message}
+        errorCode={gate.errorCode}
+        alertPayload={gate.alertInput}
+      />
+    );
+  }
+
   return (
-    <>
+    <StrictPageGuard pageLabel={matched?.name || "360° Virtual Staging Services"}>
       <SubServiceDetailContent
         categorySlug="real-estate"
         subServiceSlug="360-virtual-staging"
         title="360° Virtual Staging Services"
         tagline="Photorealistic 360 Virtual Staging & Designer Furniture Placement Inside Panoramic Tours"
         description="Transform vacant 360° equirectangular panoramas into warmly furnished, buyer-ready virtual spaces. Our 360 Virtual Staging specialists match perspective curvature, natural window lighting, and realistic surface shadows across the full spherical field of view."
-        beforeSrc="/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg"
-        afterSrc="/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg"
+        beforeSrc={matched?.beforeSrc}
+        afterSrc={matched?.afterSrc}
+        parentCategory={category}
         features={[
           "True 360° spherical perspective & scale-accurate furniture placement",
           "Natural lighting, reflections, and floor shadow integration",
@@ -94,6 +146,6 @@ export default function VirtualStaging360Page() {
         heading="360 Virtual Staging Questions"
         subtitle="Everything real estate photographers, brokerages, and 360° tour creators ask before starting."
       />
-    </>
+    </StrictPageGuard>
   );
 }

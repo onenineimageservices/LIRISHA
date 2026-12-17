@@ -227,12 +227,27 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
   }
 
   if (!loading && (backendError || services.length === 0)) {
+    const reasonCode = backendError ? "BACKEND_UNAVAILABLE" : "BACKEND_EMPTY_DATA";
     return (
       <BackendMaintenanceState
         title="Services Catalog Is Currently Under Work"
-        message="We could not load the live services catalog from our backend servers right now. Please retry in a moment or contact our studio team directly."
-        errorCode="SERVICES_SYNC"
+        message="We could not load the live services catalog from our backend servers right now. Please click Refresh in a moment or contact our studio team directly."
+        errorCode={reasonCode}
         onRetry={loadServices}
+        alertPayload={{
+          route: "/services",
+          triggerSource: "client_gate",
+          reasonCode,
+          errorCode: reasonCode,
+          message: backendError
+            ? "Failed to fetch live services catalog from backend."
+            : "Backend returned zero active services.",
+          backendCheck: {
+            ok: false,
+            endpoint: "/services",
+            error: backendError ? "Service fetch error" : "Empty services array",
+          },
+        }}
       />
     );
   }

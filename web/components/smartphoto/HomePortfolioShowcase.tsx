@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ImageComparisonSlider } from "./ImageComparisonSlider";
 import { Panorama360Viewer } from "./Panorama360Viewer";
+import { GalleryTab } from "@/types/content";
+import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 
 export interface FeaturedPortfolioItem {
   id: string;
@@ -19,110 +21,84 @@ export interface FeaturedPortfolioItem {
   viewMode?: "comparison" | "360";
 }
 
-const FEATURED_COMPARISONS: FeaturedPortfolioItem[] = [
-  {
-    id: "hdr-blending",
-    category: "HDR Blending",
-    title: "HDR Exposure Blending",
-    summary:
-      "Hand-blended multi-bracket exposures with natural highlight recovery, crisp exterior contrast, and zero artificial halos.",
-    beforeSrc: "/Portfolio/Real Estate/HDR Blending/07-Front Facade.JPG",
-    afterSrc: "/Portfolio/Real Estate/HDR Blending/07-Front Facade_1.jpg",
-    beforeAlt: "Raw exterior bracketed exposure before HDR blending",
-    afterAlt: "Balanced property exterior after manual HDR blending",
-    serviceHref: "/real-estate/hdr-blending",
-    iconClass: "fa-solid fa-sun",
-  },
-  {
-    id: "virtual-staging",
-    category: "Virtual Staging",
-    title: "Virtual Staging",
-    summary:
-      "Photorealistic 3D designer furnishings scaled to room geometry with matched natural window light and floor shadows.",
-    beforeSrc: "/Portfolio/Real Estate/Virtual Staging/3-Bedroom.jpg",
-    afterSrc: "/Portfolio/Real Estate/Virtual Staging/3-Bedroom_final.jpg",
-    beforeAlt: "Empty bedroom interior before virtual staging",
-    afterAlt: "Furnished modern bedroom after 3D virtual staging",
-    serviceHref: "/real-estate/virtual-staging-and-renovation",
-    iconClass: "fa-solid fa-couch",
-  },
-  {
-    id: "day-to-dusk",
-    category: "Day-to-Dusk",
-    title: "Day-to-Dusk Conversion",
-    summary:
-      "Transform flat daytime exteriors into warm twilight hero shots with glowing interior lamps and dusk sky gradients.",
-    beforeSrc: "/Portfolio/Real Estate/Day to Dusk/Real Estate11.jpg",
-    afterSrc: "/Portfolio/Real Estate/Day to Dusk/Real Estate11_1.jpg",
-    beforeAlt: "Daytime house exterior before twilight conversion",
-    afterAlt: "Evening twilight conversion with warm interior glow",
-    serviceHref: "/real-estate/day-to-dusk-conversion",
-    iconClass: "fa-solid fa-moon",
-  },
-  {
-    id: "object-removal",
-    category: "Object Removal",
-    title: "Object Removal & Declutter",
-    summary:
-      "Cleanly remove boxes, furniture, cords, and personal clutter while reconstructing seamless carpet, tile, and wall textures.",
-    beforeSrc:
-      "/Portfolio/Real Estate/Digital Declutter/w-63_Downstairs eating area and Living room.jpg",
-    afterSrc:
-      "/Portfolio/Real Estate/Digital Declutter/w-63_Downstairs eating area and Living room_final.jpg",
-    beforeAlt: "Living room with boxes and clutter before object removal",
-    afterAlt: "Clean open living space after digital object removal",
-    serviceHref: "/real-estate/digital-declutter-item-removal",
-    iconClass: "fa-solid fa-eraser",
-  },
-  {
-    id: "window-masking",
-    category: "Window Masking",
-    title: "Window Masking & Pulls",
-    summary:
-      "Recover blown-out window panes using precision luminosity masking so scenic exterior views stay clear and natural.",
-    beforeSrc: "/Portfolio/Real Estate/HDR Blending/56 Hanson St Internals-9.jpg",
-    afterSrc: "/Portfolio/Real Estate/HDR Blending/56 Hanson St Internals-9a.jpg",
-    beforeAlt: "Overexposed interior windows before window masking",
-    afterAlt: "Clear exterior hillside view restored after window masking",
-    serviceHref: "/real-estate/image-enhancement",
-    iconClass: "fa-regular fa-window-maximize",
-  },
-  {
-    id: "perspective-correction",
-    category: "Perspective Correction",
-    title: "Perspective Correction",
-    summary:
-      "Straighten converging verticals, door frames, and wide-angle lens distortion for true architectural geometry.",
-    beforeSrc: "/Portfolio/Real Estate/HDR Blending/56 Hanson St Internals-12.jpg",
-    afterSrc: "/Portfolio/Real Estate/HDR Blending/56 Hanson St Internals-12a.jpg",
-    beforeAlt: "Wide-angle interior before vertical perspective alignment",
-    afterAlt: "Aligned architectural verticals and balanced interior after correction",
-    serviceHref: "/real-estate/perspective-correction",
-    iconClass: "fa-solid fa-crop-simple",
-  },
-  {
-    id: "360-virtual-staging",
-    category: "360° Virtual Staging",
-    title: "360° Before & After Virtual Staging",
-    summary:
-      "Inspect vacant vs. furnished 360° panoramas side-by-side with synchronized rotation and zoom—drag to look around, toggle Sync, or launch fullscreen.",
-    beforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg",
-    afterSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg",
-    beforeAlt: "Empty bedroom 360 panorama before virtual staging",
-    afterAlt: "Furnished modern bedroom 360 panorama after virtual staging",
-    serviceHref: "/real-estate/360-virtual-staging",
-    iconClass: "fa-solid fa-street-view",
-    viewMode: "360",
-  },
-];
+export interface HomePortfolioShowcaseProps {
+  initialItems?: FeaturedPortfolioItem[];
+  initialGalleryTabs?: GalleryTab[];
+}
 
-export const HomePortfolioShowcase: React.FC = () => {
+function resolveCategoryIcon(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.includes("360")) return "fa-solid fa-street-view";
+  if (lower.includes("real estate")) return "fa-solid fa-house-chimney";
+  if (lower.includes("clipping")) return "fa-solid fa-scissors";
+  if (lower.includes("portrait")) return "fa-solid fa-user-check";
+  if (lower.includes("wedding")) return "fa-solid fa-camera-retro";
+  if (lower.includes("fashion")) return "fa-solid fa-shirt";
+  if (lower.includes("jewelry") || lower.includes("jewel")) return "fa-solid fa-gem";
+  return "fa-solid fa-sliders";
+}
+
+function buildItemsFromTabs(tabs: GalleryTab[]): FeaturedPortfolioItem[] {
+  const collected: FeaturedPortfolioItem[] = [];
+  for (const tab of tabs) {
+    if (!tab || !Array.isArray(tab.items)) continue;
+    for (const item of tab.items.slice(0, 2)) {
+      if (!item || !item.beforeSrc || !item.afterSrc) continue;
+      const is360 = /360/i.test(item.title || tab.name || "");
+      collected.push({
+        id: item.id || `${tab.id}-${collected.length}`,
+        category: tab.name,
+        title: item.title || tab.name,
+        summary: `Live before & after ${tab.name.toLowerCase()} transformation delivered with calibrated precision.`,
+        beforeSrc: item.beforeSrc,
+        afterSrc: item.afterSrc,
+        beforeAlt: item.beforeAlt || `${item.title} Before`,
+        afterAlt: item.afterAlt || `${item.title} After`,
+        serviceHref: item.ctaLink || "/sample-images",
+        iconClass: resolveCategoryIcon(item.title || tab.name),
+        viewMode: is360 ? "360" : "comparison",
+      });
+      if (collected.length >= 7) return collected;
+    }
+  }
+  return collected;
+}
+
+export const HomePortfolioShowcase: React.FC<HomePortfolioShowcaseProps> = ({
+  initialItems,
+  initialGalleryTabs,
+}) => {
+  const { reportStrictFailure } = useStrictGuard();
   const [selectedId, setSelectedId] = useState<string>("all");
+
+  const comparisons = useMemo<FeaturedPortfolioItem[]>(() => {
+    if (Array.isArray(initialItems) && initialItems.length > 0) {
+      return initialItems;
+    }
+    if (Array.isArray(initialGalleryTabs) && initialGalleryTabs.length > 0) {
+      return buildItemsFromTabs(initialGalleryTabs);
+    }
+    return [];
+  }, [initialItems, initialGalleryTabs]);
+
+  useEffect(() => {
+    if (comparisons.length === 0) {
+      reportStrictFailure({
+        reasonCode: "BACKEND_EMPTY_DATA",
+        message: "Home portfolio comparisons are empty from backend gallery.",
+        backendCheck: { ok: false, endpoint: "/gallery", error: "No portfolio items available" },
+      });
+    }
+  }, [comparisons.length, reportStrictFailure]);
+
+  if (comparisons.length === 0) {
+    return null;
+  }
 
   const visibleItems =
     selectedId === "all"
-      ? FEATURED_COMPARISONS
-      : FEATURED_COMPARISONS.filter((item) => item.id === selectedId);
+      ? comparisons
+      : comparisons.filter((item) => item.id === selectedId);
 
   const isSpotlight = visibleItems.length === 1;
   const is360Spotlight = isSpotlight && visibleItems[0]?.viewMode === "360";
@@ -191,10 +167,10 @@ export const HomePortfolioShowcase: React.FC = () => {
             }`}
           >
             <i className="fa-solid fa-grip text-[11px]" />
-            <span>All {FEATURED_COMPARISONS.length} Specialties</span>
+            <span>All {comparisons.length} Specialties</span>
           </button>
 
-          {FEATURED_COMPARISONS.map((item) => {
+          {comparisons.map((item) => {
             const isSelected = selectedId === item.id;
             return (
               <button

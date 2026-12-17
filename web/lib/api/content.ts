@@ -305,15 +305,31 @@ export async function savePageContent(page: PageContent): Promise<PageContent> {
 /**
  * Site Settings & Branding API Methods
  */
-export const getSettings = dedupe(async (skipClientCache: boolean = false): Promise<SiteSettingsMap> => {
-  try {
-    return await apiClient.get<SiteSettingsMap>(
-      ENDPOINTS.SETTINGS.BASE,
-      publicGetOptions("settings", skipClientCache)
-    );
-  } catch {
-    return {};
+export const getSettingsResult = dedupe(
+  async (skipClientCache: boolean = false): Promise<FetchResult<SiteSettingsMap>> => {
+    try {
+      const data = await apiClient.get<SiteSettingsMap>(
+        ENDPOINTS.SETTINGS.BASE,
+        publicGetOptions("settings", skipClientCache)
+      );
+      if (data && typeof data === "object" && Object.keys(data).length > 0) {
+        return { data, status: "ok" };
+      }
+      return {
+        data: data && typeof data === "object" ? data : {},
+        status: "error",
+        error: "Settings payload returned empty from backend",
+      };
+    } catch (err) {
+      const classified = classifyError(err);
+      return { data: null, status: classified.status, error: classified.message };
+    }
   }
+);
+
+export const getSettings = dedupe(async (skipClientCache: boolean = false): Promise<SiteSettingsMap> => {
+  const res = await getSettingsResult(skipClientCache);
+  return res.data ?? {};
 });
 
 export const getSetting = dedupe(async (key: string): Promise<string> => {

@@ -3,13 +3,21 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { ServiceCategory, SubServiceItem } from "@/types/content";
-import { getServiceBySlug } from "@/lib/api/content";
+import { getServiceResultBySlug } from "@/lib/api/content";
 import { ImageComparisonSlider } from "./ImageComparisonSlider";
 import { Panorama360Viewer } from "./Panorama360Viewer";
 import { Panorama360Slot } from "./Panorama360Slot";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { SITE_BRAND_NAME, SITE_URL } from "@/lib/seo";
+import { BrandLoader } from "@/components/ui/BrandLoader";
+import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
+import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
+import {
+  isCloudImageUrl,
+  isStrictCloudImagesEnabled,
+} from "@/lib/strict/strictContentGuard";
+import type { UnderWorkAlertInput } from "@/lib/alerts/underWorkMailer";
 
 interface SubServiceDetailProps {
   categorySlug: string;
@@ -37,14 +45,80 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
   const [parentCategory, setParentCategory] = useState<ServiceCategory | null>(
     initialParentCategory || null
   );
+  const [backendLoading, setBackendLoading] = useState<boolean>(!initialParentCategory);
+  const [backendFailure, setBackendFailure] = useState<{
+    errorCode: string;
+    message: string;
+    alertPayload: UnderWorkAlertInput;
+  } | null>(null);
+
+  const loadParentCategory = React.useCallback(
+    (skipCache: boolean = false) => {
+      if (!categorySlug) return;
+      setBackendLoading(true);
+      setBackendFailure(null);
+      getServiceResultBySlug(categorySlug, skipCache)
+        .then((res) => {
+          if (res.status === "ok" && res.data) {
+            setParentCategory(res.data);
+            setBackendFailure(null);
+          } else {
+            const reasonCode =
+              res.status === "error" ? "BACKEND_UNAVAILABLE" : "BACKEND_EMPTY_DATA";
+            const msg =
+              res.error ||
+              `Service '${categorySlug}' could not be loaded from backend.`;
+            setBackendFailure({
+              errorCode: reasonCode,
+              message: msg,
+              alertPayload: {
+                route: `/${categorySlug}/${subServiceSlug}`,
+                triggerSource: "client_gate",
+                reasonCode,
+                errorCode: reasonCode,
+                message: msg,
+                backendCheck: {
+                  ok: false,
+                  endpoint: `/services/${categorySlug}`,
+                  status: res.status,
+                  error: msg,
+                },
+              },
+            });
+          }
+        })
+        .catch((err) => {
+          const msg =
+            err instanceof Error ? err.message : "Failed to connect to backend.";
+          setBackendFailure({
+            errorCode: "BACKEND_UNAVAILABLE",
+            message: msg,
+            alertPayload: {
+              route: `/${categorySlug}/${subServiceSlug}`,
+              triggerSource: "client_gate",
+              reasonCode: "BACKEND_UNAVAILABLE",
+              errorCode: "BACKEND_UNAVAILABLE",
+              message: msg,
+              backendCheck: {
+                ok: false,
+                endpoint: `/services/${categorySlug}`,
+                error: msg,
+              },
+            },
+          });
+        })
+        .finally(() => {
+          setBackendLoading(false);
+        });
+    },
+    [categorySlug, subServiceSlug]
+  );
 
   useEffect(() => {
-    if (categorySlug) {
-      getServiceBySlug(categorySlug).then((data) => {
-        if (data) setParentCategory(data);
-      });
+    if (!initialParentCategory && categorySlug) {
+      loadParentCategory(false);
     }
-  }, [categorySlug]);
+  }, [categorySlug, initialParentCategory, loadParentCategory]);
 
   // Match subservice dynamically from database
   const matchedSubService = parentCategory?.subServices?.find((s) => {
@@ -130,7 +204,92 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
     ],
   };
 
+  if (backendLoading && !parentCategory) {
+    return (
+      <div className="min-h-[75vh] flex items-center justify-center bg-white">
+        <BrandLoader
+          size="lg"
+          message="Verifying Live Service & Cloud Media..."
+          subMessage="Syncing sub-service data from backend"
+        />
+      </div>
+    );
+  }
+
+  if (backendFailure || !parentCategory) {
+    const errMsg =
+      backendFailure?.message ||
+      `Backend service data for '${categorySlug}' is unavailable.`;
+    return (
+      <BackendMaintenanceState
+        badge="SERVICE // UNDER WORK"
+        title={`${resolvedTitle || "Service"} Is Currently Under Work`}
+        message="We could not verify live service data and cloud images from our backend servers right now. Please click Refresh to try again."
+        errorCode={backendFailure?.errorCode || "BACKEND_UNAVAILABLE"}
+        onRetry={() => loadParentCategory(true)}
+        alertPayload={
+          backendFailure?.alertPayload || {
+            route: `/${categorySlug}/${subServiceSlug}`,
+            triggerSource: "client_gate",
+            reasonCode: "BACKEND_UNAVAILABLE",
+            errorCode: "BACKEND_UNAVAILABLE",
+            message: errMsg,
+            backendCheck: {
+              ok: false,
+              endpoint: `/services/${categorySlug}`,
+              error: errMsg,
+            },
+          }
+        }
+      />
+    );
+  }
+
+  const requiredCloudImages = [
+    defaultBefore,
+    defaultAfter,
+    hasSub360 ? sub360Src : "",
+    hasSub360 ? sub360BeforeSrc : "",
+  ].filter(Boolean);
+
+  const nonCloudImages = isStrictCloudImagesEnabled()
+    ? requiredCloudImages.filter((u) => !isCloudImageUrl(u))
+    : [];
+
+  if (requiredCloudImages.length === 0 || nonCloudImages.length > 0) {
+    const reasonCode =
+      nonCloudImages.length > 0 ? "CLOUD_IMAGE_INVALID" : "CLOUD_IMAGE_MISSING";
+    const errMsg =
+      nonCloudImages.length > 0
+        ? `Non-cloud image URLs on /${categorySlug}/${subServiceSlug}: ${nonCloudImages.join(", ")}`
+        : `No cloud images found for /${categorySlug}/${subServiceSlug}.`;
+    return (
+      <BackendMaintenanceState
+        badge="CLOUD MEDIA // UNDER WORK"
+        title={`${resolvedTitle || "Service"} Is Currently Under Work`}
+        message="Live cloud media assets are temporarily unavailable or syncing. Please click Refresh in a moment."
+        errorCode={reasonCode}
+        onRetry={() => loadParentCategory(true)}
+        alertPayload={{
+          route: `/${categorySlug}/${subServiceSlug}`,
+          triggerSource: "client_gate",
+          reasonCode,
+          errorCode: reasonCode,
+          message: errMsg,
+          backendCheck: { ok: true, endpoint: `/services/${categorySlug}` },
+          cloudCheck: {
+            ok: false,
+            totalChecked: requiredCloudImages.length,
+            nonCloudUrls: nonCloudImages,
+            error: errMsg,
+          },
+        }}
+      />
+    );
+  }
+
   return (
+    <StrictPageGuard pageLabel={resolvedTitle}>
     <div className="subservice-page-inner bg-white">
       <script
         type="application/ld+json"
@@ -341,5 +500,6 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
         secondaryButtonLink="/sample-images"
       />
     </div>
+    </StrictPageGuard>
   );
 };

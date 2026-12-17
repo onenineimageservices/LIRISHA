@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { Viewer } from "@photo-sphere-viewer/core";
 import "@photo-sphere-viewer/core/index.css";
+import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 
 export interface Panorama360ViewerProps {
   src: string;
@@ -63,6 +64,7 @@ export const Panorama360Viewer: React.FC<Panorama360ViewerProps> = ({
   comparisonLayout = "dual",
   className = "",
 }) => {
+  const { reportBrokenImage } = useStrictGuard();
   const hasBeforeAfter = Boolean(beforeSrc?.trim() && src?.trim());
   const isDualMode = hasBeforeAfter && comparisonLayout === "dual";
 
@@ -290,6 +292,7 @@ export const Panorama360Viewer: React.FC<Panorama360ViewerProps> = ({
             }
             setAfterLoading(false);
             setAfterError("Could not load this 360° panorama image.");
+            reportBrokenImage(rawAfter, `360 Panorama: ${title || "After"}`);
           }
         });
       } catch (err) {
@@ -404,6 +407,7 @@ export const Panorama360Viewer: React.FC<Panorama360ViewerProps> = ({
             }
             setBeforeLoading(false);
             setBeforeError("Could not load the Before 360° panorama image.");
+            reportBrokenImage(rawBefore, `360 Panorama: ${title || "Before"}`);
           }
         });
       } catch (err) {

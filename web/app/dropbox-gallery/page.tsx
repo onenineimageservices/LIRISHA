@@ -3,6 +3,7 @@
 import React from "react";
 import { DropboxFolderTabs } from "@/features/dropbox/components/DropboxFolderTabs";
 import { DropboxGallery } from "@/features/dropbox/components/DropboxGallery";
+import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
 
 /**
  * /dropbox-gallery — Dedicated page to view and browse all Dropbox images.
@@ -21,6 +22,7 @@ export default function DropboxGalleryPage() {
   ];
 
   return (
+    <StrictPageGuard pageLabel="Dropbox Photo Gallery">
     <main className="min-h-screen bg-gray-50">
 
       {/* ── Hero Banner ─────────────────────────────────────────────── */}
@@ -71,5 +73,6 @@ export default function DropboxGalleryPage() {
       </section>
 
     </main>
+    </StrictPageGuard>
   );
 }

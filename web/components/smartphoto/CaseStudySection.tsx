@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
+import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 
 export interface CaseStudyItem {
   id?: string | number;
@@ -57,6 +58,7 @@ const defaultCaseStudies: CaseStudyItem[] = [
 const highlightMetrics = ["15,000+ Assets", "360° Aerial Stitching", "99.8% First-Pass QA"];
 
 export const CaseStudySection: React.FC<CaseStudySectionProps> = ({ initialData }) => {
+  const { reportBrokenImage } = useStrictGuard();
   const badge = initialData?.badge || "Proven Client Outcomes";
   const heading = initialData?.heading || "Photo Editing Success Stories";
   const ctaText = initialData?.ctaText || "Explore Sample Gallery";
@@ -106,9 +108,8 @@ export const CaseStudySection: React.FC<CaseStudySectionProps> = ({ initialData 
                       src={study.img}
                       alt={study.alt || study.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 rounded-2xl img-reveal"
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        target.src = "/images/homepage/case-study-1.webp";
+                      onError={() => {
+                        reportBrokenImage(study.img || "", `Case study: ${study.title}`);
                       }}
                     />
                     <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-slate-950/75 backdrop-blur-md text-white text-[10.5px] font-bold tracking-wide border border-white/15">

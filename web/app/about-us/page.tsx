@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { AboutUsContent } from "@/components/smartphoto/AboutUsContent";
-import { getPageContent } from "@/lib/api/content";
+import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
+import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
+import { getPageContentResult, getSettingsResult } from "@/lib/api/content";
 import { getDynamicPageMetadata } from "@/lib/seo";
+import {
+  evaluateStrictPageGate,
+  extractImageUrlsFromPage,
+} from "@/lib/strict/strictContentGuard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +20,46 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutUsPage() {
-  const initialPage = await getPageContent("about-us");
-  return <AboutUsContent initialPage={initialPage} />;
+  const [pageRes, settingsRes] = await Promise.all([
+    getPageContentResult("about-us"),
+    getSettingsResult(),
+  ]);
+
+  const gate = await evaluateStrictPageGate({
+    route: "/about-us",
+    pageLabel: "About Us",
+    backendChecks: [
+      {
+        name: "About Us Page CMS",
+        endpoint: "/pages/about-us",
+        result: pageRes,
+      },
+      {
+        name: "Site Settings",
+        endpoint: "/settings",
+        result: settingsRes,
+      },
+    ],
+    imageUrls: extractImageUrlsFromPage(pageRes.data),
+    requireCloudImages: true,
+    triggerSource: "ssr_gate",
+  });
+
+  if (!gate.ok || !pageRes.data) {
+    return (
+      <BackendMaintenanceState
+        badge={gate.badge}
+        title={gate.title}
+        message={gate.message}
+        errorCode={gate.errorCode}
+        alertPayload={gate.alertInput}
+      />
+    );
+  }
+
+  return (
+    <StrictPageGuard pageLabel="About Us">
+      <AboutUsContent initialPage={pageRes.data} />
+    </StrictPageGuard>
+  );
 }

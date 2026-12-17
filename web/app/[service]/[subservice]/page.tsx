@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SubServiceDetailContent } from "@/components/smartphoto/SubServiceDetailContent";
-import { getServiceResultBySlug } from "@/lib/api/content";
+import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
+import { getServiceResultBySlug, getSettingsResult } from "@/lib/api/content";
 import { SITE_BRAND_NAME } from "@/lib/seo";
+import {
+  evaluateStrictPageGate,
+  extractImageUrlsFromSubService,
+} from "@/lib/strict/strictContentGuard";
 
 interface PageProps {
   params: Promise<{
@@ -67,16 +72,51 @@ export default async function DynamicSubServicePage({ params }: PageProps) {
   const cleanServiceSlug = service.replace(/\.php$/, "");
   const cleanSubSlug = subservice.replace(/\.php$/, "");
 
-  const res = await getServiceResultBySlug(cleanServiceSlug);
-  const category = res.data;
+  const [res, settingsRes] = await Promise.all([
+    getServiceResultBySlug(cleanServiceSlug),
+    getSettingsResult(),
+  ]);
 
-  if (!category) {
+  if (res.status === "not_found") {
     notFound();
   }
 
-  const matched = findMatchingSubService(category.subServices, cleanSubSlug);
-  if (!matched || matched.isActive === false) {
+  const category = res.data;
+  const matched = findMatchingSubService(category?.subServices, cleanSubSlug);
+  if (res.status === "ok" && category && (!matched || matched.isActive === false)) {
     notFound();
+  }
+
+  const gate = await evaluateStrictPageGate({
+    route: `/${cleanServiceSlug}/${cleanSubSlug}`,
+    pageLabel: matched?.name || "Service Page",
+    backendChecks: [
+      {
+        name: `Service '${cleanServiceSlug}'`,
+        endpoint: `/services/${cleanServiceSlug}`,
+        result: res,
+      },
+      {
+        name: "Site Settings",
+        endpoint: "/settings",
+        result: settingsRes,
+      },
+    ],
+    imageUrls: extractImageUrlsFromSubService(matched, category),
+    requireCloudImages: true,
+    triggerSource: "ssr_gate",
+  });
+
+  if (!gate.ok || !category || !matched) {
+    return (
+      <BackendMaintenanceState
+        badge={gate.badge}
+        title={gate.title}
+        message={gate.message}
+        errorCode={gate.errorCode}
+        alertPayload={gate.alertInput}
+      />
+    );
   }
 
   return (

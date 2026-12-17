@@ -1,7 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { clearClientApiCache } from "@/lib/api/client";
+import type { UnderWorkAlertInput } from "@/lib/alerts/underWorkMailer";
 
 export interface BackendMaintenanceStateProps {
   badge?: string;
@@ -11,22 +13,91 @@ export interface BackendMaintenanceStateProps {
   compact?: boolean;
   errorCode?: string;
   onRetry?: () => void;
+  alertPayload?: UnderWorkAlertInput;
+  notifyOnMount?: boolean;
 }
+
+const CLIENT_DEDUP_PREFIX = "lirisha_uw_notified_v1:";
+const CLIENT_DEDUP_TTL_MS = 5 * 60 * 1000;
 
 export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = ({
   badge = "SYSTEM // UNDER WORK",
   title = "This Page Is Currently Under Work",
-  message = "We are syncing live content from our backend servers. Our team is resolving this right now—please retry in a moment or contact our 24/7 studio desk.",
+  message = "We are syncing live content from our backend servers and cloud media storage. Our team has been notified—please click Refresh in a moment or contact our 24/7 studio desk.",
   imageSrc = "/images/under-work.svg",
   compact = false,
   errorCode,
   onRetry,
+  alertPayload,
+  notifyOnMount = true,
 }) => {
-  const handleRetry = () => {
-    if (onRetry) {
-      onRetry();
-    } else if (typeof window !== "undefined") {
-      window.location.reload();
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (!notifyOnMount || typeof window === "undefined") return;
+
+    const currentRoute =
+      alertPayload?.route ||
+      `${window.location.pathname}${window.location.search || ""}`;
+    const reasonCode =
+      alertPayload?.reasonCode || errorCode || "UNDER_WORK";
+    const dedupKey = `${CLIENT_DEDUP_PREFIX}${reasonCode}::${currentRoute}`;
+
+    try {
+      const lastSentRaw = window.sessionStorage.getItem(dedupKey);
+      if (lastSentRaw) {
+        const lastSent = Number(lastSentRaw);
+        if (Number.isFinite(lastSent) && Date.now() - lastSent < CLIENT_DEDUP_TTL_MS) {
+          return;
+        }
+      }
+      window.sessionStorage.setItem(dedupKey, String(Date.now()));
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    const payload: UnderWorkAlertInput = {
+      route: currentRoute,
+      fullUrl: alertPayload?.fullUrl || window.location.href,
+      triggerSource: alertPayload?.triggerSource || "client_gate",
+      reasonCode,
+      errorCode: alertPayload?.errorCode || errorCode || reasonCode,
+      message: alertPayload?.message || message,
+      backendCheck: alertPayload?.backendCheck || { ok: true },
+      cloudCheck: alertPayload?.cloudCheck || { ok: true },
+      clientContext: {
+        userAgent: window.navigator?.userAgent,
+        referrer: document.referrer || undefined,
+        viewport: `${window.innerWidth}x${window.innerHeight}`,
+      },
+      extra: {
+        ...(alertPayload?.extra || {}),
+        uiTitle: title,
+        compact,
+      },
+    };
+
+    fetch("/api/alerts/under-work", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
+  }, [notifyOnMount, alertPayload, errorCode, message, title, compact]);
+
+  const handleRetry = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      clearClientApiCache();
+      await fetch("/api/revalidate", { method: "POST" }).catch(() => {});
+      if (onRetry) {
+        onRetry();
+      } else if (typeof window !== "undefined") {
+        window.location.reload();
+      }
+    } finally {
+      setTimeout(() => setRefreshing(false), 1200);
     }
   };
 
@@ -38,6 +109,7 @@ export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = (
           <img
             src={imageSrc}
             alt="Content Under Work Illustration"
+            data-ignore-strict="true"
             className="w-full max-w-[440px] h-auto object-contain"
           />
         </div>
@@ -68,10 +140,13 @@ export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = (
             <button
               type="button"
               onClick={handleRetry}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-[#331638] via-[#4A2052] to-[#6B3278] hover:from-[#4A2052] hover:to-[#7B398A] shadow-md shadow-[#331638]/20 transition-all hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              disabled={refreshing}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-[#331638] via-[#4A2052] to-[#6B3278] hover:from-[#4A2052] hover:to-[#7B398A] shadow-md shadow-[#331638]/20 transition-all hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer disabled:opacity-60"
             >
-              <i className="fa-solid fa-rotate-right text-xs" />
-              <span>Retry Connection</span>
+              <i
+                className={`fa-solid fa-rotate-right text-xs ${refreshing ? "animate-spin" : ""}`}
+              />
+              <span>{refreshing ? "Refreshing..." : "Refresh Page"}</span>
             </button>
 
             <Link
@@ -109,7 +184,7 @@ export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg font-mono text-[10.5px] font-bold uppercase tracking-widest bg-white/10 border border-white/20 text-[#E9D5FF] mb-3">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            <span>Studio Status // Syncing</span>
+            <span>Studio Status // Under Work</span>
           </span>
           <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-white tracking-tight mb-0">
             Temporarily Under Work
