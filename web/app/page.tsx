@@ -10,12 +10,17 @@ import { AboutSection } from "@/components/smartphoto/AboutSection";
 import { GetStartedCTA } from "@/components/smartphoto/GetStartedCTA";
 import { ServicesScroll } from "@/components/smartphoto/ServicesScroll";
 import { TestimonialsSection } from "@/components/smartphoto/TestimonialsSection";
+import { CaseStudySection } from "@/components/smartphoto/CaseStudySection";
 import { FAQSection } from "@/components/smartphoto/FAQSection";
 import { EnquiryForm } from "@/components/smartphoto/EnquiryForm";
 import { Viewer360BlockConfig } from "@/components/smartphoto/Panorama360Section";
 import { Panorama360Slot } from "@/components/smartphoto/Panorama360Slot";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
 import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
+import {
+  normalizeHomeSectionLayout,
+  type HomeSectionKey,
+} from "@/lib/homeLayout";
 import {
   getGalleryTabsResult,
   getPageContentResult,
@@ -49,6 +54,13 @@ export default async function HomePage() {
   ]);
 
   const pageData = pageRes.data;
+  const sectionLayoutSection = pageData?.sections?.find(
+    (s: any) => s.type === "section_layout"
+  );
+  const orderedSections = normalizeHomeSectionLayout(sectionLayoutSection?.items);
+  const enabledSet = new Set<HomeSectionKey>(
+    orderedSections.filter((s) => s.enabled).map((s) => s.key)
+  );
   const heroSlides = (pageData?.hero as any)?.slides;
   const portfolioShowcaseSection = pageData?.sections?.find(
     (s: any) => s.type === "portfolio_showcase"
@@ -59,8 +71,10 @@ export default async function HomePage() {
       ? portfolioShowcaseSection.items
       : undefined;
 
-  const hasHeroSlides = Array.isArray(heroSlides) && heroSlides.length > 0;
+  const hasHeroSlides =
+    !enabledSet.has("hero") || (Array.isArray(heroSlides) && heroSlides.length > 0);
   const hasPortfolioData =
+    !enabledSet.has("portfolio_showcase") ||
     Boolean(customPortfolioItems && customPortfolioItems.length > 0) ||
     Boolean(galleryRes.data && galleryRes.data.length > 0);
 
@@ -131,6 +145,9 @@ export default async function HomePage() {
   }
 
   // Extract dynamic sections
+  const heroMarqueeSection = pageData?.sections?.find(
+    (s: any) => s.type === "hero_marquee"
+  );
   const aboutSection = pageData?.sections?.find((s: any) => s.type === "about_intro");
   const ctaSection = pageData?.sections?.find((s: any) => s.type === "get_started_cta");
   const servicesScrollSection = pageData?.sections?.find(
@@ -139,6 +156,9 @@ export default async function HomePage() {
   const homeTestimonialsSection = pageData?.sections?.find(
     (s: any) => s.type === "home_testimonials"
   );
+  const caseStudiesSection = pageData?.sections?.find(
+    (s: any) => s.type === "case_studies" || s.type === "success_stories"
+  );
   const faqSection = pageData?.sections?.find((s: any) => s.type === "faqs");
   const enquirySection = pageData?.sections?.find((s: any) => s.type === "enquiry_form");
   const viewer360Section = pageData?.sections?.find((s: any) => s.type === "viewer_360");
@@ -146,51 +166,93 @@ export default async function HomePage() {
     ? viewer360Section.items
     : [];
 
+  const renderSection = (key: HomeSectionKey): React.ReactNode => {
+    switch (key) {
+      case "hero":
+        return <HeroSlider initialSlides={heroSlides} heroConfig={pageData?.hero as any} />;
+      case "hero_blend":
+        return (
+          <>
+            <HeroSectionBlend marqueeItems={heroMarqueeSection?.items} />
+            <Panorama360Slot sectionKey="home:hero_below" initialBlocks={viewer360Blocks} />
+          </>
+        );
+      case "about_intro":
+        return (
+          <>
+            <AboutSection initialData={aboutSection as any} />
+            <Panorama360Slot sectionKey="home:about_intro" initialBlocks={viewer360Blocks} />
+          </>
+        );
+      case "get_started_cta":
+        return (
+          <>
+            <GetStartedCTA initialData={ctaSection as any} />
+            <Panorama360Slot sectionKey="home:get_started_cta" initialBlocks={viewer360Blocks} />
+          </>
+        );
+      case "services_showcase":
+        return (
+          <>
+            <ServicesScroll initialData={servicesScrollSection as any} />
+            <Panorama360Slot sectionKey="home:services_showcase" initialBlocks={viewer360Blocks} />
+          </>
+        );
+      case "portfolio_showcase":
+        return (
+          <>
+            <HomePortfolioShowcase
+              initialItems={customPortfolioItems}
+              initialGalleryTabs={galleryRes.data ?? undefined}
+              initialServices={servicesRes.data ?? undefined}
+              badge={portfolioShowcaseSection?.badge}
+              headingLine1={portfolioShowcaseSection?.headingLine1}
+              headingLine2={portfolioShowcaseSection?.headingLine2}
+              subtitle={portfolioShowcaseSection?.subtitle}
+            />
+            <Panorama360Slot sectionKey="home:portfolio_showcase" initialBlocks={viewer360Blocks} />
+          </>
+        );
+      case "home_testimonials":
+        return (
+          <>
+            <TestimonialsSection initialData={homeTestimonialsSection as any} />
+            <Panorama360Slot sectionKey="home:home_testimonials" initialBlocks={viewer360Blocks} />
+          </>
+        );
+      case "case_studies":
+        return <CaseStudySection initialData={caseStudiesSection as any} />;
+      case "faqs":
+        return (
+          <>
+            <FAQSection
+              initialFaqs={faqSection?.items}
+              heading={faqSection?.heading}
+              badge={faqSection?.badge}
+              subtitle={faqSection?.subtitle}
+            />
+            <Panorama360Slot sectionKey="home:faqs" initialBlocks={viewer360Blocks} />
+          </>
+        );
+      case "enquiry_form":
+        return (
+          <>
+            <EnquiryForm initialData={enquirySection as any} />
+            <Panorama360Slot sectionKey="home:enquiry_form" initialBlocks={viewer360Blocks} />
+          </>
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
     <StrictPageGuard pageLabel="Home Page">
-      {/* Hero Swiper Slider with Ken Burns Effect */}
-      <HeroSlider initialSlides={heroSlides} heroConfig={pageData?.hero as any} />
-
-      {/* Seamless Color & Curve Blend between Hero and About */}
-      <HeroSectionBlend />
-      <Panorama360Slot sectionKey="home:hero_below" initialBlocks={viewer360Blocks} />
-
-      {/* About One Nine Intro */}
-      <AboutSection initialData={aboutSection as any} />
-      <Panorama360Slot sectionKey="home:about_intro" initialBlocks={viewer360Blocks} />
-
-      {/* Get Started Quick Action Bar */}
-      <GetStartedCTA initialData={ctaSection as any} />
-      <Panorama360Slot sectionKey="home:get_started_cta" initialBlocks={viewer360Blocks} />
-
-      {/* GSAP ScrollTrigger Pinned Overlapping Services Cards */}
-      <ServicesScroll initialData={servicesScrollSection as any} />
-      <Panorama360Slot sectionKey="home:services_showcase" initialBlocks={viewer360Blocks} />
-
-      {/* Prominent Homepage Before & After Portfolio Showcase */}
-      <HomePortfolioShowcase
-        initialItems={customPortfolioItems}
-        initialGalleryTabs={galleryRes.data ?? undefined}
-        initialServices={servicesRes.data ?? undefined}
-      />
-      <Panorama360Slot sectionKey="home:portfolio_showcase" initialBlocks={viewer360Blocks} />
-
-      {/* Testimonials Section */}
-      <TestimonialsSection initialData={homeTestimonialsSection as any} />
-      <Panorama360Slot sectionKey="home:home_testimonials" initialBlocks={viewer360Blocks} />
-
-      {/* FAQ Accordion Section */}
-      <FAQSection
-        initialFaqs={faqSection?.items}
-        heading={faqSection?.heading}
-        badge={faqSection?.badge}
-        subtitle={faqSection?.subtitle}
-      />
-      <Panorama360Slot sectionKey="home:faqs" initialBlocks={viewer360Blocks} />
-
-      {/* Animated Clouds Enquiry Form Section */}
-      <EnquiryForm initialData={enquirySection as any} />
-      <Panorama360Slot sectionKey="home:enquiry_form" initialBlocks={viewer360Blocks} />
+      {orderedSections
+        .filter((section) => section.enabled)
+        .map((section) => (
+          <React.Fragment key={section.key}>{renderSection(section.key)}</React.Fragment>
+        ))}
     </StrictPageGuard>
   );
 }

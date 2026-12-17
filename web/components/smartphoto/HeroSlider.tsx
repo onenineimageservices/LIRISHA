@@ -24,49 +24,6 @@ interface SlideData {
   alt: string;
 }
 
-const slides: SlideData[] = [
-  {
-    id: 1,
-    image: "/Portfolio/Real Estate/Day to Dusk/Real Estate11_1.jpg",
-    category: "Real Estate Media",
-    title: "Real Estate Image Editing & Floor Plans",
-    description:
-      "Transform MLS listings into magazine-grade visuals with HDR exposure blending, day-to-dusk twilight, virtual staging, window masking, and precision 2D/3D floor plans.",
-    link: "/real-estate",
-    alt: "Real Estate Image Editing Services",
-  },
-  {
-    id: 2,
-    image: "/Portfolio/Portrait Editing/1a.jpg",
-    category: "Portrait Retouching",
-    title: "High-End Portrait Editing Services",
-    description:
-      "Flawless frequency separation, natural skin pore retention, corporate headshot grooming, and subtle stray hair removal that elevates editorial beauty while keeping authentic textures.",
-    link: "/portrait",
-    alt: "Portrait Photo Editing Services",
-  },
-  {
-    id: 3,
-    image: "/Portfolio/CLipping/1_2.jpg",
-    category: "Image Clipping",
-    title: "Handcrafted Image Clipping & Masking",
-    description:
-      "Pixel-perfect handmade Photoshop pen tool clipping paths, pure #FFFFFF Amazon white backgrounds, and alpha channel hair masking with 100% vector accuracy.",
-    link: "/image-clipping",
-    alt: "Image Clipping and Background Removal Services",
-  },
-  {
-    id: 4,
-    image: "/Portfolio/Portrait Editing/DSC_5619_1.jpg",
-    category: "Wedding & Events",
-    title: "Wedding Photo Post Processing",
-    description:
-      "Comprehensive backend post-production for wedding photographers. High-volume RAW culling, custom Lightroom preset matching, ceremony tone balancing, and album cover hero retouching.",
-    link: "/wedding-photo-post-processing",
-    alt: "Wedding Photo Post Processing Services",
-  },
-];
-
 export interface HeroTrustBadge {
   icon: string;
   text: string;
@@ -170,6 +127,11 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
         className="slide-swiper relative w-full"
       >
         {activeSlides.map((slide, index) => {
+          const titleLines = (slide.title || "").split(/\r?\n/).filter((l) => l.trim().length > 0);
+          const descLines = (slide.description || "").split(/\r?\n/).filter((l) => l.trim().length > 0);
+          const hasCustomTitleBreaks = titleLines.length > 1;
+          const hasCustomDescBreaks = descLines.length > 1;
+
           return (
             <SwiperSlide key={slide.id || index}>
               <div className="relative overflow-hidden w-full bg-[#160819] pt-[88px] sm:pt-[96px] md:pt-0 min-h-0 md:h-[80dvh] md:min-h-[600px] lg:h-[82dvh] lg:min-h-[650px] md:max-h-[780px] flex flex-col md:flex-row md:items-end">
@@ -201,15 +163,39 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
 
                 {/* Content Container */}
                 <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-14 md:pt-40 md:pb-28 lg:pt-44 lg:pb-36">
-                  <div className="w-full max-w-xl lg:max-w-3xl">
+                  <div
+                    className={`w-full ${
+                      hasCustomTitleBreaks || hasCustomDescBreaks
+                        ? "max-w-xl md:max-w-4xl lg:max-w-5xl"
+                        : "max-w-xl lg:max-w-3xl"
+                    }`}
+                  >
                     {/* Headline */}
                     <h1 className="font-display text-[1.55rem] sm:text-3xl md:text-[2.65rem] lg:text-[3.1rem] font-extrabold text-white tracking-tight leading-[1.14] sm:leading-[1.1] mb-2.5 md:mb-4 drop-shadow-md">
-                      {slide.title}
+                      {hasCustomTitleBreaks
+                        ? titleLines.map((line, lIdx) => (
+                            <span key={lIdx} className="block lg:whitespace-nowrap">
+                              {line}
+                            </span>
+                          ))
+                        : slide.title}
                     </h1>
 
                     {/* Description */}
-                    <p className="text-slate-200/95 text-[13.5px] sm:text-[15px] lg:text-base leading-relaxed mb-5 md:mb-7 drop-shadow max-w-xl lg:max-w-2xl">
-                      {slide.description}
+                    <p
+                      className={`text-slate-200/95 text-[13.5px] sm:text-[15px] lg:text-base leading-relaxed mb-5 md:mb-7 drop-shadow ${
+                        hasCustomDescBreaks
+                          ? "max-w-xl md:max-w-4xl lg:max-w-5xl"
+                          : "max-w-xl lg:max-w-2xl"
+                      }`}
+                    >
+                      {hasCustomDescBreaks
+                        ? descLines.map((line, lIdx) => (
+                            <span key={lIdx} className="block lg:whitespace-nowrap">
+                              {line}
+                            </span>
+                          ))
+                        : slide.description}
                     </p>
 
                     {/* Reduced CTA Button Group */}

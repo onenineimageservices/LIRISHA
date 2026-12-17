@@ -25,18 +25,46 @@ export interface HomePortfolioShowcaseProps {
   initialItems?: FeaturedPortfolioItem[];
   initialGalleryTabs?: GalleryTab[];
   initialServices?: ServiceCategory[];
+  badge?: string;
+  headingLine1?: string;
+  headingLine2?: string;
+  subtitle?: string;
 }
 
 function resolveCategoryIcon(name: string): string {
   const lower = name.toLowerCase();
   if (lower.includes("360")) return "fa-solid fa-street-view";
+  if (lower.includes("hdr")) return "fa-solid fa-sun";
+  if (lower.includes("window")) return "fa-regular fa-window-maximize";
+  if (lower.includes("dusk") || lower.includes("twilight")) return "fa-solid fa-moon";
+  if (lower.includes("declutter") || lower.includes("removal") && lower.includes("furniture")) return "fa-solid fa-eraser";
+  if (lower.includes("staging")) return "fa-solid fa-couch";
   if (lower.includes("real estate")) return "fa-solid fa-house-chimney";
-  if (lower.includes("clipping")) return "fa-solid fa-scissors";
-  if (lower.includes("portrait")) return "fa-solid fa-user-check";
+  if (lower.includes("clipping") || lower.includes("background") || lower.includes("cutout")) return "fa-solid fa-scissors";
+  if (lower.includes("beauty") || lower.includes("magazine")) return "fa-solid fa-wand-magic-sparkles";
+  if (lower.includes("portrait") || lower.includes("skin")) return "fa-solid fa-user-check";
   if (lower.includes("wedding")) return "fa-solid fa-camera-retro";
   if (lower.includes("fashion")) return "fa-solid fa-shirt";
   if (lower.includes("jewelry") || lower.includes("jewel")) return "fa-solid fa-gem";
   return "fa-solid fa-sliders";
+}
+
+function resolveSpecialtyLabel(title: string, tabName: string): string {
+  const raw = (title || tabName || "Specialty").trim();
+  const lower = raw.toLowerCase();
+  if (lower.includes("hdr exposure")) return "HDR Blending";
+  if (lower.includes("window pull")) return "Window Masking";
+  if (lower.includes("day to dusk")) return "Day-to-Dusk";
+  if (lower.includes("declutter")) return "Object Removal";
+  if (lower.includes("virtual staging")) return "Virtual Staging";
+  if (lower.includes("background removal")) return "Background Removal";
+  if (lower.includes("footwear cutout")) return "Product Cutout";
+  if (lower.includes("skin smoothing")) return "Skin Retouching";
+  if (lower.includes("beauty")) return "Beauty Retouching";
+  return raw
+    .replace(/\s*\([^)]*\)/g, "")
+    .replace(/\s+Services?$/i, "")
+    .trim();
 }
 
 function find360Item(
@@ -114,7 +142,7 @@ function find360Item(
   return null;
 }
 
-function buildItemsFromBackend(
+export function buildItemsFromBackend(
   tabs: GalleryTab[],
   services: ServiceCategory[]
 ): FeaturedPortfolioItem[] {
@@ -127,7 +155,7 @@ function buildItemsFromBackend(
       if (/360/i.test(item.title || "")) continue;
       collected.push({
         id: item.id || `${tab.id}-${collected.length}`,
-        category: tab.name,
+        category: resolveSpecialtyLabel(item.title || "", tab.name),
         title: item.title || tab.name,
         summary: `Live before & after ${tab.name.toLowerCase()} transformation delivered with calibrated precision.`,
         beforeSrc: item.beforeSrc,
@@ -155,6 +183,10 @@ export const HomePortfolioShowcase: React.FC<HomePortfolioShowcaseProps> = ({
   initialItems,
   initialGalleryTabs,
   initialServices,
+  badge = "Interactive Before & After Portfolio",
+  headingLine1 = "Inspect Real",
+  headingLine2 = "Before & After Precision",
+  subtitle = "Drag any slider across our core post-production specialties—from HDR blending and virtual staging to window masking, perspective correction, and 360° Before & After panoramas.",
 }) => {
   const { reportStrictFailure } = useStrictGuard();
   const [selectedId, setSelectedId] = useState<string>("all");
@@ -189,10 +221,28 @@ export const HomePortfolioShowcase: React.FC<HomePortfolioShowcaseProps> = ({
     return null;
   }
 
+  const filterPills = useMemo(() => {
+    const seen = new Set<string>();
+    const pills: { key: string; label: string; iconClass: string }[] = [];
+    for (const item of comparisons) {
+      const label = (item.category || item.title || "Specialty").trim();
+      const key = label.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        pills.push({ key, label, iconClass: item.iconClass });
+      }
+    }
+    return pills;
+  }, [comparisons]);
+
   const visibleItems =
     selectedId === "all"
       ? comparisons
-      : comparisons.filter((item) => item.id === selectedId);
+      : comparisons.filter(
+          (item) =>
+            (item.category || item.title || "").trim().toLowerCase() ===
+            selectedId
+        );
 
   const isSpotlight = visibleItems.length === 1;
   const is360Spotlight = isSpotlight && visibleItems[0]?.viewMode === "360";
@@ -209,20 +259,20 @@ export const HomePortfolioShowcase: React.FC<HomePortfolioShowcaseProps> = ({
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-[#331638] bg-[#F3E8F6] border border-[#DFC7E5] mb-3.5">
               <i className="fa-solid fa-sliders text-[10px]" />
-              <span>Interactive Before &amp; After Portfolio</span>
+              <span>{badge}</span>
             </div>
 
             <h2
               id="home-portfolio-heading"
               className="font-display text-2xl sm:text-4xl lg:text-[2.6rem] font-extrabold text-[#1B0B1E] tracking-tight leading-[1.15]"
             >
-              Inspect Real{" "}
+              {headingLine1}{" "}
               <span className="bg-gradient-to-r from-[#331638] via-[#6B3278] to-[#9333EA] bg-clip-text text-transparent">
-                Before &amp; After Precision
+                {headingLine2}
               </span>
             </h2>
             <p className="text-sm sm:text-base text-[#5C4D61] mt-2.5 max-w-xl leading-relaxed mb-0">
-              Drag any slider across our core post-production specialties—from HDR blending and virtual staging to window masking, perspective correction, and 360° Before &amp; After panoramas.
+              {subtitle}
             </p>
           </div>
 
@@ -264,23 +314,23 @@ export const HomePortfolioShowcase: React.FC<HomePortfolioShowcaseProps> = ({
             <span>All {comparisons.length} Specialties</span>
           </button>
 
-          {comparisons.map((item) => {
-            const isSelected = selectedId === item.id;
+          {filterPills.map((pill) => {
+            const isSelected = selectedId === pill.key;
             return (
               <button
-                key={item.id}
+                key={pill.key}
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                onClick={() => setSelectedId(isSelected ? "all" : item.id)}
+                onClick={() => setSelectedId(isSelected ? "all" : pill.key)}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                   isSelected
                     ? "bg-[#331638] text-white shadow-md shadow-[#331638]/25"
                     : "bg-white text-[#5C4D61] hover:text-[#331638] border border-[#E2DAE6] hover:border-[#331638]/40"
                 }`}
               >
-                <i className={`${item.iconClass} text-[11px]`} />
-                <span>{item.category}</span>
+                <i className={`${pill.iconClass} text-[11px]`} />
+                <span>{pill.label}</span>
               </button>
             );
           })}

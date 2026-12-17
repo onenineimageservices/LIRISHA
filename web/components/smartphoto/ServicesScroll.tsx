@@ -222,16 +222,20 @@ export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) =
                 className="group industrial-card relative overflow-hidden rounded-2xl bg-white border border-[#E2DAE6] hover:border-[#331638]/55 shadow-[0_8px_28px_-12px_rgba(27,11,30,0.12)] hover:shadow-[0_22px_48px_-14px_rgba(51,22,56,0.22)] transition-all duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1 active:scale-[0.99] flex flex-col"
               >
                 {/* Unobstructed Showcase Image Frame (No Primary Color Fade Overlay) */}
-                <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#F4EFF6] shrink-0">
-                  <img
-                    src={card.image}
-                    alt={card.alt || card.title}
-                    loading="lazy"
-                    onError={() => {
-                      reportBrokenImage(card.image || "", `Service card: ${card.title}`);
-                    }}
-                    className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105"
-                  />
+                <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#F4EFF6] shrink-0 flex items-center justify-center">
+                  {card.image?.trim() ? (
+                    <img
+                      src={card.image}
+                      alt={card.alt || card.title}
+                      loading="lazy"
+                      onError={() => {
+                        reportBrokenImage(card.image || "", `Service card: ${card.title}`);
+                      }}
+                      className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105"
+                    />
+                  ) : (
+                    <i className={`${normalizeFaIcon(card.iconClass, "fa-solid fa-camera")} text-3xl text-[#331638]/40`} />
+                  )}
 
                   {/* Compact Corner Index Pill */}
                   <span className="absolute top-3 left-3 font-mono text-[11px] font-bold tracking-wider px-2.5 py-1 rounded-lg bg-[#160819]/80 text-white backdrop-blur-sm border border-white/15 shadow-sm">

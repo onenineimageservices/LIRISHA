@@ -2,16 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
-const marqueeItems = [
-  { label: "HDR Exposure Blending", href: "#before-after-portfolio" },
-  { label: "Virtual Staging", href: "#before-after-portfolio" },
-  { label: "Day-to-Dusk Conversion", href: "#before-after-portfolio" },
-  { label: "Object Removal", href: "#before-after-portfolio" },
-  { label: "Window Masking", href: "#before-after-portfolio" },
-  { label: "Perspective Correction", href: "#before-after-portfolio" },
-  { label: "Editorial Skin Retouching", href: "/portrait" },
-  { label: "Handcrafted Pen Clipping", href: "/image-clipping" },
-];
+import {
+  DEFAULT_HERO_MARQUEE_ITEMS,
+  type HeroMarqueeItem,
+} from "@/lib/homeLayout";
+
+export interface HeroSectionBlendProps {
+  marqueeItems?: HeroMarqueeItem[];
+}
 
 /**
  * Architectural Dark-to-Light Studio Horizon
@@ -19,7 +17,13 @@ const marqueeItems = [
  * via a seamless concave lens arc, subtle violet rim-light, and an
  * edge-faded borderless studio craft ribbon (zero cards).
  */
-export const HeroSectionBlend: React.FC = () => {
+export const HeroSectionBlend: React.FC<HeroSectionBlendProps> = ({
+  marqueeItems,
+}) => {
+  const activeMarqueeItems =
+    Array.isArray(marqueeItems) && marqueeItems.length > 0
+      ? marqueeItems.filter((item) => item?.label?.trim())
+      : DEFAULT_HERO_MARQUEE_ITEMS;
   return (
     <section
       aria-label="Studio Craft Transition"
@@ -118,7 +122,7 @@ export const HeroSectionBlend: React.FC = () => {
           <div className="animate-studio-marquee items-center">
             {[0, 1].map((dupIdx) => (
               <div key={dupIdx} className="flex items-center shrink-0">
-                {marqueeItems.map((item, idx) => (
+                {activeMarqueeItems.map((item, idx) => (
                   <React.Fragment key={`${dupIdx}-${idx}`}>
                     <Link
                       href={item.href}

@@ -6,10 +6,278 @@ import { PageContent } from "@/types/content";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 import { IconPicker } from "@/components/admin/IconPicker";
 import { BrandLoader } from "@/components/ui/BrandLoader";
-import { getServices } from "@/lib/api/content";
+import { getGalleryTabs, getServices } from "@/lib/api/content";
 import { COMPANY_FACTS } from "@/constants/companyFacts";
 import type { Viewer360BlockConfig } from "@/components/smartphoto/Panorama360Section";
 import { Panorama360Viewer } from "@/components/smartphoto/Panorama360Viewer";
+import {
+  buildItemsFromBackend,
+  type FeaturedPortfolioItem,
+} from "@/components/smartphoto/HomePortfolioShowcase";
+import type { GalleryTab } from "@/types/content";
+import {
+  DEFAULT_HERO_MARQUEE_ITEMS,
+  DEFAULT_HOME_SECTION_LAYOUT,
+  normalizeHomeSectionLayout,
+  type HeroMarqueeItem,
+  type HomeSectionKey,
+  type HomeSectionLayoutItem,
+} from "@/lib/homeLayout";
+
+function moveArrayItem<T>(items: T[], index: number, delta: -1 | 1): T[] {
+  const target = index + delta;
+  if (target < 0 || target >= items.length) return items;
+  const next = [...items];
+  const temp = next[index];
+  next[index] = next[target];
+  next[target] = temp;
+  return next;
+}
+
+function removeArrayItem<T>(items: T[], index: number): T[] {
+  return items.filter((_, i) => i !== index);
+}
+
+const SECTION_KEY_TO_TAB: Record<HomeSectionKey, string> = {
+  hero: "hero",
+  hero_blend: "layout",
+  about_intro: "about",
+  get_started_cta: "cta",
+  services_showcase: "services_showcase",
+  portfolio_showcase: "portfolio_showcase",
+  home_testimonials: "home_testimonials",
+  case_studies: "case_studies",
+  faqs: "faqs",
+  enquiry_form: "enquiry_form",
+};
+
+interface ArrayItemActionsProps {
+  index: number;
+  total: number;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onRemove: () => void;
+  removeTitle?: string;
+}
+
+const ArrayItemActions: React.FC<ArrayItemActionsProps> = ({
+  index,
+  total,
+  onMoveUp,
+  onMoveDown,
+  onRemove,
+  removeTitle = "Remove item",
+}) => (
+  <div className="flex items-center gap-1.5 shrink-0">
+    {index > 0 && (
+      <button
+        type="button"
+        onClick={onMoveUp}
+        className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center text-xs shadow-xs transition-all"
+        title="Move Up"
+      >
+        <i className="fa-solid fa-arrow-up"></i>
+      </button>
+    )}
+    {index < total - 1 && (
+      <button
+        type="button"
+        onClick={onMoveDown}
+        className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center text-xs shadow-xs transition-all"
+        title="Move Down"
+      >
+        <i className="fa-solid fa-arrow-down"></i>
+      </button>
+    )}
+    <button
+      type="button"
+      onClick={onRemove}
+      className="w-7 h-7 rounded-lg bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 flex items-center justify-center text-xs shadow-xs transition-all"
+      title={removeTitle}
+    >
+      <i className="fa-solid fa-trash-can"></i>
+    </button>
+  </div>
+);
+
+interface HeroTextLineEditorProps {
+  label: string;
+  iconClass: string;
+  value: string;
+  onChange: (nextValue: string) => void;
+  placeholder: string;
+  rows?: number;
+  boldText?: boolean;
+  allowSentenceBreak?: boolean;
+}
+
+/**
+ * Interactive line-break editor exclusively for Home Page Hero slide titles and descriptions.
+ * Allows pressing Enter directly or clicking between any two words to move text onto a new line.
+ */
+const HeroTextLineEditor: React.FC<HeroTextLineEditorProps> = ({
+  label,
+  iconClass,
+  value,
+  onChange,
+  placeholder,
+  rows = 2,
+  boldText = false,
+  allowSentenceBreak = false,
+}) => {
+  const [showWordBreaks, setShowWordBreaks] = useState(() => (value || "").includes("\n"));
+  const lines = (value || "").split(/\r?\n/);
+
+  const splitLineAfterWord = (lineIdx: number, wordIdx: number) => {
+    const words = (lines[lineIdx] || "").trim().split(/\s+/).filter(Boolean);
+    if (wordIdx >= words.length - 1) return;
+    const firstPart = words.slice(0, wordIdx + 1).join(" ");
+    const secondPart = words.slice(wordIdx + 1).join(" ");
+    const nextLines = [
+      ...lines.slice(0, lineIdx),
+      firstPart,
+      secondPart,
+      ...lines.slice(lineIdx + 1),
+    ];
+    onChange(nextLines.join("\n"));
+  };
+
+  const mergeWithPreviousLine = (lineIdx: number) => {
+    if (lineIdx <= 0) return;
+    const merged = [lines[lineIdx - 1].trim(), lines[lineIdx].trim()].filter(Boolean).join(" ");
+    const nextLines = [
+      ...lines.slice(0, lineIdx - 1),
+      merged,
+      ...lines.slice(lineIdx + 1),
+    ];
+    onChange(nextLines.join("\n"));
+  };
+
+  const lineCount = lines.filter((l) => l.trim().length > 0).length;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <label className="font-bold text-slate-800 flex items-center gap-1.5">
+          <i className={`${iconClass} text-[#331638]`}></i>
+          <span>{label}</span>
+          {lineCount > 1 && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F3E8F6] text-[#331638]">
+              {lineCount} lines locked
+            </span>
+          )}
+        </label>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {allowSentenceBreak && (
+            <button
+              type="button"
+              onClick={() => {
+                const flattened = (value || "").replace(/\s*\r?\n\s*/g, " ").trim();
+                const splitSentences = flattened.replace(/([.!?])\s+(?=[A-Z0-9])/g, "$1\n");
+                onChange(splitSentences);
+                setShowWordBreaks(true);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-[#331638] text-[11px] font-bold text-slate-700 hover:text-[#331638] transition-all"
+              title="Break automatically onto a new line after each sentence"
+            >
+              Auto Break Sentences
+            </button>
+          )}
+          {lineCount > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                onChange((value || "").replace(/\s*\r?\n\s*/g, " ").trim());
+              }}
+              className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-amber-400 text-[11px] font-bold text-slate-600 hover:text-amber-700 transition-all"
+              title="Remove manual line breaks"
+            >
+              Single Line
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowWordBreaks((prev) => !prev)}
+            className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition-all ${
+              showWordBreaks
+                ? "bg-[#331638] text-white border-[#331638]"
+                : "bg-[#FAF5FB] text-[#331638] border-[#E2D6E7] hover:bg-[#EBD8F0]"
+            }`}
+          >
+            <i className="fa-solid fa-bars-staggered text-[10px]"></i>
+            <span>{showWordBreaks ? "Hide Line Splitter" : "Choose Line Break Words"}</span>
+          </button>
+        </div>
+      </div>
+
+      <textarea
+        rows={rows}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`w-full px-3.5 py-2.5 bg-white text-slate-900 border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none leading-relaxed transition-all ${
+          boldText ? "font-bold text-sm" : "font-medium"
+        }`}
+        placeholder={placeholder}
+      />
+
+      {showWordBreaks && (value || "").trim().length > 0 && (
+        <div className="p-3 rounded-xl bg-white border border-[#E2D6E7] space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span>
+              Click <strong className="text-[#331638]">↵</strong> right after any word to start a new line there (or press <kbd className="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 font-mono text-[10px]">Enter</kbd> in the box above).
+            </span>
+          </div>
+          <div className="space-y-2">
+            {lines.map((lineText, lIdx) => {
+              const words = lineText.trim().split(/\s+/).filter(Boolean);
+              if (words.length === 0) return null;
+              return (
+                <div
+                  key={lIdx}
+                  className="p-2 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#331638]">
+                      Line {lIdx + 1}
+                    </span>
+                    {lIdx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => mergeWithPreviousLine(lIdx)}
+                        className="text-[10px] font-bold text-slate-600 hover:text-[#331638] px-2 py-0.5 rounded bg-white border border-slate-200"
+                      >
+                        ↑ Merge with Line {lIdx}
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-y-1.5 gap-x-1">
+                    {words.map((word, wIdx) => (
+                      <React.Fragment key={`${lIdx}-${wIdx}`}>
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-800">
+                          {word}
+                        </span>
+                        {wIdx < words.length - 1 && (
+                          <button
+                            type="button"
+                            onClick={() => splitLineAfterWord(lIdx, wIdx)}
+                            title={`Break to next line after "${word}"`}
+                            className="px-1.5 py-0.5 rounded bg-[#F3E8F6]/70 hover:bg-[#331638] text-[#331638] hover:text-white text-[10px] font-black transition-colors"
+                          >
+                            ↵
+                          </button>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 interface HomePageEditorProps {
   page?: PageContent;
@@ -24,7 +292,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
 }) => {
   const [saving, setSaving] = useState(false);
   const [activeSection, setActiveSection] = useState<
-    "hero" | "counters" | "about" | "cta" | "services_showcase" | "home_testimonials" | "case_studies" | "faqs" | "enquiry_form" | "viewer_360"
+    "layout" | "hero" | "counters" | "about" | "cta" | "services_showcase" | "portfolio_showcase" | "home_testimonials" | "case_studies" | "faqs" | "enquiry_form" | "viewer_360"
   >("hero");
 
   // Local state initialized with fallback defaults matching the live site
@@ -542,6 +810,85 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
     Array.isArray(viewer360Section?.items) ? viewer360Section.items : []
   );
 
+  // Portfolio Before & After Showcase ("Inspect Real Before & After Precision")
+  const portfolioSection = page?.sections?.find(
+    (s: any) => s.type === "portfolio_showcase"
+  );
+  const [portfolioBadge, setPortfolioBadge] = useState<string>(
+    portfolioSection?.badge || "Interactive Before & After Portfolio"
+  );
+  const [portfolioHeadingLine1, setPortfolioHeadingLine1] = useState<string>(
+    portfolioSection?.headingLine1 || "Inspect Real"
+  );
+  const [portfolioHeadingLine2, setPortfolioHeadingLine2] = useState<string>(
+    portfolioSection?.headingLine2 || "Before & After Precision"
+  );
+  const [portfolioSubtitle, setPortfolioSubtitle] = useState<string>(
+    portfolioSection?.subtitle ||
+      "Drag any slider across our core post-production specialties—from HDR blending and virtual staging to window masking, perspective correction, and 360° Before & After panoramas."
+  );
+  const [portfolioItems, setPortfolioItems] = useState<FeaturedPortfolioItem[]>(
+    Array.isArray(portfolioSection?.items) ? portfolioSection.items : []
+  );
+  const [availableGalleryTabs, setAvailableGalleryTabs] = useState<GalleryTab[]>([]);
+  const [syncingPortfolio, setSyncingPortfolio] = useState(false);
+
+  // Section Visibility & Ordering Layout + Hero Blend Marquee Ribbon
+  const layoutSection = page?.sections?.find((s: any) => s.type === "section_layout");
+  const [sectionLayout, setSectionLayout] = useState<HomeSectionLayoutItem[]>(() =>
+    normalizeHomeSectionLayout(layoutSection?.items)
+  );
+  const heroMarqueeSection = page?.sections?.find((s: any) => s.type === "hero_marquee");
+  const [marqueeItems, setMarqueeItems] = useState<HeroMarqueeItem[]>(() =>
+    Array.isArray(heroMarqueeSection?.items) && heroMarqueeSection.items.length > 0
+      ? heroMarqueeSection.items
+      : DEFAULT_HERO_MARQUEE_ITEMS
+  );
+  const [newScopeTag, setNewScopeTag] = useState("");
+
+  const loadPortfolioGalleryOptions = async (replaceItems: boolean) => {
+    setSyncingPortfolio(true);
+    try {
+      const [tabs, svcs] = await Promise.all([getGalleryTabs(), getServices()]);
+      setAvailableGalleryTabs(tabs || []);
+      if (replaceItems) {
+        const built = buildItemsFromBackend(tabs || [], svcs || []);
+        if (built.length > 0) {
+          setPortfolioItems(built);
+          showToast(
+            `Loaded ${built.length} items from Portfolio Gallery & Services! Click "Save Home Page" to lock this order.`,
+            "success"
+          );
+        } else {
+          showToast("No Portfolio Gallery items found to pull.", "error");
+        }
+      }
+    } catch {
+      if (replaceItems) {
+        showToast("Failed to load Portfolio Gallery items.", "error");
+      }
+    } finally {
+      setSyncingPortfolio(false);
+    }
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([getGalleryTabs(), getServices()])
+      .then(([tabs, svcs]) => {
+        if (!mounted) return;
+        setAvailableGalleryTabs(tabs || []);
+        setPortfolioItems((prev) => {
+          if (prev.length > 0) return prev;
+          return buildItemsFromBackend(tabs || [], svcs || []);
+        });
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   // Sync state when page prop changes
   useEffect(() => {
     if (page) {
@@ -639,11 +986,92 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
       if (v360 && Array.isArray(v360.items)) {
         setViewer360Blocks(v360.items);
       }
+      const pfs = page.sections?.find((s: any) => s.type === "portfolio_showcase");
+      if (pfs) {
+        if (pfs.badge) setPortfolioBadge(pfs.badge);
+        if (pfs.headingLine1) setPortfolioHeadingLine1(pfs.headingLine1);
+        if (pfs.headingLine2) setPortfolioHeadingLine2(pfs.headingLine2);
+        if (pfs.subtitle) setPortfolioSubtitle(pfs.subtitle);
+        if (Array.isArray(pfs.items) && pfs.items.length > 0) {
+          setPortfolioItems(pfs.items);
+        }
+      }
+
+      const lay = page.sections?.find((s: any) => s.type === "section_layout");
+      if (lay?.items) {
+        setSectionLayout(normalizeHomeSectionLayout(lay.items));
+      }
+
+      const mq = page.sections?.find((s: any) => s.type === "hero_marquee");
+      if (Array.isArray(mq?.items) && mq.items.length > 0) {
+        setMarqueeItems(mq.items);
+      }
     }
   }, [page]);
 
   const handleSaveAll = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+
+    // Prevent saving non-cloud local paths or blank required images that trigger Strict Cloud Guard
+    const isLocalPath = (url?: string) => Boolean(url && url.trim().startsWith("/"));
+    const enabledKeys = new Set(sectionLayout.filter((s) => s.enabled).map((s) => s.key));
+
+    if (enabledKeys.has("hero")) {
+      const badSlide = slides.find((s) => !s.image?.trim() || isLocalPath(s.image));
+      if (badSlide) {
+        showToast(
+          `Hero slide "${badSlide.title || "Untitled"}" must use a cloud HTTPS image. Upload an image before saving.`,
+          "error"
+        );
+        return;
+      }
+    }
+    if (enabledKeys.has("services_showcase")) {
+      const badCard = servicesCards.find((c) => !c.image?.trim() || isLocalPath(c.image));
+      if (badCard) {
+        showToast(
+          `Service card "${badCard.title || "Untitled"}" needs a cloud HTTPS image before saving.`,
+          "error"
+        );
+        return;
+      }
+    }
+    if (enabledKeys.has("portfolio_showcase")) {
+      const badPortfolio = portfolioItems.find(
+        (p) =>
+          !p.beforeSrc?.trim() ||
+          !p.afterSrc?.trim() ||
+          isLocalPath(p.beforeSrc) ||
+          isLocalPath(p.afterSrc)
+      );
+      if (badPortfolio) {
+        showToast(
+          `Portfolio item "${badPortfolio.title || "Untitled"}" needs cloud HTTPS Before & After images.`,
+          "error"
+        );
+        return;
+      }
+    }
+    const localMediaRefs = [
+      ...counters.map((c) => ({ label: `Counter "${c.label}"`, url: c.icon })),
+      ...homeReviews.map((r) => ({ label: `Review "${r.authorRole}"`, url: r.avatar })),
+      ...caseStudies.map((cs) => ({ label: `Case study "${cs.title}"`, url: cs.img })),
+      ...viewer360Blocks
+        .filter((b) => b.enabled !== false)
+        .flatMap((b) => [
+          { label: `360° Viewer "${b.title}"`, url: b.imageSrc },
+          { label: `360° Viewer "${b.title}" before image`, url: b.beforeImageSrc },
+        ]),
+    ].find((entry) => isLocalPath(entry.url));
+
+    if (localMediaRefs) {
+      showToast(
+        `${localMediaRefs.label} uses local path "${localMediaRefs.url}". Upload a cloud HTTPS image first.`,
+        "error"
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       const payload: PageContent = {
@@ -701,6 +1129,14 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
             items: servicesCards,
           },
           {
+            type: "portfolio_showcase",
+            badge: portfolioBadge,
+            headingLine1: portfolioHeadingLine1,
+            headingLine2: portfolioHeadingLine2,
+            subtitle: portfolioSubtitle,
+            items: portfolioItems,
+          },
+          {
             type: "home_testimonials",
             badge: testimonialsBadge,
             headingLine1: testimonialsHeadingLine1,
@@ -742,6 +1178,14 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
             successMessage: enquirySuccessMessage,
             securityNote: enquirySecurityNote,
             scopeTags: enquiryScopeTags,
+          },
+          {
+            type: "section_layout",
+            items: sectionLayout,
+          },
+          {
+            type: "hero_marquee",
+            items: marqueeItems.filter((m) => m.label.trim()),
           },
           {
             type: "viewer_360",
@@ -816,12 +1260,19 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
       {/* Section Sub-Navigation Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none border-b border-slate-200">
         {[
+          {
+            id: "layout",
+            label: `Sections & Ribbon (${sectionLayout.filter((s) => s.enabled).length}/${sectionLayout.length})`,
+            icon: "fa-layer-group",
+          },
           { id: "hero", label: `Hero Slider (${slides.length})`, icon: "fa-images" },
           { id: "counters", label: `Stats Counters (${counters.length})`, icon: "fa-calculator" },
           { id: "about", label: "About One Nine Intro", icon: "fa-book-open" },
           { id: "cta", label: "Get Started Bar", icon: "fa-bolt" },
           { id: "services_showcase", label: `Services Cards (${servicesCards.length})`, icon: "fa-wand-magic-sparkles" },
+          { id: "portfolio_showcase", label: `Before & After (${portfolioItems.length})`, icon: "fa-sliders" },
           { id: "home_testimonials", label: `Reviews (${homeReviews.length})`, icon: "fa-comments" },
+          { id: "case_studies", label: `Success Stories (${caseStudies.length})`, icon: "fa-trophy" },
           { id: "faqs", label: `FAQs (${faqs.length})`, icon: "fa-circle-question" },
           { id: "enquiry_form", label: "Enquiry Form", icon: "fa-envelope-open-text" },
           { id: "viewer_360", label: `360° Viewer (${viewer360Blocks.length})`, icon: "fa-street-view" },
@@ -844,6 +1295,247 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
           );
         })}
       </div>
+
+      {/* 0. HOME SECTIONS LAYOUT & CRAFT RIBBON TAB */}
+      {activeSection === "layout" && (
+        <div className="space-y-6 text-xs">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-5">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-sm font-bold">
+                    <i className="fa-solid fa-layer-group"></i>
+                  </span>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Home Screen Section Visibility &amp; Order
+                  </h3>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                    {sectionLayout.filter((s) => s.enabled).length} of {sectionLayout.length} visible
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Show, hide (remove from home screen), or reorder every section on the live Home Page. Click &ldquo;Save Home Page&rdquo; to publish.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSectionLayout(sectionLayout.map((s) => ({ ...s, enabled: true })));
+                    showToast("All Home Page sections enabled!");
+                  }}
+                  className="px-3.5 py-2.5 rounded-xl bg-[#FAF5FB] hover:bg-[#EBD8F0] text-[#331638] border border-[#E5D4E8] text-xs font-bold flex items-center gap-1.5 transition-all"
+                >
+                  <i className="fa-solid fa-eye"></i>
+                  <span>Show All</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSectionLayout(DEFAULT_HOME_SECTION_LAYOUT.map((s) => ({ ...s })));
+                    showToast("Reset section order to studio default.");
+                  }}
+                  className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all"
+                >
+                  <i className="fa-solid fa-rotate-left"></i>
+                  <span>Reset Default Order</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {sectionLayout.map((item, idx) => (
+                <div
+                  key={item.key}
+                  className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    item.enabled
+                      ? "bg-slate-50/80 border-slate-200 hover:border-[#331638]/40"
+                      : "bg-slate-100/70 border-dashed border-slate-300 opacity-75"
+                  }`}
+                >
+                  <div className="flex items-start sm:items-center gap-3 min-w-0">
+                    <span
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
+                        item.enabled
+                          ? "bg-[#331638] text-white"
+                          : "bg-slate-300 text-slate-700"
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-extrabold text-sm text-slate-900">
+                          {item.label}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                            item.enabled
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-slate-200 text-slate-600"
+                          }`}
+                        >
+                          {item.enabled ? "Visible" : "Hidden"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">{item.description}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = [...sectionLayout];
+                        next[idx] = { ...next[idx], enabled: !next[idx].enabled };
+                        setSectionLayout(next);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 border transition-all ${
+                        item.enabled
+                          ? "bg-white border-amber-200 text-amber-700 hover:bg-amber-50"
+                          : "bg-[#331638] border-[#331638] text-white hover:bg-[#4A2052]"
+                      }`}
+                    >
+                      <i className={`fa-solid ${item.enabled ? "fa-eye-slash" : "fa-eye"}`}></i>
+                      <span>{item.enabled ? "Hide Section" : "Show Section"}</span>
+                    </button>
+
+                    {SECTION_KEY_TO_TAB[item.key] !== "layout" && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection(SECTION_KEY_TO_TAB[item.key] as any)}
+                        className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-[#331638] text-slate-700 hover:text-[#331638] font-bold text-xs flex items-center gap-1.5 transition-all"
+                      >
+                        <i className="fa-solid fa-pen"></i>
+                        <span>Edit</span>
+                      </button>
+                    )}
+
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSectionLayout(moveArrayItem(sectionLayout, idx, -1))}
+                        className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center text-xs shadow-xs transition-all"
+                        title="Move Section Up"
+                      >
+                        <i className="fa-solid fa-arrow-up"></i>
+                      </button>
+                    )}
+                    {idx < sectionLayout.length - 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setSectionLayout(moveArrayItem(sectionLayout, idx, 1))}
+                        className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center text-xs shadow-xs transition-all"
+                        title="Move Section Down"
+                      >
+                        <i className="fa-solid fa-arrow-down"></i>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Studio Craft Marquee Ribbon Items */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-sm font-bold">
+                    <i className="fa-solid fa-tags"></i>
+                  </span>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Studio Craft Ribbon Marquee Links
+                  </h3>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                    {marqueeItems.length} items
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Customize the scrolling specialty links displayed inside the dark-to-light horizon right beneath the hero slider.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMarqueeItems(DEFAULT_HERO_MARQUEE_ITEMS.map((m) => ({ ...m })));
+                    showToast("Reset ribbon links to defaults.");
+                  }}
+                  className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5"
+                >
+                  <i className="fa-solid fa-rotate-left"></i>
+                  <span>Reset</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMarqueeItems([
+                      ...marqueeItems,
+                      { label: "New Specialty", href: "#before-after-portfolio" },
+                    ]);
+                    showToast("Ribbon link added!");
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-[#331638] hover:bg-[#4A2052] text-white text-xs font-bold flex items-center gap-2 shadow-sm"
+                >
+                  <i className="fa-solid fa-plus"></i>
+                  <span>Add Ribbon Link</span>
+                </button>
+              </div>
+            </div>
+
+            {marqueeItems.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-slate-500">
+                No ribbon links configured. Add one above or click Reset.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {marqueeItems.map((mItem, mIdx) => (
+                  <div
+                    key={mIdx}
+                    className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row sm:items-center gap-3"
+                  >
+                    <span className="w-6 h-6 rounded-md bg-[#331638] text-white flex items-center justify-center text-[11px] font-black shrink-0">
+                      {mIdx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={mItem.label}
+                      onChange={(e) => {
+                        const next = [...marqueeItems];
+                        next[mIdx] = { ...next[mIdx], label: e.target.value };
+                        setMarqueeItems(next);
+                      }}
+                      placeholder="Specialty Label (e.g. HDR Exposure Blending)"
+                      className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-900 outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={mItem.href}
+                      onChange={(e) => {
+                        const next = [...marqueeItems];
+                        next[mIdx] = { ...next[mIdx], href: e.target.value };
+                        setMarqueeItems(next);
+                      }}
+                      placeholder="Target link (e.g. /portrait or #before-after-portfolio)"
+                      className="sm:w-64 px-3 py-2 bg-white border border-slate-300 rounded-xl font-medium text-slate-700 outline-none"
+                    />
+                    <ArrayItemActions
+                      index={mIdx}
+                      total={marqueeItems.length}
+                      onMoveUp={() => setMarqueeItems(moveArrayItem(marqueeItems, mIdx, -1))}
+                      onMoveDown={() => setMarqueeItems(moveArrayItem(marqueeItems, mIdx, 1))}
+                      onRemove={() => setMarqueeItems(removeArrayItem(marqueeItems, mIdx))}
+                      removeTitle="Remove Ribbon Link"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 1. HERO SLIDER TAB */}
       {activeSection === "hero" && (
@@ -868,9 +1560,11 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
             <button
               type="button"
               onClick={() => {
+                const cloudFallback =
+                  slides.find((s) => s.image?.startsWith("https://"))?.image || "";
                 const newSlide = {
                   id: Date.now(),
-                  image: "/images/homepage/banner-1.webp",
+                  image: cloudFallback,
                   category: "New Service",
                   title: "New Headline Title",
                   description: "Describe the benefits and turnaround times of this service.",
@@ -878,7 +1572,11 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                   alt: "Image Editing",
                 };
                 setSlides([...slides, newSlide]);
-                showToast("New slide added! Remember to save changes.");
+                showToast(
+                  cloudFallback
+                    ? "New slide added! Upload a unique image or edit copy before saving."
+                    : "New slide added! Remember to upload a cloud HTTPS image before saving."
+                );
               }}
               className="px-4 py-2.5 rounded-xl bg-[#331638] hover:bg-[#4A2052] text-white text-xs font-bold flex items-center gap-2 shadow-sm transition-all whitespace-nowrap shrink-0 self-start sm:self-auto"
             >
@@ -1061,41 +1759,33 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                       </div>
                     </div>
 
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1.5">
-                        <i className="fa-solid fa-heading text-[#331638] mr-1.5"></i>
-                        Main Headline / Title
-                      </label>
-                      <input
-                        type="text"
-                        value={slide.title}
-                        onChange={(e) => {
-                          const updated = [...slides];
-                          updated[idx].title = e.target.value;
-                          setSlides(updated);
-                        }}
-                        className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-bold border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
-                        placeholder="e.g. Professional Image Editing Services"
-                      />
-                    </div>
+                    <HeroTextLineEditor
+                      label="Main Headline / Title (Supports Custom Line Breaks)"
+                      iconClass="fa-solid fa-heading"
+                      value={slide.title}
+                      rows={2}
+                      boldText
+                      placeholder="e.g. Real Estate Photo Editing&#10;Services"
+                      onChange={(nextTitle) => {
+                        const updated = [...slides];
+                        updated[idx] = { ...updated[idx], title: nextTitle };
+                        setSlides(updated);
+                      }}
+                    />
 
-                    <div>
-                      <label className="block font-bold text-slate-800 mb-1.5">
-                        <i className="fa-regular fa-comment-dots text-[#331638] mr-1.5"></i>
-                        Slide Description / Marketing Copy
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={slide.description}
-                        onChange={(e) => {
-                          const updated = [...slides];
-                          updated[idx].description = e.target.value;
-                          setSlides(updated);
-                        }}
-                        className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-medium border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none leading-relaxed transition-all"
-                        placeholder="Detailed value proposition..."
-                      />
-                    </div>
+                    <HeroTextLineEditor
+                      label="Slide Description / Marketing Copy (Supports Custom Line Breaks)"
+                      iconClass="fa-regular fa-comment-dots"
+                      value={slide.description}
+                      rows={3}
+                      allowSentenceBreak
+                      placeholder="Line 1 text...&#10;Line 2 text..."
+                      onChange={(nextDesc) => {
+                        const updated = [...slides];
+                        updated[idx] = { ...updated[idx], description: nextDesc };
+                        setSlides(updated);
+                      }}
+                    />
                   </div>
                 </div>
               </div>
@@ -1156,10 +1846,38 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
               </div>
             </div>
 
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-extrabold text-slate-900 block">Trust Badges Bar</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setHeroTrustBadges([
+                    ...heroTrustBadges,
+                    { icon: "fa-solid fa-star", text: "New Trust Highlight" },
+                  ]);
+                  showToast("Trust badge added!");
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#331638] hover:bg-[#4A2052] text-white text-[11px] font-bold flex items-center gap-1.5 shadow-xs"
+              >
+                <i className="fa-solid fa-plus"></i>
+                <span>Add Badge</span>
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {heroTrustBadges.map((tb, tbIdx) => (
                 <div key={tbIdx} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
-                  <span className="font-bold text-slate-800 block">Trust Badge #{tbIdx + 1}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-800">Trust Badge #{tbIdx + 1}</span>
+                    <ArrayItemActions
+                      index={tbIdx}
+                      total={heroTrustBadges.length}
+                      onMoveUp={() => setHeroTrustBadges(moveArrayItem(heroTrustBadges, tbIdx, -1))}
+                      onMoveDown={() => setHeroTrustBadges(moveArrayItem(heroTrustBadges, tbIdx, 1))}
+                      onRemove={() => setHeroTrustBadges(removeArrayItem(heroTrustBadges, tbIdx))}
+                      removeTitle="Remove Badge"
+                    />
+                  </div>
                   <IconPicker
                     label="Badge Icon"
                     value={tb.icon || "fa-solid fa-bolt"}
@@ -1191,18 +1909,43 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
       {/* 2. STATS & COUNTERS TAB */}
       {activeSection === "counters" && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-5">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-sm font-bold">
-                <i className="fa-solid fa-calculator"></i>
-              </span>
-              <h3 className="text-base font-extrabold text-slate-900">
-                Homepage Statistics Counter Bar
-              </h3>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-sm font-bold">
+                  <i className="fa-solid fa-calculator"></i>
+                </span>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Homepage Statistics Counter Bar
+                </h3>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                  {counters.length} counters
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Add, remove, reorder, or customize milestone counters on the Home Page.
+              </p>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Edit the 4 primary milestone counters displayed directly beneath the hero slider.
-            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setCounters([
+                  ...counters,
+                  {
+                    count: "100%",
+                    label: "New Metric",
+                    icon: "",
+                    iconClass: "fa-solid fa-award",
+                    alt: "Metric icon",
+                  },
+                ]);
+                showToast("Counter added!");
+              }}
+              className="px-4 py-2.5 rounded-xl bg-[#331638] hover:bg-[#4A2052] text-white text-xs font-bold flex items-center gap-2 shadow-sm transition-all self-start sm:self-auto"
+            >
+              <i className="fa-solid fa-plus"></i>
+              <span>Add Counter</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1211,17 +1954,30 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                 key={idx}
                 className="p-5 border border-slate-200 rounded-2xl bg-slate-50/70 hover:border-[#331638]/40 hover:bg-slate-50 transition-all space-y-3.5 shadow-sm"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-extrabold text-xs text-slate-700 uppercase tracking-wide">
                     Counter #{idx + 1}
                   </span>
-                  <div className="w-10 h-10 rounded-xl bg-[#F3E8F6]/80 border border-[#E5D4E8] flex items-center justify-center p-2 overflow-hidden shadow-xs">
+                  <ArrayItemActions
+                    index={idx}
+                    total={counters.length}
+                    onMoveUp={() => setCounters(moveArrayItem(counters, idx, -1))}
+                    onMoveDown={() => setCounters(moveArrayItem(counters, idx, 1))}
+                    onRemove={() => setCounters(removeArrayItem(counters, idx))}
+                    removeTitle="Remove Counter"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-[#F3E8F6]/80 border border-[#E5D4E8] flex items-center justify-center p-2 overflow-hidden shadow-xs shrink-0">
                     {c.icon ? (
                       <img src={c.icon} alt={c.alt || "icon"} className="max-h-full max-w-full object-contain" />
                     ) : (
-                      <i className="fa-solid fa-star text-[#331638]"></i>
+                      <i className={c.iconClass || "fa-solid fa-star text-[#331638]"}></i>
                     )}
                   </div>
+                  <span className="text-[11px] font-semibold text-slate-500 truncate">
+                    {c.label || "Untitled"}
+                  </span>
                 </div>
 
                 <div>
@@ -1291,7 +2047,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                       setCounters(updated);
                     }}
                     className="w-full px-3 py-2 text-xs font-semibold bg-white text-slate-900 border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
-                    placeholder="/images/homepage/icon.webp"
+                    placeholder="https://res.cloudinary.com/..."
                   />
                 </div>
               </div>
@@ -1371,12 +2127,47 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
               </div>
             </div>
 
-            {/* 3 Assurance Mini Stats */}
+            {/* Assurance Mini Stats */}
             <div className="border-t border-slate-100 pt-5 space-y-3">
-              <span className="font-extrabold text-slate-900 uppercase tracking-wider block">Assurance Metrics Strip (3 Items)</span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-extrabold text-slate-900 uppercase tracking-wider block">
+                  Assurance Metrics Strip ({aboutAssuranceStats.length} Items)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAboutAssuranceStats([
+                      ...aboutAssuranceStats,
+                      { value: "100%", label: "New Metric" },
+                    ]);
+                    showToast("Assurance metric added!");
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#331638] hover:bg-[#4A2052] text-white text-[11px] font-bold flex items-center gap-1.5 shadow-xs"
+                >
+                  <i className="fa-solid fa-plus"></i>
+                  <span>Add Metric</span>
+                </button>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {aboutAssuranceStats.map((st, sIdx) => (
                   <div key={sIdx} className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-700 text-[11px]">Stat #{sIdx + 1}</span>
+                      <ArrayItemActions
+                        index={sIdx}
+                        total={aboutAssuranceStats.length}
+                        onMoveUp={() =>
+                          setAboutAssuranceStats(moveArrayItem(aboutAssuranceStats, sIdx, -1))
+                        }
+                        onMoveDown={() =>
+                          setAboutAssuranceStats(moveArrayItem(aboutAssuranceStats, sIdx, 1))
+                        }
+                        onRemove={() =>
+                          setAboutAssuranceStats(removeArrayItem(aboutAssuranceStats, sIdx))
+                        }
+                        removeTitle="Remove Stat"
+                      />
+                    </div>
                     <input
                       type="text"
                       value={st.value}
@@ -1402,13 +2193,45 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
               </div>
             </div>
 
-            {/* 4 Trust Pillars & Icons */}
+            {/* Trust Pillars & Icons */}
             <div className="border-t border-slate-100 pt-5 space-y-3">
-              <span className="font-extrabold text-slate-900 uppercase tracking-wider block">4 Bento Trust Pillars &amp; Icons</span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-extrabold text-slate-900 uppercase tracking-wider block">
+                  Bento Trust Pillars &amp; Icons ({aboutPillars.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAboutPillars([
+                      ...aboutPillars,
+                      {
+                        icon: "fa-solid fa-bolt",
+                        title: "New Studio Pillar",
+                        desc: "Highlight a core studio strength or operational guarantee.",
+                      },
+                    ]);
+                    showToast("Trust pillar added!");
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#331638] hover:bg-[#4A2052] text-white text-[11px] font-bold flex items-center gap-1.5 shadow-xs"
+                >
+                  <i className="fa-solid fa-plus"></i>
+                  <span>Add Pillar</span>
+                </button>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {aboutPillars.map((pil, pIdx) => (
                   <div key={pIdx} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
-                    <span className="font-bold text-slate-800 block">Pillar #{pIdx + 1}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-800 block">Pillar #{pIdx + 1}</span>
+                      <ArrayItemActions
+                        index={pIdx}
+                        total={aboutPillars.length}
+                        onMoveUp={() => setAboutPillars(moveArrayItem(aboutPillars, pIdx, -1))}
+                        onMoveDown={() => setAboutPillars(moveArrayItem(aboutPillars, pIdx, 1))}
+                        onRemove={() => setAboutPillars(removeArrayItem(aboutPillars, pIdx))}
+                        removeTitle="Remove Pillar"
+                      />
+                    </div>
                     <IconPicker
                       label="Pillar Card Icon"
                       value={pil.icon || "fa-solid fa-bolt"}
@@ -1662,15 +2485,16 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                 key={idx}
                 className="p-5 border border-slate-200 rounded-2xl bg-slate-50/70 hover:border-[#331638]/40 hover:bg-slate-50 transition-all space-y-3.5 shadow-sm"
               >
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5 gap-2">
                   <span className="font-extrabold text-xs text-slate-800">FAQ #{idx + 1}</span>
-                  <button
-                    type="button"
-                    onClick={() => setFaqs(faqs.filter((_, i) => i !== idx))}
-                    className="text-red-500 hover:text-red-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
-                  >
-                    <i className="fa-solid fa-trash-can"></i> Remove
-                  </button>
+                  <ArrayItemActions
+                    index={idx}
+                    total={faqs.length}
+                    onMoveUp={() => setFaqs(moveArrayItem(faqs, idx, -1))}
+                    onMoveDown={() => setFaqs(moveArrayItem(faqs, idx, 1))}
+                    onRemove={() => setFaqs(removeArrayItem(faqs, idx))}
+                    removeTitle="Remove FAQ"
+                  />
                 </div>
 
                 <div>
@@ -1742,11 +2566,13 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  const cloudFallback =
+                    servicesCards.find((c) => c.image?.startsWith("https://"))?.image || "";
                   const newCard = {
                     id: Date.now(),
                     title: "New Editing Service",
                     link: "/services",
-                    image: "/Portfolio/Real Estate/HDR Blending/07-Front Facade_1.jpg",
+                    image: cloudFallback,
                     alt: "Editing Service",
                     tagline: "High-precision image post-production",
                     iconClass: "fa-solid fa-wand-magic-sparkles",
@@ -2042,7 +2868,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                   quote: "Their team delivers high precision and unmatched consistency.",
                   authorRole: "Studio Producer",
                   authorCompany: "Creative Agency, USA",
-                  avatar: "/images/homepage/testi-user1.webp",
+                  avatar: "",
                   boxStyle: "dark",
                 };
                 setHomeReviews([...homeReviews, newRev]);
@@ -2132,26 +2958,18 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                       {idx + 1}
                     </span>
                     <span className="font-extrabold text-sm text-slate-900 truncate">
-                      {rev.authorRole} â€¢ {rev.authorCompany}
+                      {rev.authorRole} • {rev.authorCompany}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (homeReviews.length <= 1) {
-                          showToast("At least one review is required", "error");
-                          return;
-                        }
-                        setHomeReviews(homeReviews.filter((_, i) => i !== idx));
-                      }}
-                      className="w-8 h-8 rounded-lg bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 flex items-center justify-center text-xs ml-1 shadow-xs transition-all shrink-0"
-                      title="Remove Review"
-                    >
-                      <i className="fa-solid fa-trash-can"></i>
-                    </button>
-                  </div>
+                  <ArrayItemActions
+                    index={idx}
+                    total={homeReviews.length}
+                    onMoveUp={() => setHomeReviews(moveArrayItem(homeReviews, idx, -1))}
+                    onMoveDown={() => setHomeReviews(moveArrayItem(homeReviews, idx, 1))}
+                    onRemove={() => setHomeReviews(removeArrayItem(homeReviews, idx))}
+                    removeTitle="Remove Review"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
@@ -2282,13 +3100,15 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
             <button
               type="button"
               onClick={() => {
+                const cloudFallback =
+                  caseStudies.find((s) => s.img?.startsWith("https://"))?.img || "";
                 const newStory = {
                   id: Date.now(),
-                  img: "/images/homepage/case-study-1.webp",
+                  img: cloudFallback,
                   alt: "Success Story",
                   title: "New Client Success Story Headline",
                   desc: "Describe the client, the post-production challenge, and the positive outcome.",
-                  link: "/case-study",
+                  link: "/sample-images",
                 };
                 setCaseStudies([...caseStudies, newStory]);
                 showToast("New success story added!");
@@ -2348,22 +3168,14 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (caseStudies.length <= 1) {
-                          showToast("At least one story is required", "error");
-                          return;
-                        }
-                        setCaseStudies(caseStudies.filter((_, i) => i !== idx));
-                      }}
-                      className="w-8 h-8 rounded-lg bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 flex items-center justify-center text-xs ml-1 shadow-xs transition-all shrink-0"
-                      title="Remove Story"
-                    >
-                      <i className="fa-solid fa-trash-can"></i>
-                    </button>
-                  </div>
+                  <ArrayItemActions
+                    index={idx}
+                    total={caseStudies.length}
+                    onMoveUp={() => setCaseStudies(moveArrayItem(caseStudies, idx, -1))}
+                    onMoveDown={() => setCaseStudies(moveArrayItem(caseStudies, idx, 1))}
+                    onRemove={() => setCaseStudies(removeArrayItem(caseStudies, idx))}
+                    removeTitle="Remove Story"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
@@ -2532,8 +3344,84 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
             />
           </div>
 
-          <div>
-            <label className="block font-bold text-slate-800 mb-1.5">Quick-Select Service Tags (Comma-Separated)</label>
+          <div className="space-y-3">
+            <label className="block font-bold text-slate-800">
+              Quick-Select Service Tags ({enquiryScopeTags.length})
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {enquiryScopeTags.map((tag, tIdx) => (
+                <div
+                  key={`${tag}-${tIdx}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FAF5FB] border border-[#E2D6E7] text-xs font-bold text-[#331638]"
+                >
+                  <span>{tag}</span>
+                  {tIdx > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setEnquiryScopeTags(moveArrayItem(enquiryScopeTags, tIdx, -1))}
+                      className="text-slate-500 hover:text-[#331638]"
+                      title="Move Left"
+                    >
+                      <i className="fa-solid fa-chevron-left text-[10px]"></i>
+                    </button>
+                  )}
+                  {tIdx < enquiryScopeTags.length - 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setEnquiryScopeTags(moveArrayItem(enquiryScopeTags, tIdx, 1))}
+                      className="text-slate-500 hover:text-[#331638]"
+                      title="Move Right"
+                    >
+                      <i className="fa-solid fa-chevron-right text-[10px]"></i>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEnquiryScopeTags(removeArrayItem(enquiryScopeTags, tIdx))}
+                    className="text-red-500 hover:text-red-700 ml-0.5"
+                    title={`Remove ${tag}`}
+                  >
+                    <i className="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={newScopeTag}
+                onChange={(e) => setNewScopeTag(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    const trimmed = newScopeTag.trim();
+                    if (trimmed && !enquiryScopeTags.includes(trimmed)) {
+                      setEnquiryScopeTags([...enquiryScopeTags, trimmed]);
+                      setNewScopeTag("");
+                    }
+                  }
+                }}
+                placeholder="Type a new scope tag and click Add..."
+                className="flex-1 px-3.5 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = newScopeTag.trim();
+                  if (!trimmed) return;
+                  if (enquiryScopeTags.includes(trimmed)) {
+                    showToast("Tag already exists.", "error");
+                    return;
+                  }
+                  setEnquiryScopeTags([...enquiryScopeTags, trimmed]);
+                  setNewScopeTag("");
+                }}
+                className="px-4 py-2 rounded-xl bg-[#331638] hover:bg-[#4A2052] text-white text-xs font-bold flex items-center gap-1.5"
+              >
+                <i className="fa-solid fa-plus"></i>
+                <span>Add Tag</span>
+              </button>
+            </div>
             <input
               type="text"
               value={enquiryScopeTags.join(", ")}
@@ -2542,6 +3430,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                   e.target.value.split(",").map((s) => s.trim()).filter(Boolean)
                 )
               }
+              placeholder="Or edit comma-separated list..."
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none"
             />
           </div>
@@ -2595,6 +3484,402 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
         </div>
       )}
 
+      {/* BEFORE & AFTER PORTFOLIO SHOWCASE TAB */}
+      {activeSection === "portfolio_showcase" && (
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-5">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="w-8 h-8 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-sm font-bold">
+                  <i className="fa-solid fa-sliders"></i>
+                </span>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Inspect Real Before &amp; After Precision
+                </h3>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                  {portfolioItems.length} cards configured
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Edit, reorder, replace, or pick Before &amp; After and 360° showcase cards directly for the Home Page. Click &quot;Save Home Page&quot; to publish your custom order.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => loadPortfolioGalleryOptions(true)}
+                disabled={syncingPortfolio}
+                className="px-3.5 py-2.5 rounded-xl bg-[#FAF5FB] hover:bg-[#EBD8F0] text-[#331638] border border-[#E5D4E8] text-xs font-bold flex items-center gap-2 shadow-xs transition-all whitespace-nowrap shrink-0 disabled:opacity-50"
+              >
+                <i className={`fa-solid ${syncingPortfolio ? "fa-spinner fa-spin" : "fa-arrows-rotate"}`}></i>
+                <span>{syncingPortfolio ? "Syncing..." : "Pull from Portfolio Gallery"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const firstGalleryItem = availableGalleryTabs[0]?.items?.[0];
+                  const newItem: FeaturedPortfolioItem = {
+                    id: `portfolio-${Date.now()}`,
+                    category: "HDR Blending",
+                    title: "New Before & After Showcase",
+                    summary: "Hand-blended post-production showcase item.",
+                    beforeSrc: firstGalleryItem?.beforeSrc || "",
+                    afterSrc: firstGalleryItem?.afterSrc || "",
+                    beforeAlt: "Before editing",
+                    afterAlt: "After editing",
+                    serviceHref: "/sample-images",
+                    iconClass: "fa-solid fa-sliders",
+                    viewMode: "comparison",
+                  };
+                  setPortfolioItems([...portfolioItems, newItem]);
+                  showToast("New showcase card added!");
+                }}
+                className="px-4 py-2.5 rounded-xl bg-[#331638] hover:bg-[#4A2052] text-white text-xs font-bold flex items-center gap-2 shadow-sm transition-all whitespace-nowrap shrink-0"
+              >
+                <i className="fa-solid fa-plus"></i>
+                <span>Add Showcase Card</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Section Header Copy */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block font-bold text-slate-800 mb-1.5">Section Badge</label>
+              <input
+                type="text"
+                value={portfolioBadge}
+                onChange={(e) => setPortfolioBadge(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl focus:border-[#331638] outline-none"
+                placeholder="Interactive Before & After Portfolio"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-800 mb-1.5">Heading Line 1</label>
+              <input
+                type="text"
+                value={portfolioHeadingLine1}
+                onChange={(e) => setPortfolioHeadingLine1(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl focus:border-[#331638] outline-none"
+                placeholder="Inspect Real"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-800 mb-1.5">Heading Highlight</label>
+              <input
+                type="text"
+                value={portfolioHeadingLine2}
+                onChange={(e) => setPortfolioHeadingLine2(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl focus:border-[#331638] outline-none"
+                placeholder="Before & After Precision"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-800 mb-1.5">Section Subtitle</label>
+            <textarea
+              rows={2}
+              value={portfolioSubtitle}
+              onChange={(e) => setPortfolioSubtitle(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-white text-slate-800 border border-slate-300 rounded-xl focus:border-[#331638] outline-none"
+            />
+          </div>
+
+          {/* Quick Add from Existing Portfolio Gallery */}
+          {availableGalleryTabs.length > 0 && (
+            <div className="p-4 rounded-2xl bg-[#FAF5FB] border border-[#E5D4E8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="font-bold text-[#331638]">Quick-Add Existing Portfolio Item</div>
+                <div className="text-[11px] text-slate-600">
+                  Pick any image pair already saved in your Portfolio Gallery (including 360° scenes) to add to the Home Page.
+                </div>
+              </div>
+              <select
+                value=""
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) return;
+                  const [tabId, itemId] = val.split("::");
+                  const tab = availableGalleryTabs.find((t) => t.id === tabId);
+                  const it = tab?.items?.find((x) => x.id === itemId);
+                  if (!tab || !it) return;
+                  const is360 =
+                    it.viewMode === "360" || /360/i.test(it.title || "");
+                  setPortfolioItems([
+                    ...portfolioItems,
+                    {
+                      id: `${it.id || Date.now()}`,
+                      category: is360 ? "360° Panorama" : tab.name,
+                      title: it.title || tab.name,
+                      summary: `Live before & after ${tab.name.toLowerCase()} transformation delivered with calibrated precision.`,
+                      beforeSrc: it.panoramaBeforeSrc || it.beforeSrc || "",
+                      afterSrc: it.panoramaSrc || it.afterSrc || "",
+                      beforeAlt: it.beforeAlt || `${it.title} Before`,
+                      afterAlt: it.afterAlt || `${it.title} After`,
+                      serviceHref: it.ctaLink || (is360 ? "/real-estate/360-virtual-staging" : "/sample-images"),
+                      iconClass: is360 ? "fa-solid fa-street-view" : "fa-solid fa-sliders",
+                      viewMode: is360 ? "360" : "comparison",
+                    },
+                  ]);
+                  showToast(`Added "${it.title}" from ${tab.name}!`);
+                }}
+                className="px-3.5 py-2.5 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl focus:border-[#331638] outline-none sm:max-w-xs w-full"
+              >
+                <option value="">+ Pick from Portfolio Gallery...</option>
+                {availableGalleryTabs.map((tab) => (
+                  <optgroup key={tab.id} label={tab.name}>
+                    {(tab.items || []).map((it) => (
+                      <option key={`${tab.id}::${it.id}`} value={`${tab.id}::${it.id}`}>
+                        {it.viewMode === "360" ? "[360°] " : ""}
+                        {it.title || it.id}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Ordered Cards List */}
+          <div className="space-y-5">
+            {portfolioItems.map((item, idx) => (
+              <div
+                key={`${item.id}-${idx}`}
+                className="p-5 sm:p-6 border border-slate-200 rounded-2xl bg-slate-50/70 hover:border-[#331638]/40 hover:bg-slate-50 transition-all space-y-4 shadow-sm"
+              >
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-[#331638] text-white flex items-center justify-center text-xs font-black shadow-sm shrink-0">
+                      #{idx + 1}
+                    </span>
+                    <span className="font-extrabold text-sm text-slate-900 truncate">
+                      {item.title || `Showcase Card #${idx + 1}`}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        item.viewMode === "360"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-purple-50 text-[#331638] border border-purple-200"
+                      }`}
+                    >
+                      {item.viewMode === "360" ? "360° Panorama" : "Before / After Slider"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = [...portfolioItems];
+                          [updated[idx - 1], updated[idx]] = [updated[idx], updated[idx - 1]];
+                          setPortfolioItems(updated);
+                        }}
+                        className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center text-xs shadow-xs transition-all"
+                        title="Move Up"
+                      >
+                        <i className="fa-solid fa-arrow-up"></i>
+                      </button>
+                    )}
+                    {idx < portfolioItems.length - 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = [...portfolioItems];
+                          [updated[idx], updated[idx + 1]] = [updated[idx + 1], updated[idx]];
+                          setPortfolioItems(updated);
+                        }}
+                        className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center text-xs shadow-xs transition-all"
+                        title="Move Down"
+                      >
+                        <i className="fa-solid fa-arrow-down"></i>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (portfolioItems.length <= 1) {
+                          showToast("At least one showcase item is required", "error");
+                          return;
+                        }
+                        setPortfolioItems(portfolioItems.filter((_, i) => i !== idx));
+                      }}
+                      className="w-8 h-8 rounded-lg bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 flex items-center justify-center text-xs ml-1 shadow-xs transition-all"
+                      title="Remove Item"
+                    >
+                      <i className="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Category Pill</label>
+                    <input
+                      type="text"
+                      value={item.category}
+                      onChange={(e) => {
+                        const updated = [...portfolioItems];
+                        updated[idx] = { ...item, category: e.target.value };
+                        setPortfolioItems(updated);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none focus:border-[#331638]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Card Title</label>
+                    <input
+                      type="text"
+                      value={item.title}
+                      onChange={(e) => {
+                        const updated = [...portfolioItems];
+                        updated[idx] = { ...item, title: e.target.value };
+                        setPortfolioItems(updated);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none focus:border-[#331638]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Display Mode</label>
+                    <select
+                      value={item.viewMode || "comparison"}
+                      onChange={(e) => {
+                        const updated = [...portfolioItems];
+                        updated[idx] = {
+                          ...item,
+                          viewMode: e.target.value === "360" ? "360" : "comparison",
+                        };
+                        setPortfolioItems(updated);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none focus:border-[#331638]"
+                    >
+                      <option value="comparison">Before &amp; After Slider</option>
+                      <option value="360">360° Synced Panorama</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Summary Description</label>
+                  <textarea
+                    rows={2}
+                    value={item.summary}
+                    onChange={(e) => {
+                      const updated = [...portfolioItems];
+                      updated[idx] = { ...item, summary: e.target.value };
+                      setPortfolioItems(updated);
+                    }}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-800 outline-none focus:border-[#331638]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2 p-3.5 rounded-xl bg-white border border-slate-200">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-slate-800">Before Image (Cloud URL)</label>
+                      <ImageUploadButton
+                        folder="homepage"
+                        currentValue={item.beforeSrc}
+                        onUploadSuccess={(url) => {
+                          const updated = [...portfolioItems];
+                          updated[idx] = { ...item, beforeSrc: url };
+                          setPortfolioItems(updated);
+                          showToast("Before image uploaded to Cloudinary!");
+                        }}
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={item.beforeSrc}
+                      onChange={(e) => {
+                        const updated = [...portfolioItems];
+                        updated[idx] = { ...item, beforeSrc: e.target.value };
+                        setPortfolioItems(updated);
+                      }}
+                      placeholder="https://res.cloudinary.com/..."
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono text-[11px] text-slate-800 outline-none focus:border-[#331638]"
+                    />
+                    {item.beforeSrc && (
+                      <img
+                        src={item.beforeSrc}
+                        alt={item.beforeAlt || "Before preview"}
+                        className="w-full h-28 object-cover rounded-lg border border-slate-200"
+                      />
+                    )}
+                  </div>
+
+                  <div className="space-y-2 p-3.5 rounded-xl bg-white border border-slate-200">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-slate-800">After Image (Cloud URL)</label>
+                      <ImageUploadButton
+                        folder="homepage"
+                        currentValue={item.afterSrc}
+                        onUploadSuccess={(url) => {
+                          const updated = [...portfolioItems];
+                          updated[idx] = { ...item, afterSrc: url };
+                          setPortfolioItems(updated);
+                          showToast("After image uploaded to Cloudinary!");
+                        }}
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={item.afterSrc}
+                      onChange={(e) => {
+                        const updated = [...portfolioItems];
+                        updated[idx] = { ...item, afterSrc: e.target.value };
+                        setPortfolioItems(updated);
+                      }}
+                      placeholder="https://res.cloudinary.com/..."
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono text-[11px] text-slate-800 outline-none focus:border-[#331638]"
+                    />
+                    {item.afterSrc && (
+                      <img
+                        src={item.afterSrc}
+                        alt={item.afterAlt || "After preview"}
+                        className="w-full h-28 object-cover rounded-lg border border-slate-200"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Explore Service Link</label>
+                    <input
+                      type="text"
+                      value={item.serviceHref}
+                      onChange={(e) => {
+                        const updated = [...portfolioItems];
+                        updated[idx] = { ...item, serviceHref: e.target.value };
+                        setPortfolioItems(updated);
+                      }}
+                      placeholder="/real-estate/hdr-blending"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-xs text-slate-800 outline-none focus:border-[#331638]"
+                    />
+                  </div>
+                  <div>
+                    <IconPicker
+                      label="Category Badge Icon"
+                      value={item.iconClass}
+                      onChange={(val) => {
+                        const updated = [...portfolioItems];
+                        updated[idx] = { ...item, iconClass: val };
+                        setPortfolioItems(updated);
+                      }}
+                      defaultIcon="fa-solid fa-sliders"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 360° VIEWER SECTION TAB */}
       {activeSection === "viewer_360" && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6 text-xs">
@@ -2615,6 +3900,30 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
             <button
               type="button"
               onClick={() => {
+                const cloud360Tab = availableGalleryTabs.find(
+                  (t) =>
+                    (t.id === "360-virtual-staging" ||
+                      t.id === "360-enhancement" ||
+                      t.name?.toLowerCase().includes("360") ||
+                      t.items?.some((item) => item.viewMode === "360" || item.panoramaSrc)) &&
+                    Array.isArray(t.items) &&
+                    t.items.length > 0
+                );
+                const first360Item =
+                  cloud360Tab?.items?.find((item) => item.viewMode === "360" || item.panoramaSrc) ||
+                  cloud360Tab?.items?.[0];
+                const candidateAfter = first360Item?.panoramaSrc || first360Item?.afterSrc;
+                const candidateBefore =
+                  first360Item?.panoramaBeforeSrc || first360Item?.beforeSrc;
+                const fallbackAfter =
+                  viewer360Blocks.find((b) => b.imageSrc?.startsWith("https://"))?.imageSrc ||
+                  (candidateAfter?.startsWith("https://") ? candidateAfter : "") ||
+                  "";
+                const fallbackBefore =
+                  viewer360Blocks.find((b) => b.beforeImageSrc?.startsWith("https://"))
+                    ?.beforeImageSrc ||
+                  (candidateBefore?.startsWith("https://") ? candidateBefore : "") ||
+                  "";
                 const newBlock: Viewer360BlockConfig = {
                   id: `viewer360-${Date.now()}`,
                   enabled: true,
@@ -2622,8 +3931,8 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                   badge: "Interactive 360° Showcase",
                   title: "Explore Our 360° Virtual Staging & Panorama Editing",
                   description: "Drag or swipe around to inspect realistic 360° lighting, depth, and spatial detail.",
-                  imageSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg",
-                  beforeImageSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg",
+                  imageSrc: fallbackAfter,
+                  beforeImageSrc: fallbackBefore,
                   autoRotate: true,
                   ctaText: "Order 360° Editing",
                   ctaLink: "/contact-us",
@@ -2687,15 +3996,20 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                         />
                         <span>Auto-Rotate</span>
                       </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setViewer360Blocks(viewer360Blocks.filter((_, i) => i !== bIdx))
+                      <ArrayItemActions
+                        index={bIdx}
+                        total={viewer360Blocks.length}
+                        onMoveUp={() =>
+                          setViewer360Blocks(moveArrayItem(viewer360Blocks, bIdx, -1))
                         }
-                        className="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 font-bold"
-                      >
-                        <i className="fa-solid fa-trash-can mr-1"></i>Remove
-                      </button>
+                        onMoveDown={() =>
+                          setViewer360Blocks(moveArrayItem(viewer360Blocks, bIdx, 1))
+                        }
+                        onRemove={() =>
+                          setViewer360Blocks(removeArrayItem(viewer360Blocks, bIdx))
+                        }
+                        removeTitle="Remove 360° Block"
+                      />
                     </div>
                   </div>
 
@@ -2794,7 +4108,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                           next[bIdx] = { ...next[bIdx], imageSrc: e.target.value };
                           setViewer360Blocks(next);
                         }}
-                        placeholder="/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg"
+                        placeholder="https://res.cloudinary.com/..."
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none"
                       />
                     </div>

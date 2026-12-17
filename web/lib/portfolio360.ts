@@ -33,79 +33,79 @@ export const DEFAULT_REAL_ESTATE_360_ITEMS: GalleryItem[] = [
   {
     id: "re-360-bedroom1",
     title: "360° Virtual Staging — Modern Bedroom",
-    beforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg",
-    afterSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg",
+    beforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492283/onenine/migrated/portfolio/real_estate/360_virtual_staging/bedroom1.jpg",
+    afterSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492290/onenine/migrated/portfolio/real_estate/360_virtual_staging/bedroom1_final.jpg",
     beforeAlt: "Vacant bedroom 360 panorama before virtual staging",
     afterAlt: "Furnished modern bedroom 360 panorama after virtual staging",
     viewMode: "360",
-    panoramaBeforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg",
-    panoramaSrc: "/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg",
+    panoramaBeforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492283/onenine/migrated/portfolio/real_estate/360_virtual_staging/bedroom1.jpg",
+    panoramaSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492290/onenine/migrated/portfolio/real_estate/360_virtual_staging/bedroom1_final.jpg",
   },
   {
     id: "re-360-masterbedroom",
     title: "360° Virtual Staging — Master Suite",
-    beforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/masterbedroom.jpg",
-    afterSrc: "/Portfolio/Real Estate/360 Virtual Staging/masterbedroom_final.jpg",
+    beforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498160/onenine/migrated/portfolio/real_estate/360_virtual_staging/masterbedroom.jpg",
+    afterSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498167/onenine/migrated/portfolio/real_estate/360_virtual_staging/masterbedroom_final.jpg",
     beforeAlt: "Empty master bedroom 360 panorama before staging",
     afterAlt: "Staged luxury master bedroom 360 panorama",
     viewMode: "360",
-    panoramaBeforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/masterbedroom.jpg",
-    panoramaSrc: "/Portfolio/Real Estate/360 Virtual Staging/masterbedroom_final.jpg",
+    panoramaBeforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498160/onenine/migrated/portfolio/real_estate/360_virtual_staging/masterbedroom.jpg",
+    panoramaSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498167/onenine/migrated/portfolio/real_estate/360_virtual_staging/masterbedroom_final.jpg",
   },
   {
     id: "re-360-kitchen-living",
     title: "360° Virtual Staging — Kitchen & Living Room",
-    beforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/kitchen.livingroompano.jpg",
-    afterSrc: "/Portfolio/Real Estate/360 Virtual Staging/kitchen.livingroompano_final.jpg",
+    beforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492296/onenine/migrated/portfolio/real_estate/360_virtual_staging/kitchen.livingroompano.jpg",
+    afterSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492304/onenine/migrated/portfolio/real_estate/360_virtual_staging/kitchen.livingroompano_final.jpg",
     beforeAlt: "Empty kitchen and living room 360 panorama",
     afterAlt: "Virtually staged kitchen and living room 360 panorama",
     viewMode: "360",
-    panoramaBeforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/kitchen.livingroompano.jpg",
-    panoramaSrc: "/Portfolio/Real Estate/360 Virtual Staging/kitchen.livingroompano_final.jpg",
+    panoramaBeforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492296/onenine/migrated/portfolio/real_estate/360_virtual_staging/kitchen.livingroompano.jpg",
+    panoramaSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492304/onenine/migrated/portfolio/real_estate/360_virtual_staging/kitchen.livingroompano_final.jpg",
   },
   {
     id: "re-360-open-living",
     title: "360° Virtual Staging — Open Plan Lounge",
-    beforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/Kitchen.Livingroompano1.jpg",
-    afterSrc: "/Portfolio/Real Estate/360 Virtual Staging/Kitchen.Livingroompano1_final.jpg",
+    beforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498174/onenine/migrated/portfolio/real_estate/360_virtual_staging/Kitchen.Livingroompano1.jpg",
+    afterSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498179/onenine/migrated/portfolio/real_estate/360_virtual_staging/Kitchen.Livingroompano1_final.jpg",
     beforeAlt: "Unfurnished open plan living area 360 panorama",
     afterAlt: "Staged open plan lounge and dining 360 panorama",
     viewMode: "360",
-    panoramaBeforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/Kitchen.Livingroompano1.jpg",
-    panoramaSrc: "/Portfolio/Real Estate/360 Virtual Staging/Kitchen.Livingroompano1_final.jpg",
+    panoramaBeforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498174/onenine/migrated/portfolio/real_estate/360_virtual_staging/Kitchen.Livingroompano1.jpg",
+    panoramaSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498179/onenine/migrated/portfolio/real_estate/360_virtual_staging/Kitchen.Livingroompano1_final.jpg",
   },
   {
     id: "re-360-hallway",
     title: "360° Virtual Staging — Entryway & Hallway",
-    beforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/hallway.jpg",
-    afterSrc: "/Portfolio/Real Estate/360 Virtual Staging/hallway_final.jpg",
+    beforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498186/onenine/migrated/portfolio/real_estate/360_virtual_staging/hallway.jpg",
+    afterSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498191/onenine/migrated/portfolio/real_estate/360_virtual_staging/hallway_final.jpg",
     beforeAlt: "Empty hallway 360 panorama before staging",
     afterAlt: "Styled hallway and entryway 360 panorama",
     viewMode: "360",
-    panoramaBeforeSrc: "/Portfolio/Real Estate/360 Virtual Staging/hallway.jpg",
-    panoramaSrc: "/Portfolio/Real Estate/360 Virtual Staging/hallway_final.jpg",
+    panoramaBeforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498186/onenine/migrated/portfolio/real_estate/360_virtual_staging/hallway.jpg",
+    panoramaSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498191/onenine/migrated/portfolio/real_estate/360_virtual_staging/hallway_final.jpg",
   },
   {
     id: "re-360-enhance-1",
     title: "360° Panorama Enhancement — Interior Suite",
-    beforeSrc: "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525.jpg",
-    afterSrc: "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525_panoa.jpg",
+    beforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492224/onenine/migrated/portfolio/real_estate/360_enhancement/R0011258_20220813120525.jpg",
+    afterSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492249/onenine/migrated/portfolio/real_estate/360_enhancement/R0011258_20220813120525_panoa.jpg",
     beforeAlt: "Raw 360 panorama capture before enhancement",
     afterAlt: "HDR color balanced 360 panorama after enhancement",
     viewMode: "360",
-    panoramaBeforeSrc: "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525.jpg",
-    panoramaSrc: "/Portfolio/Real Estate/360 Enhancement/R0011258_20220813120525_panoa.jpg",
+    panoramaBeforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492224/onenine/migrated/portfolio/real_estate/360_enhancement/R0011258_20220813120525.jpg",
+    panoramaSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492249/onenine/migrated/portfolio/real_estate/360_enhancement/R0011258_20220813120525_panoa.jpg",
   },
   {
     id: "re-360-enhance-2",
     title: "360° Panorama Enhancement — Living & Window Pull",
-    beforeSrc: "/Portfolio/Real Estate/360 Enhancement/R0011263_20220813120950.jpg",
-    afterSrc: "/Portfolio/Real Estate/360 Enhancement/R0011263_20220813120950_panoa.jpg",
+    beforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492269/onenine/migrated/portfolio/real_estate/360_enhancement/R0011263_20220813120950.jpg",
+    afterSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492276/onenine/migrated/portfolio/real_estate/360_enhancement/R0011263_20220813120950_panoa.jpg",
     beforeAlt: "Raw 360 interior panorama before window pull",
     afterAlt: "Balanced 360 interior panorama after HDR & window recovery",
     viewMode: "360",
-    panoramaBeforeSrc: "/Portfolio/Real Estate/360 Enhancement/R0011263_20220813120950.jpg",
-    panoramaSrc: "/Portfolio/Real Estate/360 Enhancement/R0011263_20220813120950_panoa.jpg",
+    panoramaBeforeSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492269/onenine/migrated/portfolio/real_estate/360_enhancement/R0011263_20220813120950.jpg",
+    panoramaSrc: "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492276/onenine/migrated/portfolio/real_estate/360_enhancement/R0011263_20220813120950_panoa.jpg",
   },
 ];
 
@@ -237,24 +237,6 @@ export function get360ItemsForTab(tab: GalleryTab): Resolved360Item[] {
       ctaText: item.ctaText,
       ctaLink: item.ctaLink,
     });
-  }
-
-  // Ensure Real Estate always has the full curated 360° Virtual Staging & Enhancement gallery
-  // even when the database only holds legacy items without the new 360° Virtual Staging pairs.
-  if (isRealEstateTab(tab) && resolved.length < 2) {
-    for (const def of DEFAULT_REAL_ESTATE_360_ITEMS) {
-      const panoSrc = (def.panoramaSrc || def.afterSrc || "").trim();
-      if (!panoSrc || seenSrcs.has(panoSrc.toLowerCase())) continue;
-      seenSrcs.add(panoSrc.toLowerCase());
-      resolved.push({
-        id: `${tab.id}::${def.id}`,
-        title: def.title,
-        panoramaSrc: panoSrc,
-        panoramaBeforeSrc: (def.panoramaBeforeSrc || def.beforeSrc || "").trim() || undefined,
-        categoryId: tab.id,
-        categoryName: tab.name,
-      });
-    }
   }
 
   return resolved;

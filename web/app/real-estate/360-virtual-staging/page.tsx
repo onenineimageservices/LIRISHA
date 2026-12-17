@@ -36,10 +36,6 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: `${SITE_URL}/Portfolio/Real%20Estate/360%20Virtual%20Staging/bedroom1_final.jpg`,
-        alt: "360 Virtual Staging Before and After Real Estate Panorama",
-      },
-      {
         url: DEFAULT_OG_IMAGE,
         alt: SITE_BRAND_NAME,
       },

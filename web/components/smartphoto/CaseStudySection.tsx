@@ -103,15 +103,22 @@ export const CaseStudySection: React.FC<CaseStudySectionProps> = ({ initialData 
                 className="group flex flex-col justify-between bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-[#E5DCE8] shadow-[0_6px_24px_-8px_rgba(51,22,56,0.06)] hover:shadow-[0_22px_45px_-12px_rgba(51,22,56,0.18)] hover:border-[#331638]/40 transition-all duration-300 hover:-translate-y-1 reveal-card"
               >
                 <div>
-                  <div className="relative overflow-hidden rounded-2xl aspect-[16/10] bg-slate-100 mb-5 shadow-inner img-reveal-container">
-                    <img
-                      src={study.img}
-                      alt={study.alt || study.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 rounded-2xl img-reveal"
-                      onError={() => {
-                        reportBrokenImage(study.img || "", `Case study: ${study.title}`);
-                      }}
-                    />
+                  <div className="relative overflow-hidden rounded-2xl aspect-[16/10] bg-slate-100 mb-5 shadow-inner img-reveal-container flex items-center justify-center">
+                    {study.img?.trim() ? (
+                      <img
+                        src={study.img}
+                        alt={study.alt || study.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 rounded-2xl img-reveal"
+                        onError={() => {
+                          reportBrokenImage(study.img || "", `Case study: ${study.title}`);
+                        }}
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-[#6B3278]/50 gap-2">
+                        <i className="fa-solid fa-image text-2xl" />
+                        <span className="text-[11px] font-semibold">Case Study Preview</span>
+                      </div>
+                    )}
                     <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-slate-950/75 backdrop-blur-md text-white text-[10.5px] font-bold tracking-wide border border-white/15">
                       {badgeLabel}
                     </div>

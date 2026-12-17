@@ -134,15 +134,19 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({ initia
 
               {/* Author Info */}
               <div className="flex items-center gap-3.5 pt-5 border-t border-[#E5DCE8]">
-                <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#E5D4E8] flex-shrink-0 bg-[#FAF5FB]">
-                  <img
-                    src={rev.avatar}
-                    alt={rev.authorRole}
-                    className="w-full h-full object-cover"
-                    onError={() => {
-                      reportBrokenImage(rev.avatar || "", `Testimonial avatar: ${rev.authorRole}`);
-                    }}
-                  />
+                <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#E5D4E8] flex-shrink-0 bg-[#FAF5FB] flex items-center justify-center">
+                  {rev.avatar?.trim() ? (
+                    <img
+                      src={rev.avatar}
+                      alt={rev.authorRole}
+                      className="w-full h-full object-cover"
+                      onError={() => {
+                        reportBrokenImage(rev.avatar || "", `Testimonial avatar: ${rev.authorRole}`);
+                      }}
+                    />
+                  ) : (
+                    <i className="fa-solid fa-user text-[#6B3278] text-base" />
+                  )}
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-sm font-bold text-[#1B0B1E] group-hover:text-[#331638] transition-colors">
