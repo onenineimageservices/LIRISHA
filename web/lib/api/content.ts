@@ -13,7 +13,7 @@ import {
   AuditLogListResponse,
 } from "@/types/content";
 
-const PUBLIC_TIMEOUT_MS = 6_000;
+const PUBLIC_TIMEOUT_MS = 14_500;
 
 const dedupe = <T extends (...args: any[]) => any>(fn: T): T => {
   if (typeof cache === "function" && typeof window === "undefined") {

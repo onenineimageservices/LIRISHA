@@ -103,31 +103,43 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
         }}
       >
         {/* After Image (Background, Full) */}
-        <img
-          src={afterSrc}
-          alt={afterAlt}
-          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-          loading="lazy"
-        />
+        {afterSrc?.trim() ? (
+          <img
+            src={afterSrc}
+            alt={afterAlt}
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+            loading="lazy"
+          />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center bg-slate-100 text-slate-400 text-xs font-semibold">
+            After image pending
+          </div>
+        )}
 
         {/* Before Image (Clipped overlay) */}
         <div
           className="absolute inset-0 overflow-hidden pointer-events-none"
           style={{ width: `${sliderPosition}%` }}
         >
-          <img
-            src={beforeSrc}
-            alt={beforeAlt}
-            className="absolute top-0 left-0 max-w-none h-full object-cover pointer-events-none"
-            style={{
-              width: containerWidth
-                ? `${containerWidth}px`
-                : containerRef.current
-                ? `${containerRef.current.clientWidth}px`
-                : "100%",
-            }}
-            loading="lazy"
-          />
+          {beforeSrc?.trim() ? (
+            <img
+              src={beforeSrc}
+              alt={beforeAlt}
+              className="absolute top-0 left-0 max-w-none h-full object-cover pointer-events-none"
+              style={{
+                width: containerWidth
+                  ? `${containerWidth}px`
+                  : containerRef.current
+                  ? `${containerRef.current.clientWidth}px`
+                  : "100%",
+              }}
+              loading="lazy"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-slate-200 text-slate-500 text-xs font-semibold">
+              Before image pending
+            </div>
+          )}
         </div>
 
         {/* Floating Tag Labels */}

@@ -14,7 +14,6 @@ interface ClientCacheEntry {
 const memoryCache = new Map<string, ClientCacheEntry>();
 const inflightRequests = new Map<string, Promise<unknown>>();
 let localApiOfflineUntil = 0;
-let serverPublicApiDownUntil = 0;
 
 export function clearClientApiCache(prefix?: string): void {
   if (!prefix) {
@@ -164,17 +163,9 @@ class ApiClient {
       clearClientApiCache();
     }
 
-    const executeFetch = async (): Promise<T> => {
-      // Fail fast during SSR if the remote API just timed out/failed within the last 20s
-      if (!isBrowser && method === "GET" && serverPublicApiDownUntil > Date.now() && !skipClientCache) {
-        throw new ApiError("Backend temporarily unreachable", 503, "BACKEND_COOLDOWN");
-      }
-
-      const effectiveTimeoutMs =
-        !isBrowser && method === "GET" ? Math.min(timeoutMs, 3500) : timeoutMs;
-
+    const executeSingleAttempt = async (attemptTimeoutMs: number): Promise<T> => {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), effectiveTimeoutMs);
+      const timeoutId = setTimeout(() => controller.abort(), attemptTimeoutMs);
 
       const token = getToken();
       const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
@@ -256,25 +247,43 @@ class ApiClient {
       } catch (error: unknown) {
         clearTimeout(timeoutId);
         if (error instanceof ApiError) {
-          if (!isBrowser && error.status >= 500) {
-            serverPublicApiDownUntil = Date.now() + 20_000;
-          }
           throw error;
         }
         if (error instanceof Error && error.name === "AbortError") {
-          if (!isBrowser && method === "GET") {
-            serverPublicApiDownUntil = Date.now() + 20_000;
-          }
           throw new ApiError("Request timed out", 408, "TIMEOUT");
-        }
-        if (!isBrowser && method === "GET") {
-          serverPublicApiDownUntil = Date.now() + 20_000;
         }
         throw new ApiError(
           error instanceof Error ? error.message : "Network error occurred",
           500,
           "NETWORK_ERROR"
         );
+      }
+    };
+
+    const isRetryableSsrError = (err: unknown): boolean => {
+      if (!(err instanceof ApiError)) return false;
+      return (
+        err.status === 408 ||
+        err.status === 502 ||
+        err.status === 503 ||
+        err.status === 504 ||
+        err.code === "NETWORK_ERROR" ||
+        err.code === "TIMEOUT"
+      );
+    };
+
+    const executeFetch = async (): Promise<T> => {
+      const canRetrySsrGet = !isBrowser && method === "GET";
+      const firstTimeoutMs = canRetrySsrGet ? Math.min(timeoutMs, 7_000) : timeoutMs;
+      try {
+        return await executeSingleAttempt(firstTimeoutMs);
+      } catch (firstErr: unknown) {
+        if (!canRetrySsrGet || !isRetryableSsrError(firstErr)) {
+          throw firstErr;
+        }
+        // Brief pause then 1 retry so Render cold-starts / transient 502s recover automatically
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        return await executeSingleAttempt(Math.min(timeoutMs, 8_000));
       }
     };
 
