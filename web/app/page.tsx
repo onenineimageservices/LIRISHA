@@ -171,6 +171,7 @@ export default async function HomePage() {
       <HomePortfolioShowcase
         initialItems={customPortfolioItems}
         initialGalleryTabs={galleryRes.data ?? undefined}
+        initialServices={servicesRes.data ?? undefined}
       />
       <Panorama360Slot sectionKey="home:portfolio_showcase" initialBlocks={viewer360Blocks} />
 

@@ -200,7 +200,7 @@ export const BrandingEditor: React.FC<BrandingEditorProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label className="block text-xs font-bold text-slate-900 mb-2 flex items-center gap-2">
-                <i className="fa-solid fa-phone text-[#331638]"></i> Header Toll-Free Phone
+                <i className="fa-solid fa-phone text-[#331638]"></i> Header Phone Number
               </label>
               <input
                 type="text"

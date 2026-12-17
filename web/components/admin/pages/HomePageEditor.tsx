@@ -1570,7 +1570,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-800 mb-1.5">Phone Number (Toll-Free)</label>
+              <label className="block font-bold text-slate-800 mb-1.5">Phone Number</label>
               <input
                 type="text"
                 value={ctaPhone}

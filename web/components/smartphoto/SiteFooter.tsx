@@ -344,7 +344,7 @@ export const SiteFooter: React.FC = () => {
               {contactPhone && (
                 <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 hover:border-[#D8B4FE]/40 transition-colors">
                   <span className="text-[10px] uppercase font-bold text-[#C7B3CC] block mb-0.5">
-                    Toll-Free Phone
+                    Phone Number
                   </span>
                   <a
                     href={`tel:${contactPhone.replace(/[^0-9+]/g, '')}`}
