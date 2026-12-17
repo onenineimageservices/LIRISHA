@@ -103,6 +103,9 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
 
   // 3. Automation / Human-in-the-Loop Section
   const automationSection = page?.sections?.find((s: any) => s.type === "automation");
+  const [automationBadge, setAutomationBadge] = useState(
+    automationSection?.badge || "Craft Meets Precision Pipeline"
+  );
   const [automationTitle, setAutomationTitle] = useState(
     automationSection?.title ||
       "Smart Pre-Processing Accelerates Delivery. Master Retouchers Define the Final Frame."
@@ -123,6 +126,9 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
 
   // 4. Scale With You Section
   const scaleSection = page?.sections?.find((s: any) => s.type === "scale");
+  const [scaleBadge, setScaleBadge] = useState(
+    scaleSection?.badge || "Round-the-Clock Production"
+  );
   const [scaleTitle, setScaleTitle] = useState(
     scaleSection?.title ||
       "From Boutiques to Enterprise Catalogs, Built Around Your Deadlines"
@@ -175,6 +181,9 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
     },
   ];
   const whyChooseSection = page?.sections?.find((s: any) => s.type === "why_choose");
+  const [whyChooseBadge, setWhyChooseBadge] = useState(
+    whyChooseSection?.badge || "Our Core Differentiators"
+  );
   const [whyChooseTitle, setWhyChooseTitle] = useState(
     whyChooseSection?.title || "Why Leading Visual Brands Partner With One Nine"
   );
@@ -191,6 +200,12 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
       : defaultWhyChooseItems
   );
 
+  const [processHeading, setProcessHeading] = useState(
+    "Explore Our Studio Standards"
+  );
+  const [processSubtitle, setProcessSubtitle] = useState(
+    "Every engagement is backed by enterprise data security, calibrated QA, and transparent rates."
+  );
   // 6. Process Cards (4 pillars: Security, Quality, Pricing, 24/7 Coverage)
   const defaultProcessCards = [
     { number: "01", title: "Security", link: "/security", icon: "fa-solid fa-shield-halved" },
@@ -311,6 +326,7 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
 
       const auto = page.sections?.find((sec: any) => sec.type === "automation");
       if (auto) {
+        if (auto.badge) setAutomationBadge(auto.badge);
         if (auto.title) setAutomationTitle(auto.title);
         if (auto.image) setAutomationImage(auto.image);
         if (auto.paragraphs && auto.paragraphs.length > 0)
@@ -319,6 +335,7 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
 
       const sc = page.sections?.find((sec: any) => sec.type === "scale");
       if (sc) {
+        if (sc.badge) setScaleBadge(sc.badge);
         if (sc.title) setScaleTitle(sc.title);
         if (sc.description) setScaleDescription(sc.description);
         if (sc.image) setScaleImage(sc.image);
@@ -326,6 +343,7 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
 
       const wc = page.sections?.find((sec: any) => sec.type === "why_choose");
       if (wc) {
+        if (wc.badge) setWhyChooseBadge(wc.badge);
         if (wc.title) setWhyChooseTitle(wc.title);
         if (wc.description) setWhyChooseDescription(wc.description);
         if (wc.items && wc.items.length > 0) {
@@ -339,6 +357,8 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
       }
 
       const pc = page.sections?.find((sec: any) => sec.type === "process_cards");
+      if (pc?.heading) setProcessHeading(pc.heading);
+      if (pc?.subtitle) setProcessSubtitle(pc.subtitle);
       if (pc?.items && pc.items.length > 0) setProcessCards(pc.items);
 
       const tst = page.sections?.find((sec: any) => sec.type === "testimonials");
@@ -392,18 +412,21 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
           },
           {
             type: "automation",
+            badge: automationBadge,
             title: automationTitle,
             image: automationImage,
             paragraphs: automationParagraphs,
           },
           {
             type: "scale",
+            badge: scaleBadge,
             title: scaleTitle,
             description: scaleDescription,
             image: scaleImage,
           },
           {
             type: "why_choose",
+            badge: whyChooseBadge,
             title: whyChooseTitle,
             description: whyChooseDescription,
             items: whyChooseItems,
@@ -411,6 +434,8 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
           {
             type: "process_cards",
             title: "Quality Process Pillars",
+            heading: processHeading,
+            subtitle: processSubtitle,
             items: processCards,
           },
           {
@@ -825,6 +850,16 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
 
           <div>
             <label className="block font-bold text-gray-800 mb-1.5">
+              Section Eyebrow Badge
+            </label>
+            <input
+              type="text"
+              value={automationBadge}
+              onChange={(e) => setAutomationBadge(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-white text-gray-900 font-semibold text-xs border border-gray-300 rounded-xl focus:border-[#331638] outline-none shadow-sm mb-3"
+              placeholder="Craft Meets Precision Pipeline"
+            />
+            <label className="block font-bold text-gray-800 mb-1.5">
               Section Heading Title
             </label>
             <input
@@ -933,6 +968,16 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
           </div>
 
           <div>
+            <label className="block font-bold text-gray-800 mb-1.5">
+              Section Eyebrow Badge
+            </label>
+            <input
+              type="text"
+              value={scaleBadge}
+              onChange={(e) => setScaleBadge(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-white text-gray-900 font-semibold text-xs border border-gray-300 rounded-xl focus:border-[#331638] outline-none shadow-sm mb-3"
+              placeholder="Round-the-Clock Production"
+            />
             <label className="block font-bold text-gray-800 mb-1.5">
               Section Title
             </label>
@@ -1141,6 +1186,27 @@ export const AboutUsPageEditor: React.FC<AboutUsPageEditorProps> = ({
             >
               <i className="fa-solid fa-plus"></i> Add Card
             </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">Section Heading</label>
+              <input
+                type="text"
+                value={processHeading}
+                onChange={(e) => setProcessHeading(e.target.value)}
+                className="w-full px-3 py-2 bg-white text-gray-900 font-bold border border-gray-300 rounded-xl outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">Section Subtitle</label>
+              <input
+                type="text"
+                value={processSubtitle}
+                onChange={(e) => setProcessSubtitle(e.target.value)}
+                className="w-full px-3 py-2 bg-white text-gray-800 border border-gray-300 rounded-xl outline-none"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

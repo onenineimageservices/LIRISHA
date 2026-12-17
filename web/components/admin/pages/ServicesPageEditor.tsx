@@ -6,6 +6,12 @@ import { PageContent, ServiceCategory, SubServiceItem } from "@/types/content";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 import { IconPicker } from "@/components/admin/IconPicker";
 import { Panorama360Viewer } from "@/components/smartphoto/Panorama360Viewer";
+import {
+  DEFAULT_SERVICE_DETAIL_CONFIG,
+  extractServiceDetailConfigs,
+  type ServiceDetailConfig,
+  type ServiceDetailConfigsSectionData,
+} from "@/lib/serviceDetailConfig";
 
 interface ServicesPageEditorProps {
   services: ServiceCategory[];
@@ -40,6 +46,11 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
   const [syncHomeOrder, setSyncHomeOrder] = useState(true);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
+  const [detailConfigs, setDetailConfigs] = useState<ServiceDetailConfigsSectionData>(() =>
+    extractServiceDetailConfigs(servicesPage)
+  );
+  const [showDetailOverrides, setShowDetailOverrides] = useState<boolean>(true);
+  const [expandedSubAdvanced, setExpandedSubAdvanced] = useState<Record<string, boolean>>({});
 
   const toSlug = (val: string) =>
     val
@@ -188,42 +199,53 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
         if (ct.secondaryText) setHubCtaSecText(ct.secondaryText);
         if (ct.secondaryLink) setHubCtaSecLink(ct.secondaryLink);
       }
+      setDetailConfigs(extractServiceDetailConfigs(servicesPage));
     }
   }, [servicesPage]);
+
+  const buildHubPagePayload = (overrideDetailConfigs?: ServiceDetailConfigsSectionData): PageContent => {
+    const activeDetailConfigs = overrideDetailConfigs || detailConfigs;
+    return {
+      slug: "services",
+      title: hubTitle,
+      metaDescription: hubMetaDesc,
+      hero: {
+        badge: hubBadge,
+        icon: hubIcon,
+        title: hubHeadline,
+        tagline: hubTagline,
+        image: hubBannerImg,
+      },
+      sections: [
+        { type: "stats", items: hubStats },
+        { type: "workflow", badge: workflowBadge, heading: workflowHeading, subheading: workflowSub, items: workflowSteps },
+        { type: "advantages", heading: advHeading, subheading: advSub, items: advPillars },
+        { type: "faqs", heading: hubFaqHeading, subheading: hubFaqSub, items: hubFaqs },
+        {
+          type: "cta",
+          badge: hubCtaBadge,
+          heading: hubCtaHeading,
+          text: hubCtaText,
+          buttonText: hubCtaBtnText,
+          buttonLink: hubCtaBtnLink,
+          icon: hubCtaBtnIcon,
+          secondaryText: hubCtaSecText,
+          secondaryLink: hubCtaSecLink,
+        },
+        {
+          type: "service_detail_configs",
+          defaults: activeDetailConfigs.defaults,
+          byService: activeDetailConfigs.byService,
+        },
+      ],
+    };
+  };
 
   const handleSaveHubPage = async () => {
     if (!onSavePage) return;
     setSaving(true);
     try {
-      await onSavePage({
-        slug: "services",
-        title: hubTitle,
-        metaDescription: hubMetaDesc,
-        hero: {
-          badge: hubBadge,
-          icon: hubIcon,
-          title: hubHeadline,
-          tagline: hubTagline,
-          image: hubBannerImg,
-        },
-        sections: [
-          { type: "stats", items: hubStats },
-          { type: "workflow", badge: workflowBadge, heading: workflowHeading, subheading: workflowSub, items: workflowSteps },
-          { type: "advantages", heading: advHeading, subheading: advSub, items: advPillars },
-          { type: "faqs", heading: hubFaqHeading, subheading: hubFaqSub, items: hubFaqs },
-          {
-            type: "cta",
-            badge: hubCtaBadge,
-            heading: hubCtaHeading,
-            text: hubCtaText,
-            buttonText: hubCtaBtnText,
-            buttonLink: hubCtaBtnLink,
-            icon: hubCtaBtnIcon,
-            secondaryText: hubCtaSecText,
-            secondaryLink: hubCtaSecLink,
-          },
-        ],
-      });
+      await onSavePage(buildHubPagePayload());
       showToast("/services Hub Page & icons saved to PostgreSQL!");
     } catch (err: any) {
       showToast(err.message || "Failed to save /services Hub Page", "error");
@@ -410,10 +432,13 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
     setSaving(true);
     try {
       await onSaveService(payload);
+      if (onSavePage) {
+        await onSavePage(buildHubPagePayload());
+      }
       setIsCreatingNew(false);
       setSelectedServiceId(payload.id);
       setServiceForm(payload);
-      showToast(`Service '${payload.name}' saved successfully!`);
+      showToast(`Service '${payload.name}' & all small labels saved successfully!`);
     } catch (err: any) {
       showToast(err.message || "Failed to save service", "error");
     } finally {
@@ -1389,6 +1414,487 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                 placeholder="In-depth explanation of process, software, and outcomes..."
               />
             </div>
+
+            {/* Section 1B: Small Metrics, Format / Quality SLA, Overview Heading & Section Labels */}
+            {(() => {
+              const serviceKey = serviceForm.id || serviceForm.slug;
+              const override = detailConfigs.byService[serviceKey] || {};
+              const resolvedCfg: ServiceDetailConfig = {
+                ...detailConfigs.defaults,
+                ...override,
+                extraMetrics: Array.isArray(override.extraMetrics)
+                  ? override.extraMetrics
+                  : detailConfigs.defaults.extraMetrics,
+              };
+              const patchServiceDetail = (patch: Partial<ServiceDetailConfig>) => {
+                setDetailConfigs((prev) => ({
+                  ...prev,
+                  byService: {
+                    ...prev.byService,
+                    [serviceKey]: {
+                      ...(prev.byService[serviceKey] || {}),
+                      ...patch,
+                    },
+                  },
+                }));
+              };
+              const resetServiceDetail = () => {
+                setDetailConfigs((prev) => {
+                  const nextBy = { ...prev.byService };
+                  delete nextBy[serviceKey];
+                  return { ...prev, byService: nextBy };
+                });
+                showToast(`Reset ${serviceForm.name} labels to default template.`);
+              };
+
+              return (
+                <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-[#FAF8FB] border border-[#E2D6E7] space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-7 h-7 rounded-lg bg-[#331638] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                        <i className="fa-solid fa-sliders" />
+                      </span>
+                      <div>
+                        <h5 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider">
+                          Metrics (Turnaround, Format, Quality SLA), Badges &amp; Section Labels
+                        </h5>
+                        <p className="text-[11px] text-slate-500">
+                          Edit every label shown on /{serviceForm.slug} — including Overview heading, Format, Quality SLA, Hero buttons, Slider labels, Deliverables &amp; Bottom CTA.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={resetServiceDetail}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-600"
+                      >
+                        Reset Defaults
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowDetailOverrides((v) => !v)}
+                        className="px-3 py-1.5 rounded-lg bg-[#331638] text-white text-[11px] font-bold"
+                      >
+                        {showDetailOverrides ? "Collapse" : "Expand All Labels"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Highlighted Metrics Row (Turnaround Label + Format + Quality SLA) */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3.5 bg-white rounded-xl border border-slate-200">
+                    <div className="space-y-1.5">
+                      <label className="block font-bold text-slate-700 text-[11px]">
+                        Metric 1 Label (uses Turnaround Time above)
+                      </label>
+                      <input
+                        type="text"
+                        value={resolvedCfg.turnaroundLabel}
+                        onChange={(e) => patchServiceDetail({ turnaroundLabel: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-bold text-slate-900 outline-none focus:border-[#331638]"
+                        placeholder="Turnaround"
+                      />
+                      <div className="text-[10px] text-slate-500">
+                        Value: <strong>{serviceForm.turnaroundTime || "12-24 Hours"}</strong>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block font-bold text-slate-700 text-[11px]">
+                        Metric 2 Label &amp; Format Value
+                      </label>
+                      <input
+                        type="text"
+                        value={resolvedCfg.formatLabel}
+                        onChange={(e) => patchServiceDetail({ formatLabel: e.target.value })}
+                        className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold text-slate-700 outline-none focus:border-[#331638]"
+                        placeholder="Format"
+                      />
+                      <input
+                        type="text"
+                        value={resolvedCfg.formatValue}
+                        onChange={(e) => patchServiceDetail({ formatValue: e.target.value })}
+                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none focus:border-[#331638]"
+                        placeholder="PSD / TIFF / JPG"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block font-bold text-slate-700 text-[11px]">
+                        Metric 3 Label &amp; Quality SLA Value
+                      </label>
+                      <input
+                        type="text"
+                        value={resolvedCfg.qualityLabel}
+                        onChange={(e) => patchServiceDetail({ qualityLabel: e.target.value })}
+                        className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold text-slate-700 outline-none focus:border-[#331638]"
+                        placeholder="Quality SLA"
+                      />
+                      <input
+                        type="text"
+                        value={resolvedCfg.qualityValue}
+                        onChange={(e) => patchServiceDetail({ qualityValue: e.target.value })}
+                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-[#331638] outline-none focus:border-[#331638]"
+                        placeholder="99.4% Pass"
+                      />
+                    </div>
+                  </div>
+
+                  {showDetailOverrides && (
+                    <div className="space-y-4">
+                      {/* Optional Extra Metric Cards */}
+                      <div className="p-3.5 bg-white rounded-xl border border-slate-200 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-800 text-[11px]">
+                            Extra Metric Cards ({resolvedCfg.extraMetrics.length})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchServiceDetail({
+                                extraMetrics: [
+                                  ...resolvedCfg.extraMetrics,
+                                  { label: "Support", value: "24/7 Live" },
+                                ],
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-[#331638] text-white text-[11px] font-bold flex items-center gap-1"
+                          >
+                            <i className="fa-solid fa-plus" /> Add Metric
+                          </button>
+                        </div>
+                        {resolvedCfg.extraMetrics.length > 0 && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {resolvedCfg.extraMetrics.map((em, emIdx) => (
+                              <div key={emIdx} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg border border-slate-200">
+                                <input
+                                  type="text"
+                                  value={em.label}
+                                  onChange={(e) => {
+                                    const next = [...resolvedCfg.extraMetrics];
+                                    next[emIdx] = { ...next[emIdx], label: e.target.value };
+                                    patchServiceDetail({ extraMetrics: next });
+                                  }}
+                                  placeholder="Label"
+                                  className="w-1/2 px-2 py-1.5 bg-white border border-slate-300 rounded-md font-semibold text-slate-800 outline-none"
+                                />
+                                <input
+                                  type="text"
+                                  value={em.value}
+                                  onChange={(e) => {
+                                    const next = [...resolvedCfg.extraMetrics];
+                                    next[emIdx] = { ...next[emIdx], value: e.target.value };
+                                    patchServiceDetail({ extraMetrics: next });
+                                  }}
+                                  placeholder="Value"
+                                  className="w-1/2 px-2 py-1.5 bg-white border border-slate-300 rounded-md font-bold text-[#331638] outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    patchServiceDetail({
+                                      extraMetrics: resolvedCfg.extraMetrics.filter((_, i) => i !== emIdx),
+                                    })
+                                  }
+                                  className="text-red-500 hover:text-red-700 p-1"
+                                  title="Remove Metric"
+                                >
+                                  <i className="fa-solid fa-trash-can" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Overview Copy & Hero Buttons */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 bg-white rounded-xl border border-slate-200">
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Hero Eyebrow Badge</label>
+                          <input
+                            type="text"
+                            value={resolvedCfg.heroBadge}
+                            onChange={(e) => patchServiceDetail({ heroBadge: e.target.value })}
+                            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-bold text-slate-900 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Overview Section Eyebrow</label>
+                          <input
+                            type="text"
+                            value={resolvedCfg.overviewBadge}
+                            onChange={(e) => patchServiceDetail({ overviewBadge: e.target.value })}
+                            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-bold text-slate-900 outline-none"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block font-bold text-slate-700 mb-1">Overview Section Heading</label>
+                          <input
+                            type="text"
+                            value={resolvedCfg.overviewHeading}
+                            onChange={(e) => patchServiceDetail({ overviewHeading: e.target.value })}
+                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block font-bold text-slate-700 mb-1">Overview Second Paragraph (Studio Extension Note)</label>
+                          <textarea
+                            rows={2}
+                            value={resolvedCfg.secondaryDesc}
+                            onChange={(e) => patchServiceDetail({ secondaryDesc: e.target.value })}
+                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-medium text-slate-800 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Hero Primary Button Text &amp; Link</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.heroPrimaryCtaText}
+                              onChange={(e) => patchServiceDetail({ heroPrimaryCtaText: e.target.value })}
+                              className="w-3/5 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-900 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.heroPrimaryCtaLink}
+                              onChange={(e) => patchServiceDetail({ heroPrimaryCtaLink: e.target.value })}
+                              className="w-2/5 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-700 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Hero Secondary Button Text &amp; Link</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.heroSecondaryCtaText}
+                              onChange={(e) => patchServiceDetail({ heroSecondaryCtaText: e.target.value })}
+                              className="w-3/5 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-900 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.heroSecondaryCtaLink}
+                              onChange={(e) => patchServiceDetail({ heroSecondaryCtaLink: e.target.value })}
+                              className="w-2/5 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-700 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Overview Primary Button Text &amp; Link</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.overviewPrimaryCtaText}
+                              onChange={(e) => patchServiceDetail({ overviewPrimaryCtaText: e.target.value })}
+                              className="w-3/5 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-900 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.overviewPrimaryCtaLink}
+                              onChange={(e) => patchServiceDetail({ overviewPrimaryCtaLink: e.target.value })}
+                              className="w-2/5 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-700 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Overview Secondary Button Text &amp; Link</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.overviewSecondaryCtaText}
+                              onChange={(e) => patchServiceDetail({ overviewSecondaryCtaText: e.target.value })}
+                              className="w-3/5 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-900 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.overviewSecondaryCtaLink}
+                              onChange={(e) => patchServiceDetail({ overviewSecondaryCtaLink: e.target.value })}
+                              className="w-2/5 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-700 outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Slider Badges, Sub-Services Header, Deliverables, Custom Spec & Bottom CTA */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 bg-white rounded-xl border border-slate-200">
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Before / After Slider Badges</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.beforeBadge}
+                              onChange={(e) => patchServiceDetail({ beforeBadge: e.target.value })}
+                              placeholder="BEFORE"
+                              className="w-1/2 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.afterBadge}
+                              onChange={(e) => patchServiceDetail({ afterBadge: e.target.value })}
+                              placeholder="AFTER"
+                              className="w-1/2 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Slider Left / Right Footer Hints</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.slideLeftHint}
+                              onChange={(e) => patchServiceDetail({ slideLeftHint: e.target.value })}
+                              className="w-1/2 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-medium text-slate-800 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.slideRightHint}
+                              onChange={(e) => patchServiceDetail({ slideRightHint: e.target.value })}
+                              className="w-1/2 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-medium text-slate-800 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Sub-Services Eyebrow &amp; Heading ({`{name}`} supported)</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.subServicesBadge}
+                              onChange={(e) => patchServiceDetail({ subServicesBadge: e.target.value })}
+                              className="w-2/5 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold text-slate-800 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.subServicesHeading}
+                              onChange={(e) => patchServiceDetail({ subServicesHeading: e.target.value })}
+                              className="w-3/5 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Sub-Services Card Links (Primary / Quote)</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.subCardPrimaryLinkText}
+                              onChange={(e) => patchServiceDetail({ subCardPrimaryLinkText: e.target.value })}
+                              className="w-1/2 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.subCardSecondaryLinkText}
+                              onChange={(e) => patchServiceDetail({ subCardSecondaryLinkText: e.target.value })}
+                              className="w-1/2 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block font-bold text-slate-700 mb-1">Sub-Services Subtitle</label>
+                          <input
+                            type="text"
+                            value={resolvedCfg.subServicesSubtitle}
+                            onChange={(e) => patchServiceDetail({ subServicesSubtitle: e.target.value })}
+                            className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-medium text-slate-800 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Deliverables Section Heading</label>
+                          <input
+                            type="text"
+                            value={resolvedCfg.deliverablesHeading}
+                            onChange={(e) => patchServiceDetail({ deliverablesHeading: e.target.value })}
+                            className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Custom Spec Card Heading</label>
+                          <input
+                            type="text"
+                            value={resolvedCfg.specCardHeading}
+                            onChange={(e) => patchServiceDetail({ specCardHeading: e.target.value })}
+                            className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Deliverables Subtitle</label>
+                          <textarea
+                            rows={2}
+                            value={resolvedCfg.deliverablesSubtitle}
+                            onChange={(e) => patchServiceDetail({ deliverablesSubtitle: e.target.value })}
+                            className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-medium text-slate-800 outline-none"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="block font-bold text-slate-700">Custom Spec Card Copy &amp; Button</label>
+                          <textarea
+                            rows={2}
+                            value={resolvedCfg.specCardDescription}
+                            onChange={(e) => patchServiceDetail({ specCardDescription: e.target.value })}
+                            className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-medium text-slate-800 outline-none"
+                          />
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.specCardButtonText}
+                              onChange={(e) => patchServiceDetail({ specCardButtonText: e.target.value })}
+                              className="w-3/5 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-900 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.specCardButtonLink}
+                              onChange={(e) => patchServiceDetail({ specCardButtonLink: e.target.value })}
+                              className="w-2/5 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-mono text-slate-700 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Bottom CTA Badge &amp; Title ({`{name}`} supported)</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.bottomCtaBadge}
+                              onChange={(e) => patchServiceDetail({ bottomCtaBadge: e.target.value })}
+                              className="w-2/5 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold text-slate-800 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.bottomCtaTitle}
+                              onChange={(e) => patchServiceDetail({ bottomCtaTitle: e.target.value })}
+                              className="w-3/5 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Bottom CTA Primary / Secondary Text</label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={resolvedCfg.bottomCtaPrimaryText}
+                              onChange={(e) => patchServiceDetail({ bottomCtaPrimaryText: e.target.value })}
+                              className="w-1/2 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-900 outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={resolvedCfg.bottomCtaSecondaryText}
+                              onChange={(e) => patchServiceDetail({ bottomCtaSecondaryText: e.target.value })}
+                              className="w-1/2 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-900 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block font-bold text-slate-700 mb-1">Bottom CTA Description</label>
+                          <input
+                            type="text"
+                            value={resolvedCfg.bottomCtaDescription}
+                            onChange={(e) => patchServiceDetail({ bottomCtaDescription: e.target.value })}
+                            className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-medium text-slate-800 outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Section 2: Hero Banner Image */}
@@ -2130,6 +2636,164 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                     }}
                     defaultIcon="fa-solid fa-wand-magic-sparkles"
                   />
+
+                  {/* Expandable Small Labels, Overview & CTAs for Sub-Service Page */}
+                  <div className="pt-2 border-t border-slate-200/80">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedSubAdvanced((prev) => ({
+                          ...prev,
+                          [sub.id || String(idx)]: !prev[sub.id || String(idx)],
+                        }))
+                      }
+                      className="text-[11px] font-bold text-[#331638] hover:underline flex items-center gap-1.5"
+                    >
+                      <i
+                        className={`fa-solid ${
+                          expandedSubAdvanced[sub.id || String(idx)]
+                            ? "fa-chevron-up"
+                            : "fa-chevron-down"
+                        } text-[9px]`}
+                      />
+                      <span>
+                        {expandedSubAdvanced[sub.id || String(idx)]
+                          ? "Hide Sub-Page Labels & CTAs"
+                          : "Edit Sub-Page Labels, Overview Copy & CTAs"}
+                      </span>
+                    </button>
+
+                    {expandedSubAdvanced[sub.id || String(idx)] && (
+                      <div className="mt-3 p-3 bg-white rounded-xl border border-slate-200 space-y-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">Hero Badge</label>
+                            <input
+                              type="text"
+                              value={sub.heroBadge || ""}
+                              onChange={(e) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = { ...updated[idx], heroBadge: e.target.value };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                              }}
+                              placeholder={serviceForm.name}
+                              className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-[11px] outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">Overview Eyebrow</label>
+                            <input
+                              type="text"
+                              value={sub.overviewEyebrow || ""}
+                              onChange={(e) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = { ...updated[idx], overviewEyebrow: e.target.value };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                              }}
+                              placeholder="Service Overview"
+                              className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-[11px] outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Overview Heading</label>
+                          <input
+                            type="text"
+                            value={sub.overviewHeading || ""}
+                            onChange={(e) => {
+                              const updated = [...serviceForm.subServices];
+                              updated[idx] = { ...updated[idx], overviewHeading: e.target.value };
+                              setServiceForm({ ...serviceForm, subServices: updated });
+                            }}
+                            placeholder={`High-Quality, Consistent ${sub.name} Solutions`}
+                            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-[11px] outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1">Overview Second Paragraph</label>
+                          <textarea
+                            rows={2}
+                            value={sub.secondaryDesc || ""}
+                            onChange={(e) => {
+                              const updated = [...serviceForm.subServices];
+                              updated[idx] = { ...updated[idx], secondaryDesc: e.target.value };
+                              setServiceForm({ ...serviceForm, subServices: updated });
+                            }}
+                            placeholder="Our specialized editing team delivers handcrafted quality..."
+                            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-[11px] outline-none"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">Features Section Heading</label>
+                            <input
+                              type="text"
+                              value={sub.featuresHeading || ""}
+                              onChange={(e) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = { ...updated[idx], featuresHeading: e.target.value };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                              }}
+                              placeholder="Key Deliverables & Capabilities:"
+                              className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-[11px] outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">Bottom CTA Title</label>
+                            <input
+                              type="text"
+                              value={sub.ctaTitle || ""}
+                              onChange={(e) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = { ...updated[idx], ctaTitle: e.target.value };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                              }}
+                              placeholder={`Ready to Get Started with ${sub.name}?`}
+                              className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-[11px] outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">Primary CTA Button Text</label>
+                            <input
+                              type="text"
+                              value={sub.overviewPrimaryCtaText || ""}
+                              onChange={(e) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = {
+                                  ...updated[idx],
+                                  overviewPrimaryCtaText: e.target.value,
+                                  heroPrimaryCtaText: e.target.value,
+                                };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                              }}
+                              placeholder="Order Free Sample Edit"
+                              className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-[11px] outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">Secondary CTA Button Text</label>
+                            <input
+                              type="text"
+                              value={sub.overviewSecondaryCtaText || ""}
+                              onChange={(e) => {
+                                const updated = [...serviceForm.subServices];
+                                updated[idx] = {
+                                  ...updated[idx],
+                                  overviewSecondaryCtaText: e.target.value,
+                                  heroSecondaryCtaText: e.target.value,
+                                };
+                                setServiceForm({ ...serviceForm, subServices: updated });
+                              }}
+                              placeholder="Sample Gallery"
+                              className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-[11px] outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

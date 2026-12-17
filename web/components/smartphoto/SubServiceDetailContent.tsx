@@ -299,24 +299,24 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
       <InnerPageHero
         parentBreadcrumb={{ label: parentName, href: `/${parentSlug}` }}
         breadcrumbCurrent={resolvedTitle}
-        badge={parentName}
+        badge={matchedSubService?.heroBadge || parentName}
         badgeIcon={parentIcon}
         title={resolvedTitle}
         description={resolvedTagline}
         actions={
           <>
             <Link
-              href="/contact-us"
+              href={matchedSubService?.heroPrimaryCtaLink || "/contact-us"}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-white hover:bg-[#FAF5FB] text-[#331638] text-xs sm:text-sm font-bold uppercase tracking-wider shadow-xl shadow-black/25 transition-all hover:-translate-y-0.5 active:scale-[0.97]"
             >
-              <span>Order Free Sample Edit</span>
+              <span>{matchedSubService?.heroPrimaryCtaText || "Order Free Sample Edit"}</span>
               <i className="fa-solid fa-arrow-right text-[11px]" />
             </Link>
             <Link
-              href="/sample-images"
+              href={matchedSubService?.heroSecondaryCtaLink || "/sample-images"}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs sm:text-sm font-bold uppercase tracking-wider backdrop-blur-md transition-all hover:-translate-y-0.5 active:scale-[0.97]"
             >
-              <span>Sample Gallery</span>
+              <span>{matchedSubService?.heroSecondaryCtaText || "Sample Gallery"}</span>
             </Link>
           </>
         }
@@ -332,23 +332,25 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
                 <div className={is360ViewActive ? "lg:col-span-12" : "lg:col-span-6"}>
                   <span className="text-[#331638] text-xs font-bold uppercase tracking-widest">
-                    Service Overview
+                    {matchedSubService?.overviewEyebrow || "Service Overview"}
                   </span>
                   <h2 className="text-2xl md:text-4xl font-extrabold text-[#1B0B1E] mt-1.5 mb-4 leading-tight">
-                    High-Quality, Consistent {resolvedTitle} Solutions
+                    {matchedSubService?.overviewHeading ||
+                      `High-Quality, Consistent ${resolvedTitle} Solutions`}
                   </h2>
                   <p className="text-[#5C4D61] text-sm sm:text-base leading-relaxed mb-4">
                     {resolvedDescription}
                   </p>
                   <p className="text-[#6B5B70] text-sm leading-relaxed mb-6">
-                    Our specialized editing team delivers handcrafted quality adhering strictly to your color standards, file format specifications, and turnaround timelines.
+                    {matchedSubService?.secondaryDesc ||
+                      "Our specialized editing team delivers handcrafted quality adhering strictly to your color standards, file format specifications, and turnaround timelines."}
                   </p>
 
                   {/* Key Features */}
                   {resolvedFeatures && resolvedFeatures.length > 0 && (
                     <div className="mb-6">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-[#6B5B70] mb-3">
-                        Key Deliverables &amp; Capabilities:
+                        {matchedSubService?.featuresHeading || "Key Deliverables & Capabilities:"}
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {resolvedFeatures.map((f, i) => (
@@ -364,17 +366,17 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
                   {/* Action Buttons */}
                   <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3 mt-6">
                     <Link
-                      href="/contact-us"
+                      href={matchedSubService?.overviewPrimaryCtaLink || "/contact-us"}
                       className="btn-brand-primary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-md w-full sm:w-auto"
                     >
-                      Order Free Sample Edit
+                      {matchedSubService?.overviewPrimaryCtaText || "Order Free Sample Edit"}
                       <i className="fa-solid fa-arrow-right text-xs"></i>
                     </Link>
                     <Link
-                      href="/sample-images"
+                      href={matchedSubService?.overviewSecondaryCtaLink || "/sample-images"}
                       className="btn-brand-secondary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 w-full sm:w-auto"
                     >
-                      View Sample Gallery
+                      {matchedSubService?.overviewSecondaryCtaText || "View Sample Gallery"}
                     </Link>
                   </div>
                 </div>
@@ -428,12 +430,14 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
                             afterSrc={defaultAfter}
                             beforeAlt={`${resolvedTitle} Before`}
                             afterAlt={`${resolvedTitle} After`}
+                            beforeLabel={matchedSubService?.beforeBadge || "BEFORE"}
+                            afterLabel={matchedSubService?.afterBadge || "AFTER"}
                             title={resolvedTitle}
                           />
                         </div>
                         <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
-                          <span>&#9664; Slide Left: BEFORE</span>
-                          <span>Slide Right: AFTER &#9654;</span>
+                          <span>{matchedSubService?.slideLeftHint || "◀ Slide Left: BEFORE"}</span>
+                          <span>{matchedSubService?.slideRightHint || "Slide Right: AFTER ▶"}</span>
                         </div>
                       </>
                     )}
@@ -452,17 +456,18 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
           <div className="flex items-center justify-between mb-8 flex-wrap gap-3">
             <div>
               <h3 className="text-xl md:text-2xl font-extrabold text-[#1B0B1E]">
-                More in {parentName}
+                {matchedSubService?.siblingsHeading || `More in ${parentName}`}
               </h3>
               <p className="text-xs md:text-sm text-[#5C4D61] mt-1">
-                Explore complementary post-production services from our dedicated studio team.
+                {matchedSubService?.siblingsSubtitle ||
+                  "Explore complementary post-production services from our dedicated studio team."}
               </p>
             </div>
             <Link
               href={`/${parentSlug}`}
               className="text-xs font-bold uppercase tracking-wider text-[#331638] hover:underline"
             >
-              View All {parentName} Services &rarr;
+              {matchedSubService?.siblingsLinkText || `View All ${parentName} Services`} &rarr;
             </Link>
           </div>
 
@@ -490,14 +495,17 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
 
       {/* 4. UNIFIED PROFESSIONAL CTA */}
       <PageCTA
-        badge="Risk-Free Pilot Project"
+        badge={matchedSubService?.ctaBadge || "Risk-Free Pilot Project"}
         badgeIcon="fa-solid fa-wand-magic-sparkles"
-        title={`Ready to Get Started with ${resolvedTitle}?`}
-        description="Send your raw files today for an instant free sample edit and personalized volume rate estimate."
-        buttonText="Get Free Quote & Sample"
-        buttonLink="/contact-us"
-        secondaryButtonText="View Sample Gallery"
-        secondaryButtonLink="/sample-images"
+        title={matchedSubService?.ctaTitle || `Ready to Get Started with ${resolvedTitle}?`}
+        description={
+          matchedSubService?.ctaDescription ||
+          "Send your raw files today for an instant free sample edit and personalized volume rate estimate."
+        }
+        buttonText={matchedSubService?.ctaButtonText || "Get Free Quote & Sample"}
+        buttonLink={matchedSubService?.ctaButtonLink || "/contact-us"}
+        secondaryButtonText={matchedSubService?.ctaSecondaryText || "View Sample Gallery"}
+        secondaryButtonLink={matchedSubService?.ctaSecondaryLink || "/sample-images"}
       />
     </div>
     </StrictPageGuard>

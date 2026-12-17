@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { PageContent } from "@/types/content";
 import { IconPicker } from "@/components/admin/IconPicker";
+import type { PricingMatrixConfig } from "@/components/smartphoto/PricingShowcase";
 
 interface PricingPageEditorProps {
   page?: PageContent;
@@ -54,6 +55,9 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
 
   const tiersSection = page?.sections?.find((s: any) => s.type === "pricing_tiers");
   const [tiers, setTiers] = useState<any[]>(tiersSection?.tiers || defaultTiers);
+  const [matrixConfig, setMatrixConfig] = useState<PricingMatrixConfig>(
+    tiersSection?.matrixConfig || {}
+  );
 
   const ctaSection = page?.sections?.find((s: any) => s.type === "cta");
   const [bottomCtaHeading, setBottomCtaHeading] = useState(
@@ -85,6 +89,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
 
       const sec = page.sections?.find((s: any) => s.type === "pricing_tiers");
       if (sec?.tiers) setTiers(sec.tiers);
+      if (sec?.matrixConfig) setMatrixConfig(sec.matrixConfig);
 
       const cSec = page.sections?.find((s: any) => s.type === "cta");
       if (cSec) {
@@ -117,6 +122,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
           {
             type: "pricing_tiers",
             tiers: tiers,
+            matrixConfig: matrixConfig,
           },
           {
             type: "cta",
@@ -405,6 +411,105 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Small Labels, Rate Matrix Header & Volume Estimator Copy */}
+          <div className="border-t border-slate-100 pt-6 space-y-4 text-xs">
+            <h4 className="font-extrabold text-slate-900 text-sm">
+              Rate Matrix Labels, Card Badges &amp; Estimator Copy
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Section Eyebrow Badge</label>
+                <input
+                  type="text"
+                  value={matrixConfig.badge || ""}
+                  onChange={(e) => setMatrixConfig({ ...matrixConfig, badge: e.target.value })}
+                  placeholder="Transparent Rate Matrix"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Matrix Heading</label>
+                <input
+                  type="text"
+                  value={matrixConfig.heading || ""}
+                  onChange={(e) => setMatrixConfig({ ...matrixConfig, heading: e.target.value })}
+                  placeholder="Flexible Plans Built for Production Scale"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Matrix Side Note</label>
+                <input
+                  type="text"
+                  value={matrixConfig.subtext || ""}
+                  onChange={(e) => setMatrixConfig({ ...matrixConfig, subtext: e.target.value })}
+                  placeholder="Zero setup fees, zero long-term lock-in contracts..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Featured Badge Text</label>
+                <input
+                  type="text"
+                  value={matrixConfig.popularBadge || ""}
+                  onChange={(e) => setMatrixConfig({ ...matrixConfig, popularBadge: e.target.value })}
+                  placeholder="POPULAR"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Card Trial Label</label>
+                <input
+                  type="text"
+                  value={matrixConfig.freeTrialBadge || ""}
+                  onChange={(e) => setMatrixConfig({ ...matrixConfig, freeTrialBadge: e.target.value })}
+                  placeholder="5 Free Edits"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Card CTA Button Label</label>
+                <input
+                  type="text"
+                  value={matrixConfig.tierCtaText || ""}
+                  onChange={(e) => setMatrixConfig({ ...matrixConfig, tierCtaText: e.target.value })}
+                  placeholder="Start Free Trial"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Estimator Eyebrow Badge</label>
+                <input
+                  type="text"
+                  value={matrixConfig.estimatorBadge || ""}
+                  onChange={(e) => setMatrixConfig({ ...matrixConfig, estimatorBadge: e.target.value })}
+                  placeholder="INTERACTIVE // VOLUME ESTIMATOR"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Estimator Heading</label>
+                <input
+                  type="text"
+                  value={matrixConfig.estimatorHeading || ""}
+                  onChange={(e) => setMatrixConfig({ ...matrixConfig, estimatorHeading: e.target.value })}
+                  placeholder="Calculate Your Studio Savings"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Estimator Button Label</label>
+                <input
+                  type="text"
+                  value={matrixConfig.estimatorCtaText || ""}
+                  onChange={(e) => setMatrixConfig({ ...matrixConfig, estimatorCtaText: e.target.value })}
+                  placeholder="Lock Volume Quote & 5 Free Edits"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none"
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}

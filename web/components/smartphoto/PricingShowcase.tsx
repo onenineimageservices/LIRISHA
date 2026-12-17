@@ -84,11 +84,38 @@ const VOLUME_PRESETS = [
   { count: 5000, label: "5,000+ / mo", discount: 0.25 },
 ];
 
-export interface PricingShowcaseProps {
-  tiers?: PricingTier[] | null;
+export interface PricingMatrixConfig {
+  badge?: string;
+  heading?: string;
+  subtext?: string;
+  popularBadge?: string;
+  freeTrialBadge?: string;
+  tierCtaText?: string;
+  estimatorBadge?: string;
+  estimatorHeading?: string;
+  estimatorSubtitle?: string;
+  estimatorCtaText?: string;
+  estimatorFootnote?: string;
+  perks?: { icon: string; title: string; desc: string }[];
 }
 
-export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers }) => {
+export interface PricingShowcaseProps {
+  tiers?: PricingTier[] | null;
+  matrixConfig?: PricingMatrixConfig | null;
+}
+
+const DEFAULT_PRICING_PERKS = [
+  { icon: "fa-solid fa-wand-magic-sparkles", title: "5 Free Pilot Edits", desc: "Validate quality on your raw images first" },
+  { icon: "fa-solid fa-check-double", title: "3-Stage QC Audit", desc: "Independent supervisor check per batch" },
+  { icon: "fa-solid fa-rotate-left", title: "Unlimited Revisions", desc: "Zero-fee tweaks until 100% compliant" },
+  { icon: "fa-solid fa-shield-halved", title: "NDA & SFTP Security", desc: "Encrypted transfer & strict data purge" },
+];
+
+export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixConfig }) => {
+  const activePerks =
+    matrixConfig?.perks && matrixConfig.perks.length > 0
+      ? matrixConfig.perks
+      : DEFAULT_PRICING_PERKS;
   const activeTiers =
     tiers && Array.isArray(tiers) && tiers.length > 0
       ? tiers.map((t, idx) => ({
@@ -118,14 +145,15 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers }) => {
           <div>
             <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-widest text-[#331638] bg-[#F4EFF6] border border-[#DFC7E5] px-3 py-1 rounded-lg mb-2">
               <span className="w-1.5 h-1.5 rounded-full bg-[#331638]" />
-              Transparent Rate Matrix
+              {matrixConfig?.badge || "Transparent Rate Matrix"}
             </span>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1B0B1E] tracking-tight mb-0">
-              Flexible Plans Built for Production Scale
+              {matrixConfig?.heading || "Flexible Plans Built for Production Scale"}
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-[#5C4D61] max-w-md mb-0">
-            Zero setup fees, zero long-term lock-in contracts, and 5 free trial sample edits included for every new studio.
+            {matrixConfig?.subtext ||
+              "Zero setup fees, zero long-term lock-in contracts, and 5 free trial sample edits included for every new studio."}
           </p>
         </div>
 
@@ -160,7 +188,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers }) => {
                     </div>
                     {isFeatured && (
                       <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-md border bg-emerald-500/20 border-emerald-400/30 text-emerald-300">
-                        POPULAR
+                        {matrixConfig?.popularBadge || "POPULAR"}
                       </span>
                     )}
                   </div>
@@ -231,7 +259,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers }) => {
                       <span>{tier.turnaround || "12–24 Hours"}</span>
                     </span>
                     <span className={isFeatured ? "text-emerald-300" : "text-[#331638]"}>
-                      5 Free Edits
+                      {matrixConfig?.freeTrialBadge || "5 Free Edits"}
                     </span>
                   </div>
 
@@ -243,7 +271,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers }) => {
                         : "bg-[#331638] hover:bg-[#4A2052] text-white shadow-sm"
                     }`}
                   >
-                    <span>Start Free Trial</span>
+                    <span>{matrixConfig?.tierCtaText || "Start Free Trial"}</span>
                     <i className="fa-solid fa-arrow-right text-[10px]" />
                   </Link>
                 </div>
@@ -260,13 +288,14 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers }) => {
           <div className="lg:col-span-7 p-4 sm:p-8 space-y-5 sm:space-y-6">
             <div>
               <span className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#331638] bg-[#F4EFF6] border border-[#E2D6E7] px-2.5 py-1 rounded-md">
-                INTERACTIVE // VOLUME ESTIMATOR
+                {matrixConfig?.estimatorBadge || "INTERACTIVE // VOLUME ESTIMATOR"}
               </span>
               <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#1B0B1E] mt-2.5 mb-1">
-                Calculate Your Studio Savings
+                {matrixConfig?.estimatorHeading || "Calculate Your Studio Savings"}
               </h3>
               <p className="text-xs sm:text-sm text-[#5C4D61] mb-0">
-                Select your editing workflow and monthly batch volume to estimate per-image rates and volume discounts.
+                {matrixConfig?.estimatorSubtitle ||
+                  "Select your editing workflow and monthly batch volume to estimate per-image rates and volume discounts."}
               </p>
             </div>
 
@@ -410,11 +439,12 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers }) => {
                 href="/contact-us"
                 className="w-full py-3.5 px-5 rounded-xl bg-white hover:bg-[#FAF5FB] text-[#331638] font-bold text-xs uppercase tracking-wider shadow-lg transition-all hover:-translate-y-0.5 active:scale-[0.98] flex items-center justify-center gap-2"
               >
-                <span>Lock Volume Quote &amp; 5 Free Edits</span>
+                <span>{matrixConfig?.estimatorCtaText || "Lock Volume Quote & 5 Free Edits"}</span>
                 <i className="fa-solid fa-arrow-right text-[10px]" />
               </Link>
               <p className="font-mono text-[10px] text-center text-[#C7B3CC] mb-0">
-                Estimates guide onboarding; final quotes calibrated from your 5 free sample files.
+                {matrixConfig?.estimatorFootnote ||
+                  "Estimates guide onboarding; final quotes calibrated from your 5 free sample files."}
               </p>
             </div>
           </div>
@@ -423,12 +453,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers }) => {
 
       {/* 3. INCLUDED IN EVERY PLAN BAR */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {[
-          { icon: "fa-solid fa-wand-magic-sparkles", title: "5 Free Pilot Edits", desc: "Validate quality on your raw images first" },
-          { icon: "fa-solid fa-check-double", title: "3-Stage QC Audit", desc: "Independent supervisor check per batch" },
-          { icon: "fa-solid fa-rotate-left", title: "Unlimited Revisions", desc: "Zero-fee tweaks until 100% compliant" },
-          { icon: "fa-solid fa-shield-halved", title: "NDA & SFTP Security", desc: "Encrypted transfer & strict data purge" },
-        ].map((perk, idx) => (
+        {activePerks.map((perk, idx) => (
           <div
             key={idx}
             className="group industrial-card bg-[#FAF8FB] hover:bg-white rounded-2xl p-4 sm:p-5 border border-[#E2DAE6] hover:border-[#331638]/50 transition-all"

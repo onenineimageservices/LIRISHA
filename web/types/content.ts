@@ -13,6 +13,33 @@ export interface SubServiceItem {
   panorama360Src?: string;
   panorama360BeforeSrc?: string;
   panorama360Placement?: "tab" | "replace" | string;
+  heroBadge?: string;
+  heroPrimaryCtaText?: string;
+  heroPrimaryCtaLink?: string;
+  heroSecondaryCtaText?: string;
+  heroSecondaryCtaLink?: string;
+  overviewEyebrow?: string;
+  overviewHeading?: string;
+  secondaryDesc?: string;
+  featuresHeading?: string;
+  overviewPrimaryCtaText?: string;
+  overviewPrimaryCtaLink?: string;
+  overviewSecondaryCtaText?: string;
+  overviewSecondaryCtaLink?: string;
+  beforeBadge?: string;
+  afterBadge?: string;
+  slideLeftHint?: string;
+  slideRightHint?: string;
+  siblingsHeading?: string;
+  siblingsSubtitle?: string;
+  siblingsLinkText?: string;
+  ctaBadge?: string;
+  ctaTitle?: string;
+  ctaDescription?: string;
+  ctaButtonText?: string;
+  ctaButtonLink?: string;
+  ctaSecondaryText?: string;
+  ctaSecondaryLink?: string;
 }
 
 export interface ServiceCategory {

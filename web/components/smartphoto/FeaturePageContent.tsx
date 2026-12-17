@@ -645,7 +645,10 @@ export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => 
             </div>
           ) : pageType === "pricing" ? (
             <div className="space-y-12">
-              <PricingShowcase tiers={resolvedPricingTiers} />
+              <PricingShowcase
+                tiers={resolvedPricingTiers}
+                matrixConfig={pricingTiersObj?.matrixConfig}
+              />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {current.sections.map((sec: any, idx: number) => (

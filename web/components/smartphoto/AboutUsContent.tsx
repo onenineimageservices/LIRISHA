@@ -64,6 +64,8 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
   const automationSection = pageData?.sections?.find(
     (s: any) => s.type === "automation"
   );
+  const automationBadge =
+    automationSection?.badge || "Craft Meets Precision Pipeline";
   const automationTitle =
     automationSection?.title ||
     "Smart Pre-Processing Accelerates Delivery. Master Retouchers Define the Final Frame.";
@@ -81,12 +83,21 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
 
   // 4. Scale Section Content
   const scaleSection = pageData?.sections?.find((s: any) => s.type === "scale");
+  const scaleBadge = scaleSection?.badge || "Round-the-Clock Production";
   const scaleTitle =
     scaleSection?.title ||
     "From Boutiques to Enterprise Catalogs, Built Around Your Deadlines";
   const scaleDescription =
     scaleSection?.description ||
     "Whether you shoot twenty properties a month or upload tens of thousands of seasonal SKUs, One Nine Image Editing Services assigns a calibrated pod to learn your lookbook, lighting preferences, and export specs. Operating across continuous global shifts from our Bangalore studio headquarters, we absorb seasonal spikes effortlessly with guaranteed 12–24 hour delivery and dedicated account coordinators.";
+  const scaleBadges =
+    Array.isArray(scaleSection?.badges) && scaleSection.badges.length > 0
+      ? scaleSection.badges
+      : [
+          { icon: "fa-solid fa-bolt", label: "12–24h SLA" },
+          { icon: "fa-solid fa-layer-group", label: "Dedicated Pods" },
+          { icon: "fa-solid fa-shield-halved", label: "NDA & SFTP" },
+        ];
   const scaleImage =
     scaleSection?.image || "/images/about/professionals-1.webp";
 
@@ -140,6 +151,8 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
   const whyChooseSection = pageData?.sections?.find(
     (s: any) => s.type === "why_choose"
   );
+  const whyChooseBadge =
+    whyChooseSection?.badge || "Our Core Differentiators";
   const whyChooseTitle =
     whyChooseSection?.title || "Why Leading Visual Brands Partner With One Nine";
   const whyChooseDescription =
@@ -160,6 +173,11 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
   const processSection = pageData?.sections?.find(
     (s: any) => s.type === "process_cards"
   );
+  const processHeading =
+    processSection?.heading || "Explore Our Studio Standards";
+  const processSubtitle =
+    processSection?.subtitle ||
+    "Every engagement is backed by enterprise data security, calibrated QA, and transparent rates.";
   const processCards =
     processSection?.items && processSection.items.length > 0
       ? processSection.items
@@ -261,7 +279,7 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
           <div className="text-center max-w-3xl mx-auto mb-10">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-[#331638] bg-[#F3E8F6] border border-[#DFC7E5] mb-4">
               <span className="w-1.5 h-1.5 rounded-full bg-[#331638]" />
-              <span>Craft Meets Precision Pipeline</span>
+              <span>{automationBadge}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1B0B1E] tracking-tight leading-[1.18]">
               {automationTitle}
@@ -308,7 +326,7 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
             <div className="lg:col-span-6 space-y-5">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-[#331638] bg-[#F7F1F8] border border-[#E5D4E8]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#331638]" />
-                <span>Round-the-Clock Production</span>
+                <span>{scaleBadge}</span>
               </div>
 
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1B0B1E] tracking-tight leading-[1.18]">
@@ -320,11 +338,7 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                {[
-                  { icon: "fa-solid fa-bolt", label: "12–24h SLA" },
-                  { icon: "fa-solid fa-layer-group", label: "Dedicated Pods" },
-                  { icon: "fa-solid fa-shield-halved", label: "NDA & SFTP" },
-                ].map((badgeItem, bIdx) => (
+                {scaleBadges.map((badgeItem: any, bIdx: number) => (
                   <div
                     key={bIdx}
                     className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#FAF8FB] border border-[#E5DCE8] text-xs font-bold text-[#1B0B1E]"
@@ -357,7 +371,7 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
           <div className="text-center max-w-3xl mx-auto mb-12">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-[#331638] bg-[#F3E8F6] border border-[#DFC7E5] mb-4">
               <span className="w-1.5 h-1.5 rounded-full bg-[#331638]" />
-              <span>Our Core Differentiators</span>
+              <span>{whyChooseBadge}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#1B0B1E] tracking-tight mb-3">
               {whyChooseTitle}
@@ -405,10 +419,10 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1B0B1E] tracking-tight mb-2">
-              Explore Our Studio Standards
+              {processHeading}
             </h2>
             <p className="text-sm text-[#5C4D61]">
-              Every engagement is backed by enterprise data security, calibrated QA, and transparent rates.
+              {processSubtitle}
             </p>
           </div>
 

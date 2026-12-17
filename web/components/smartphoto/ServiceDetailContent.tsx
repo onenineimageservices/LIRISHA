@@ -11,13 +11,31 @@ import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
 import { SITE_BRAND_NAME, SITE_URL } from "@/lib/seo";
+import {
+  DEFAULT_SERVICE_DETAIL_CONFIG,
+  interpolateServiceName,
+  type ServiceDetailConfig,
+} from "@/lib/serviceDetailConfig";
 
 
 interface ServiceDetailProps {
   service: ServiceCategory;
+  detailConfig?: ServiceDetailConfig;
 }
 
-export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) => {
+export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({
+  service,
+  detailConfig,
+}) => {
+  const cfg = detailConfig || DEFAULT_SERVICE_DETAIL_CONFIG;
+  const metricCards = [
+    { label: cfg.turnaroundLabel, value: service.turnaroundTime, accent: true },
+    { label: cfg.formatLabel, value: cfg.formatValue, accent: false },
+    { label: cfg.qualityLabel, value: cfg.qualityValue, accent: true },
+    ...(cfg.extraMetrics || [])
+      .filter((m) => m?.label?.trim() || m?.value?.trim())
+      .map((m) => ({ label: m.label, value: m.value, accent: true })),
+  ];
   const visibleSubServices = (service.subServices || []).filter((sub) => sub.isActive !== false);
   const isNamed360 = /\b360\b|360°/i.test(service.name || "");
   const is360Enabled =
@@ -71,24 +89,24 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
       <InnerPageHero
         parentBreadcrumb={{ label: "Services", href: "/services" }}
         breadcrumbCurrent={service.name}
-        badge="Professional Image Editing"
+        badge={cfg.heroBadge}
         badgeIcon={service.iconClass}
         title={service.name}
         description={service.tagline}
         actions={
           <>
             <Link
-              href="/contact-us"
+              href={cfg.heroPrimaryCtaLink || "/contact-us"}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-white hover:bg-[#FAF5FB] text-[#331638] text-xs sm:text-sm font-bold uppercase tracking-wider shadow-xl shadow-black/25 transition-all hover:-translate-y-0.5 active:scale-[0.97]"
             >
-              <span>Request Free Pilot Trial</span>
+              <span>{cfg.heroPrimaryCtaText}</span>
               <i className="fa-solid fa-arrow-right text-[11px]" />
             </Link>
             <Link
-              href="/sample-images"
+              href={cfg.heroSecondaryCtaLink || "/sample-images"}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs sm:text-sm font-bold uppercase tracking-wider backdrop-blur-md transition-all hover:-translate-y-0.5 active:scale-[0.97]"
             >
-              <span>Sample Gallery</span>
+              <span>{cfg.heroSecondaryCtaText}</span>
             </Link>
           </>
         }
@@ -104,47 +122,48 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
                 <div className={is360ViewActive ? "lg:col-span-12" : "lg:col-span-6"}>
                   <span className="text-[#331638] text-xs font-bold uppercase tracking-widest">
-                    Overview &amp; Value
+                    {cfg.overviewBadge}
                   </span>
                   <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#1B0B1E] mt-1.5 mb-4 tracking-tight leading-tight">
-                    Scale Your Production Without Compromising on Quality
+                    {cfg.overviewHeading}
                   </h2>
                   <p className="text-[#5C4D61] text-sm sm:text-base leading-relaxed mb-4">
                     {service.fullDesc}
                   </p>
                   <p className="text-[#6B5B70] text-sm leading-relaxed mb-6">
-                    One Nine acts as a seamless extension of your in-house creative team. Our dedicated Adobe-certified specialists execute pixel-level adjustments while maintaining rigorous turnaround SLAs.
+                    {cfg.secondaryDesc}
                   </p>
 
                   {/* Metrics Pills */}
                   <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 mb-6 ${is360ViewActive ? "max-w-2xl" : ""}`}>
-                    <div className="bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center">
-                      <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">Turnaround</div>
-                      <div className="text-sm sm:text-base font-bold text-[#331638]">{service.turnaroundTime}</div>
-                    </div>
-                    <div className="bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center">
-                      <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">Format</div>
-                      <div className="text-sm sm:text-base font-bold text-[#1B0B1E]">PSD / TIFF / JPG</div>
-                    </div>
-                    <div className="bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center col-span-2 sm:col-span-1">
-                      <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">Quality SLA</div>
-                      <div className="text-sm sm:text-base font-bold text-[#331638]">99.4% Pass</div>
-                    </div>
+                    {metricCards.map((mc, mIdx) => (
+                      <div
+                        key={mIdx}
+                        className={`bg-[#FAF8FB] p-3 sm:p-3.5 rounded-xl border border-[#E5DCE8] text-center ${
+                          metricCards.length === 3 && mIdx === 2 ? "col-span-2 sm:col-span-1" : ""
+                        }`}
+                      >
+                        <div className="text-[11px] sm:text-xs text-[#5C4D61] font-medium">{mc.label}</div>
+                        <div className={`text-sm sm:text-base font-bold ${mc.accent ? "text-[#331638]" : "text-[#1B0B1E]"}`}>
+                          {mc.value}
+                        </div>
+                      </div>
+                    ))}
                   </div>
 
                   <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3">
                     <Link
-                      href="/contact-us"
+                      href={cfg.overviewPrimaryCtaLink || "/contact-us"}
                       className="btn-brand-primary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 shadow-md w-full sm:w-auto"
                     >
-                      Request Free Pilot Trial
+                      {cfg.overviewPrimaryCtaText}
                       <i className="fa-solid fa-arrow-right text-xs"></i>
                     </Link>
                     <Link
-                      href="/sample-images"
+                      href={cfg.overviewSecondaryCtaLink || "/sample-images"}
                       className="btn-brand-secondary px-6 py-3 rounded-full font-semibold text-sm inline-flex items-center justify-center gap-2 w-full sm:w-auto"
                     >
-                      View Sample Images
+                      {cfg.overviewSecondaryCtaText}
                     </Link>
                   </div>
                 </div>
@@ -198,12 +217,14 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
                             afterSrc={service.afterSrc}
                             beforeAlt={service.beforeAlt}
                             afterAlt={service.afterAlt}
+                            beforeLabel={cfg.beforeBadge}
+                            afterLabel={cfg.afterBadge}
                             title={service.name}
                           />
                         </div>
                         <div className="flex justify-between w-full mt-3 text-[11px] sm:text-xs text-[#5C4D61] px-1 sm:px-2 font-medium gap-2">
-                          <span>&#9664; Slide Left: BEFORE</span>
-                          <span>Slide Right: AFTER &#9654;</span>
+                          <span>{cfg.slideLeftHint}</span>
+                          <span>{cfg.slideRightHint}</span>
                         </div>
                       </>
                     )}
@@ -247,13 +268,13 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-12">
             <span className="text-[#331638] text-xs font-bold uppercase tracking-widest">
-              Specialized Sub-Services
+              {cfg.subServicesBadge}
             </span>
             <h2 className="text-3xl md:text-4xl font-extrabold text-[#1B0B1E] mt-1.5 mb-3">
-              Included {service.name} Solutions
+              {interpolateServiceName(cfg.subServicesHeading, service.name)}
             </h2>
             <p className="text-[#5C4D61] text-sm md:text-base">
-              Customized post-production options designed to meet your specific commercial requirements.
+              {cfg.subServicesSubtitle}
             </p>
           </div>
 
@@ -295,13 +316,13 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
                       href={subUrl}
                       className="text-xs font-bold text-[#331638] hover:underline inline-flex items-center gap-1.5"
                     >
-                      View Details &rarr;
+                      {cfg.subCardPrimaryLinkText} &rarr;
                     </Link>
                     <Link
                       href="/contact-us"
                       className="text-xs font-semibold text-[#5C4D61] hover:text-[#331638]"
                     >
-                      Get Quote
+                      {cfg.subCardSecondaryLinkText}
                     </Link>
                   </div>
                 </div>
@@ -317,10 +338,10 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 items-center">
             <div className="lg:col-span-6">
               <h2 className="text-2xl md:text-3xl font-extrabold text-[#1B0B1E] mb-4">
-                Deliverables &amp; Technical Standards
+                {cfg.deliverablesHeading}
               </h2>
               <p className="text-[#5C4D61] text-sm leading-relaxed mb-6">
-                All files are processed using genuine Adobe Creative Cloud licenses, color-calibrated IPS displays, and strict color-space management (sRGB, Adobe RGB 1998, or CMYK).
+                {cfg.deliverablesSubtitle}
               </p>
 
               <div className="space-y-3">
@@ -336,15 +357,15 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
             <div className="lg:col-span-6">
               <div className="bg-gradient-to-br from-[#1A0A1D] to-[#331638] text-white p-6 sm:p-8 rounded-2xl sm:rounded-3xl relative overflow-hidden border border-white/10 shadow-xl">
                 <div className="relative z-10">
-                  <h3 className="text-xl sm:text-2xl font-bold mb-2">Need a Custom Specification?</h3>
+                  <h3 className="text-xl sm:text-2xl font-bold mb-2">{cfg.specCardHeading}</h3>
                   <p className="text-[#D7C8DB] text-sm leading-relaxed mb-6">
-                    We routinely build customized batch actions, specific naming conventions, and layer structures tailored to our clients&apos; automated publishing pipelines.
+                    {cfg.specCardDescription}
                   </p>
                   <Link
-                    href="/contact-us"
+                    href={cfg.specCardButtonLink || "/contact-us"}
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-white hover:bg-[#F3E8FF] text-[#331638] font-bold text-sm shadow-md transition-all"
                   >
-                    <span>Discuss Custom Workflow</span>
+                    <span>{cfg.specCardButtonText}</span>
                     <i className="fa-solid fa-arrow-right text-xs"></i>
                   </Link>
                 </div>
@@ -356,14 +377,14 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({ service }) 
 
       {/* 5. UNIFIED PROFESSIONAL BOTTOM CTA */}
       <PageCTA
-        badge="Dedicated Studio Team"
+        badge={cfg.bottomCtaBadge}
         badgeIcon="fa-solid fa-wand-magic-sparkles"
-        title={`Ready to Outsource ${service.name}?`}
-        description="Get started with a free sample test edit and dedicated account manager support within 12 hours."
-        buttonText="Get Free Quote & Sample"
-        buttonLink="/contact-us"
-        secondaryButtonText="View Sample Gallery"
-        secondaryButtonLink="/sample-images"
+        title={interpolateServiceName(cfg.bottomCtaTitle, service.name)}
+        description={cfg.bottomCtaDescription}
+        buttonText={cfg.bottomCtaPrimaryText}
+        buttonLink={cfg.bottomCtaPrimaryLink}
+        secondaryButtonText={cfg.bottomCtaSecondaryText}
+        secondaryButtonLink={cfg.bottomCtaSecondaryLink}
       />
     </div>
   );

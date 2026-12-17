@@ -3,7 +3,12 @@ import { notFound } from "next/navigation";
 import { ServiceDetailContent } from "@/components/smartphoto/ServiceDetailContent";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
 import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
-import { getServiceResultBySlug, getSettingsResult } from "@/lib/api/content";
+import {
+  getPageContentResult,
+  getServiceResultBySlug,
+  getSettingsResult,
+} from "@/lib/api/content";
+import { resolveServiceDetailConfig } from "@/lib/serviceDetailConfig";
 import {
   evaluateStrictPageGate,
   extractImageUrlsFromService,
@@ -16,9 +21,10 @@ export async function ServicePageView({
   slug: string;
   fallbackSlug?: string;
 }) {
-  const [primaryRes, settingsRes] = await Promise.all([
+  const [primaryRes, settingsRes, servicesPageRes] = await Promise.all([
     getServiceResultBySlug(slug),
     getSettingsResult(),
+    getPageContentResult("services"),
   ]);
 
   let activeRes = primaryRes;
@@ -72,9 +78,15 @@ export async function ServicePageView({
     );
   }
 
+  const detailConfig = resolveServiceDetailConfig(
+    servicesPageRes.data,
+    service.id,
+    service.slug
+  );
+
   return (
     <StrictPageGuard pageLabel={service.name}>
-      <ServiceDetailContent service={service} />
+      <ServiceDetailContent service={service} detailConfig={detailConfig} />
     </StrictPageGuard>
   );
 }
