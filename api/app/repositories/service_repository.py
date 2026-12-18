@@ -19,6 +19,19 @@ class ServiceRepository(BaseRepository):
         if _360_columns_ensured:
             return
         try:
+            existing = self.fetch_one(
+                """
+                SELECT 1 AS present
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'services'
+                  AND column_name = 'enable_360'
+                LIMIT 1
+                """
+            )
+            if existing and existing.get("present"):
+                _360_columns_ensured = True
+                return
             self.execute(
                 """
                 ALTER TABLE services

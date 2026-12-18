@@ -6,6 +6,7 @@ import { ImageComparisonSlider } from "./ImageComparisonSlider";
 import { Panorama360Viewer } from "./Panorama360Viewer";
 import { GalleryTab, ServiceCategory } from "@/types/content";
 import { useStrictGuard } from "@/components/strict/StrictPageGuard";
+import { is360GalleryItem, normalizeLegacyCloudUrl } from "@/lib/portfolio360";
 
 export interface FeaturedPortfolioItem {
   id: string;
@@ -90,8 +91,8 @@ function find360Item(
       );
 
     if (matchedSub) {
-      const afterSrc = (matchedSub.panorama360Src || matchedSub.afterSrc || "").trim();
-      const beforeSrc = (matchedSub.panorama360BeforeSrc || matchedSub.beforeSrc || "").trim();
+      const afterSrc = normalizeLegacyCloudUrl(matchedSub.panorama360Src || matchedSub.afterSrc || "");
+      const beforeSrc = normalizeLegacyCloudUrl(matchedSub.panorama360BeforeSrc || matchedSub.beforeSrc || "");
       if (afterSrc) {
         return {
           id: "360-virtual-staging",
@@ -128,8 +129,8 @@ function find360Item(
         title: item360.title || "360° Before & After Panorama",
         summary:
           "Inspect before & after 360° panoramas side-by-side with synchronized rotation and zoom—drag to look around, toggle Sync, or launch fullscreen.",
-        beforeSrc: item360.beforeSrc || "",
-        afterSrc: item360.afterSrc,
+        beforeSrc: normalizeLegacyCloudUrl(item360.beforeSrc || ""),
+        afterSrc: normalizeLegacyCloudUrl(item360.afterSrc),
         beforeAlt: item360.beforeAlt || `${item360.title} Before`,
         afterAlt: item360.afterAlt || `${item360.title} After`,
         serviceHref: item360.ctaLink || "/real-estate/360-virtual-staging",
@@ -152,14 +153,14 @@ export function buildItemsFromBackend(
     let addedForTab = 0;
     for (const item of tab.items) {
       if (!item || !item.beforeSrc || !item.afterSrc) continue;
-      if (/360/i.test(item.title || "")) continue;
+      if (is360GalleryItem(item) || /360/i.test(item.title || "")) continue;
       collected.push({
         id: item.id || `${tab.id}-${collected.length}`,
         category: resolveSpecialtyLabel(item.title || "", tab.name),
         title: item.title || tab.name,
         summary: `Live before & after ${tab.name.toLowerCase()} transformation delivered with calibrated precision.`,
-        beforeSrc: item.beforeSrc,
-        afterSrc: item.afterSrc,
+        beforeSrc: normalizeLegacyCloudUrl(item.beforeSrc),
+        afterSrc: normalizeLegacyCloudUrl(item.afterSrc),
         beforeAlt: item.beforeAlt || `${item.title} Before`,
         afterAlt: item.afterAlt || `${item.title} After`,
         serviceHref: item.ctaLink || "/sample-images",

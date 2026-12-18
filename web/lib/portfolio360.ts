@@ -186,13 +186,61 @@ export function buildOrderedPortfolioTabEntries(
   return entries;
 }
 
+export const LEGACY_360_CLOUDINARY_MAP: Record<string, string> = {
+  "/portfolio/real estate/360 virtual staging/bedroom1.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492283/onenine/migrated/portfolio/real_estate/360_virtual_staging/bedroom1.jpg",
+  "/portfolio/real estate/360 virtual staging/bedroom1_final.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492290/onenine/migrated/portfolio/real_estate/360_virtual_staging/bedroom1_final.jpg",
+  "/portfolio/real estate/360 virtual staging/masterbedroom.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498160/onenine/migrated/portfolio/real_estate/360_virtual_staging/masterbedroom.jpg",
+  "/portfolio/real estate/360 virtual staging/masterbedroom_final.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498167/onenine/migrated/portfolio/real_estate/360_virtual_staging/masterbedroom_final.jpg",
+  "/portfolio/real estate/360 virtual staging/kitchen.livingroompano.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492296/onenine/migrated/portfolio/real_estate/360_virtual_staging/kitchen.livingroompano.jpg",
+  "/portfolio/real estate/360 virtual staging/kitchen.livingroompano_final.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492304/onenine/migrated/portfolio/real_estate/360_virtual_staging/kitchen.livingroompano_final.jpg",
+  "/portfolio/real estate/360 virtual staging/kitchen.livingroompano1.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498174/onenine/migrated/portfolio/real_estate/360_virtual_staging/Kitchen.Livingroompano1.jpg",
+  "/portfolio/real estate/360 virtual staging/kitchen.livingroompano1_final.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498179/onenine/migrated/portfolio/real_estate/360_virtual_staging/Kitchen.Livingroompano1_final.jpg",
+  "/portfolio/real estate/360 virtual staging/hallway.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498186/onenine/migrated/portfolio/real_estate/360_virtual_staging/hallway.jpg",
+  "/portfolio/real estate/360 virtual staging/hallway_final.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797498191/onenine/migrated/portfolio/real_estate/360_virtual_staging/hallway_final.jpg",
+  "/portfolio/real estate/360 enhancement/r0011258_20220813120525.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492224/onenine/migrated/portfolio/real_estate/360_enhancement/R0011258_20220813120525.jpg",
+  "/portfolio/real estate/360 enhancement/r0011258_20220813120525_panoa.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492249/onenine/migrated/portfolio/real_estate/360_enhancement/R0011258_20220813120525_panoa.jpg",
+  "/portfolio/real estate/360 enhancement/r0011263_20220813120950.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492269/onenine/migrated/portfolio/real_estate/360_enhancement/R0011263_20220813120950.jpg",
+  "/portfolio/real estate/360 enhancement/r0011263_20220813120950_panoa.jpg":
+    "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492276/onenine/migrated/portfolio/real_estate/360_enhancement/R0011263_20220813120950_panoa.jpg",
+};
+
+export function normalizeLegacyCloudUrl(rawUrl: string | undefined | null): string {
+  if (!rawUrl || typeof rawUrl !== "string") return "";
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return "";
+  const mapped = LEGACY_360_CLOUDINARY_MAP[trimmed.toLowerCase()];
+  return mapped || trimmed;
+}
+
 export function is360GalleryItem(item: GalleryItem): boolean {
   if (!item) return false;
   if (item.viewMode === "360") return true;
   if (item.panoramaSrc?.trim() || item.panoramaBeforeSrc?.trim()) return true;
   const afterLower = (item.afterSrc || "").toLowerCase();
   const beforeLower = (item.beforeSrc || "").toLowerCase();
-  return afterLower.includes("/360 ") || beforeLower.includes("/360 ");
+  return (
+    afterLower.includes("/360 ") ||
+    afterLower.includes("/360_") ||
+    beforeLower.includes("/360 ") ||
+    beforeLower.includes("/360_")
+  );
+}
+
+export function getNon360ItemsForTab(tab: GalleryTab): GalleryItem[] {
+  return (tab?.items || []).filter((item) => !is360GalleryItem(item));
 }
 
 export function isRealEstateTab(tab: GalleryTab): boolean {
@@ -222,9 +270,13 @@ export function get360ItemsForTab(tab: GalleryTab): Resolved360Item[] {
   const seenSrcs = new Set<string>();
 
   for (const item of explicitItems) {
-    const panoSrc = (item.panoramaSrc || item.afterSrc || item.panoramaBeforeSrc || item.beforeSrc || "").trim();
+    const panoSrc = normalizeLegacyCloudUrl(
+      item.panoramaSrc || item.afterSrc || item.panoramaBeforeSrc || item.beforeSrc || ""
+    );
     if (!panoSrc) continue;
-    const rawBefore = (item.panoramaBeforeSrc || item.beforeSrc || "").trim();
+    const rawBefore = normalizeLegacyCloudUrl(
+      item.panoramaBeforeSrc || item.beforeSrc || ""
+    );
     const panoBefore = rawBefore && rawBefore !== panoSrc ? rawBefore : undefined;
     seenSrcs.add(panoSrc.toLowerCase());
     resolved.push({

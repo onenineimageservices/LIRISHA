@@ -2036,9 +2036,12 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                         label="Upload Before 360°"
                         currentValue={serviceForm.panorama360BeforeSrc}
                         onUploadSuccess={(url) => {
-                          setServiceForm({ ...serviceForm, panorama360BeforeSrc: url });
+                          setServiceForm((prev) =>
+                            prev ? { ...prev, panorama360BeforeSrc: url } : prev
+                          );
                           showToast("Before 360° panorama image uploaded!");
                         }}
+                        onUploadError={(err) => showToast(err, "error")}
                       />
                     </div>
                     <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200 flex items-center justify-center">
@@ -2046,6 +2049,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                         <img
                           src={serviceForm.panorama360BeforeSrc}
                           alt="Before 360 Panorama Preview"
+                          crossOrigin="anonymous"
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -2059,7 +2063,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                         setServiceForm({ ...serviceForm, panorama360BeforeSrc: e.target.value })
                       }
                       className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
-                      placeholder="/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg"
+                      placeholder="https://res.cloudinary.com/.../bedroom1.jpg"
                     />
                   </div>
 
@@ -2074,9 +2078,12 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                         label="Upload After 360°"
                         currentValue={serviceForm.panorama360Src}
                         onUploadSuccess={(url) => {
-                          setServiceForm({ ...serviceForm, panorama360Src: url });
+                          setServiceForm((prev) =>
+                            prev ? { ...prev, panorama360Src: url } : prev
+                          );
                           showToast("After 360° panorama image uploaded!");
                         }}
+                        onUploadError={(err) => showToast(err, "error")}
                       />
                     </div>
                     <div className="w-full aspect-[2/1] bg-slate-900 rounded-xl overflow-hidden border border-slate-200 flex items-center justify-center">
@@ -2084,6 +2091,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                         <img
                           src={serviceForm.panorama360Src}
                           alt="After 360 Panorama Preview"
+                          crossOrigin="anonymous"
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -2097,7 +2105,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                         setServiceForm({ ...serviceForm, panorama360Src: e.target.value })
                       }
                       className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl outline-none"
-                      placeholder="/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg"
+                      placeholder="https://res.cloudinary.com/.../bedroom1_final.jpg"
                     />
                   </div>
                 </div>
@@ -2114,6 +2122,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                       </span>
                     </div>
                     <Panorama360Viewer
+                      key={`${serviceForm.id}-${serviceForm.panorama360Src || ""}-${serviceForm.panorama360BeforeSrc || ""}`}
                       src={serviceForm.panorama360Src?.trim() || serviceForm.panorama360BeforeSrc?.trim() || ""}
                       beforeSrc={
                         serviceForm.panorama360Src?.trim() ? serviceForm.panorama360BeforeSrc : undefined
@@ -2505,11 +2514,23 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                                 label="Upload Before"
                                 currentValue={sub.panorama360BeforeSrc}
                                 onUploadSuccess={(url) => {
-                                  const updated = [...serviceForm.subServices];
-                                  updated[idx] = { ...updated[idx], panorama360BeforeSrc: url };
-                                  setServiceForm({ ...serviceForm, subServices: updated });
+                                  setServiceForm((prev) => {
+                                    if (!prev) return prev;
+                                    const updated = [...(prev.subServices || [])];
+                                    const targetIdx = updated.findIndex((s, sIdx) =>
+                                      sub.id ? s.id === sub.id : sIdx === idx
+                                    );
+                                    if (targetIdx >= 0) {
+                                      updated[targetIdx] = {
+                                        ...updated[targetIdx],
+                                        panorama360BeforeSrc: url,
+                                      };
+                                    }
+                                    return { ...prev, subServices: updated };
+                                  });
                                   showToast("Sub-service before 360° image uploaded!");
                                 }}
+                                onUploadError={(err) => showToast(err, "error")}
                               />
                             </div>
                             <input
@@ -2532,11 +2553,23 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                                 label="Upload After"
                                 currentValue={sub.panorama360Src}
                                 onUploadSuccess={(url) => {
-                                  const updated = [...serviceForm.subServices];
-                                  updated[idx] = { ...updated[idx], panorama360Src: url };
-                                  setServiceForm({ ...serviceForm, subServices: updated });
+                                  setServiceForm((prev) => {
+                                    if (!prev) return prev;
+                                    const updated = [...(prev.subServices || [])];
+                                    const targetIdx = updated.findIndex((s, sIdx) =>
+                                      sub.id ? s.id === sub.id : sIdx === idx
+                                    );
+                                    if (targetIdx >= 0) {
+                                      updated[targetIdx] = {
+                                        ...updated[targetIdx],
+                                        panorama360Src: url,
+                                      };
+                                    }
+                                    return { ...prev, subServices: updated };
+                                  });
                                   showToast("Sub-service after 360° image uploaded!");
                                 }}
+                                onUploadError={(err) => showToast(err, "error")}
                               />
                             </div>
                             <input
@@ -2556,6 +2589,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                         {(sub.panorama360Src?.trim() || sub.panorama360BeforeSrc?.trim()) && (
                           <div className="pt-1">
                             <Panorama360Viewer
+                              key={`${sub.id || idx}-${sub.panorama360Src || ""}-${sub.panorama360BeforeSrc || ""}`}
                               src={sub.panorama360Src?.trim() || sub.panorama360BeforeSrc?.trim() || ""}
                               beforeSrc={sub.panorama360Src?.trim() ? sub.panorama360BeforeSrc : undefined}
                               title={sub.name}

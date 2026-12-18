@@ -18,6 +18,7 @@ import {
   parsePortfolio360Config,
   getMapped360Items,
   get360ItemsForTab,
+  getNon360ItemsForTab,
   sortGalleryTabsByOrder,
   buildOrderedPortfolioTabEntries,
 } from "@/lib/portfolio360";
@@ -212,7 +213,15 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
     sortedTabs.find((t) => t.id === activeTabId) ||
     sortedTabs[0] || { id: "default", name: "Gallery", items: [] };
 
-  const totalComparisons = tabs.reduce((sum, t) => sum + (t.items?.length || 0), 0);
+  const activeTabItems = useMemo(
+    () => getNon360ItemsForTab(activeTab),
+    [activeTab]
+  );
+
+  const totalComparisons = tabs.reduce(
+    (sum, t) => sum + getNon360ItemsForTab(t).length,
+    0
+  );
 
   // Extract dynamic hero, summary stats, gallery UI labels, tab icons/descriptions & CTA from sample-images page record
   const heroBadge = pageData?.hero?.badge || "Retouching Portfolio & Deliverables";
@@ -388,7 +397,7 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                                 : "bg-white text-[#5C4D61] border border-[#E5DCE8]"
                             }`}
                           >
-                            {tab.items?.length || 0}
+                            {getNon360ItemsForTab(tab).length}
                           </span>
                         </button>
                       );
@@ -600,7 +609,11 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                                   <img
                                     src={scene.panoramaSrc}
                                     alt={scene.title}
+                                    crossOrigin="anonymous"
                                     loading="lazy"
+                                    onError={(e) => {
+                                      e.currentTarget.style.opacity = "0";
+                                    }}
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                   />
                                   <div className="absolute inset-0 bg-gradient-to-t from-[#160819]/60 via-transparent to-transparent" />
@@ -686,10 +699,10 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                     </div>
                   )}
 
-                  {/* Gallery Grid */}
-                  {activeTab && activeTab.items && activeTab.items.length > 0 ? (
+                  {/* Gallery Grid (360° images are excluded here and shown exclusively in the 360° Images tab) */}
+                  {activeTab && activeTabItems.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-7">
-                      {activeTab.items.map((item, index) => (
+                      {activeTabItems.map((item, index) => (
                         <div
                           key={item.id || index}
                           className="group bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-[#E5DCE8] shadow-sm hover:shadow-[0_18px_40px_-12px_rgba(51,22,56,0.16)] hover:border-[#331638]/40 transition-all duration-300 hover:-translate-y-1 flex flex-col"
@@ -700,30 +713,19 @@ export const PortfolioGallery: React.FC<PortfolioGalleryProps> = ({
                               <span className="truncate max-w-[130px] sm:max-w-[140px]">{activeTab.name}</span>
                             </span>
                             <span className="text-[10.5px] font-semibold text-[#6B5B70] shrink-0">
-                              {item.viewMode === "360" ? "360° Drag to Explore" : cardCompareLabel}
+                              {cardCompareLabel}
                             </span>
                           </div>
 
                           <div className="w-full mb-4 rounded-2xl overflow-hidden border border-[#E5DCE8]">
-                            {item.viewMode === "360" ? (
-                              <Panorama360Viewer
-                                src={item.panoramaSrc || item.afterSrc}
-                                beforeSrc={item.panoramaBeforeSrc}
-                                title={item.title}
-                                heightClass="h-[240px] sm:h-[270px]"
-                                autoRotate={false}
-                                comparisonLayout="toggle"
-                              />
-                            ) : (
-                              <ImageComparisonSlider
-                                beforeSrc={item.beforeSrc}
-                                afterSrc={item.afterSrc}
-                                beforeAlt={item.beforeAlt || `${item.title} Before`}
-                                afterAlt={item.afterAlt || `${item.title} After`}
-                                beforeLabel={beforeBadgeLabel}
-                                afterLabel={afterBadgeLabel}
-                              />
-                            )}
+                            <ImageComparisonSlider
+                              beforeSrc={item.beforeSrc}
+                              afterSrc={item.afterSrc}
+                              beforeAlt={item.beforeAlt || `${item.title} Before`}
+                              afterAlt={item.afterAlt || `${item.title} After`}
+                              beforeLabel={beforeBadgeLabel}
+                              afterLabel={afterBadgeLabel}
+                            />
                           </div>
 
                           <div className="mt-auto pt-3 border-t border-[#E5DCE8]/70 flex items-center justify-between gap-3">

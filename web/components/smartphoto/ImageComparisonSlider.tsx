@@ -24,7 +24,17 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
   const [sliderPosition, setSliderPosition] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
+  const [beforeFailed, setBeforeFailed] = useState(false);
+  const [afterFailed, setAfterFailed] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setBeforeFailed(false);
+  }, [beforeSrc]);
+
+  useEffect(() => {
+    setAfterFailed(false);
+  }, [afterSrc]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -103,16 +113,17 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
         }}
       >
         {/* After Image (Background, Full) */}
-        {afterSrc?.trim() ? (
+        {afterSrc?.trim() && !afterFailed ? (
           <img
             src={afterSrc}
             alt={afterAlt}
             className="absolute inset-0 w-full h-full object-cover pointer-events-none"
             loading="lazy"
+            onError={() => setAfterFailed(true)}
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center bg-slate-100 text-slate-400 text-xs font-semibold">
-            After image pending
+            {afterFailed ? "After image unavailable" : "After image pending"}
           </div>
         )}
 
@@ -121,7 +132,7 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
           className="absolute inset-0 overflow-hidden pointer-events-none"
           style={{ width: `${sliderPosition}%` }}
         >
-          {beforeSrc?.trim() ? (
+          {beforeSrc?.trim() && !beforeFailed ? (
             <img
               src={beforeSrc}
               alt={beforeAlt}
@@ -134,10 +145,11 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
                   : "100%",
               }}
               loading="lazy"
+              onError={() => setBeforeFailed(true)}
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-slate-200 text-slate-500 text-xs font-semibold">
-              Before image pending
+              {beforeFailed ? "Before image unavailable" : "Before image pending"}
             </div>
           )}
         </div>

@@ -34,7 +34,7 @@ def get_services():
         raise DatabaseError(message="Backend database is temporarily unavailable")
     services = service_repo.find_all(active_only=not include_hidden)
     if services:
-        cache_set(cache_key, services, ttl_seconds=120.0)
+        cache_set(cache_key, services, ttl_seconds=300.0)
     return success_response(data=services, message="Services retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 
@@ -81,7 +81,7 @@ def get_service_by_id(identifier: str):
     service = service_repo.find_by_slug_or_id(identifier, active_only=not include_hidden)
     if not service:
         raise NotFoundError(message=f"Service '{identifier}' not found")
-    cache_set(cache_key, service, ttl_seconds=120.0)
+    cache_set(cache_key, service, ttl_seconds=300.0)
     return success_response(data=service, message="Service retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 

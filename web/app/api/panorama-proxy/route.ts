@@ -55,7 +55,8 @@ export async function GET(request: NextRequest) {
   try {
     const upstream = await fetch(targetUrl.toString(), {
       headers: { Accept: "image/*" },
-      cache: "force-cache",
+      cache: "no-store",
+      signal: AbortSignal.timeout(25_000),
     });
 
     if (!upstream.ok) {

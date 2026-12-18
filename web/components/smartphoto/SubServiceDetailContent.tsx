@@ -13,10 +13,7 @@ import { SITE_BRAND_NAME, SITE_URL } from "@/lib/seo";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
 import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
-import {
-  isCloudImageUrl,
-  isStrictCloudImagesEnabled,
-} from "@/lib/strict/strictContentGuard";
+import { normalizeLegacyCloudUrl } from "@/lib/portfolio360";
 import type { UnderWorkAlertInput } from "@/lib/alerts/underWorkMailer";
 
 interface SubServiceDetailProps {
@@ -142,10 +139,12 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
     tagline ||
     `Professional ${resolvedTitle} with 12-24h turnaround and 100% satisfaction guarantee.`;
 
-  const defaultBefore =
-    matchedSubService?.beforeSrc || beforeSrc || parentCategory?.beforeSrc || "";
-  const defaultAfter =
-    matchedSubService?.afterSrc || afterSrc || parentCategory?.afterSrc || "";
+  const defaultBefore = normalizeLegacyCloudUrl(
+    matchedSubService?.beforeSrc || beforeSrc || parentCategory?.beforeSrc || ""
+  );
+  const defaultAfter = normalizeLegacyCloudUrl(
+    matchedSubService?.afterSrc || afterSrc || parentCategory?.afterSrc || ""
+  );
 
   const parentName = parentCategory?.name || "Services";
   const parentSlug = parentCategory?.slug || categorySlug;
@@ -157,8 +156,8 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
   const is360Enabled =
     matchedSubService?.enable360 === true ||
     (matchedSubService?.enable360 !== false && isNamed360);
-  const explicit360Src = matchedSubService?.panorama360Src?.trim() || "";
-  const explicit360BeforeSrc = matchedSubService?.panorama360BeforeSrc?.trim() || "";
+  const explicit360Src = normalizeLegacyCloudUrl(matchedSubService?.panorama360Src);
+  const explicit360BeforeSrc = normalizeLegacyCloudUrl(matchedSubService?.panorama360BeforeSrc);
   const sub360Src = explicit360Src || (is360Enabled ? defaultAfter : "");
   const sub360BeforeSrc =
     explicit360BeforeSrc || (is360Enabled && !explicit360Src ? defaultBefore : "");
@@ -241,49 +240,6 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
             },
           }
         }
-      />
-    );
-  }
-
-  const requiredCloudImages = [
-    defaultBefore,
-    defaultAfter,
-    hasSub360 ? sub360Src : "",
-    hasSub360 ? sub360BeforeSrc : "",
-  ].filter(Boolean);
-
-  const nonCloudImages = isStrictCloudImagesEnabled()
-    ? requiredCloudImages.filter((u) => !isCloudImageUrl(u))
-    : [];
-
-  if (requiredCloudImages.length === 0 || nonCloudImages.length > 0) {
-    const reasonCode =
-      nonCloudImages.length > 0 ? "CLOUD_IMAGE_INVALID" : "CLOUD_IMAGE_MISSING";
-    const errMsg =
-      nonCloudImages.length > 0
-        ? `Non-cloud image URLs on /${categorySlug}/${subServiceSlug}: ${nonCloudImages.join(", ")}`
-        : `No cloud images found for /${categorySlug}/${subServiceSlug}.`;
-    return (
-      <BackendMaintenanceState
-        badge="CLOUD MEDIA // UNDER WORK"
-        title={`${resolvedTitle || "Service"} Is Currently Under Work`}
-        message="Live cloud media assets are temporarily unavailable or syncing. Please click Refresh in a moment."
-        errorCode={reasonCode}
-        onRetry={() => loadParentCategory(true)}
-        alertPayload={{
-          route: `/${categorySlug}/${subServiceSlug}`,
-          triggerSource: "client_gate",
-          reasonCode,
-          errorCode: reasonCode,
-          message: errMsg,
-          backendCheck: { ok: true, endpoint: `/services/${categorySlug}` },
-          cloudCheck: {
-            ok: false,
-            totalChecked: requiredCloudImages.length,
-            nonCloudUrls: nonCloudImages,
-            error: errMsg,
-          },
-        }}
       />
     );
   }

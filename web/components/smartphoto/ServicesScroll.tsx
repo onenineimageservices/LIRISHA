@@ -29,7 +29,8 @@ interface ServicesScrollProps {
 }
 
 export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) => {
-  const { reportStrictFailure, reportBrokenImage } = useStrictGuard();
+  const { reportStrictFailure } = useStrictGuard();
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [cards, setCards] = useState<ServiceCardItem[]>(() => {
     return initialData?.items && Array.isArray(initialData.items) ? initialData.items : [];
   });
@@ -223,13 +224,16 @@ export const ServicesScroll: React.FC<ServicesScrollProps> = ({ initialData }) =
               >
                 {/* Unobstructed Showcase Image Frame (No Primary Color Fade Overlay) */}
                 <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#F4EFF6] shrink-0 flex items-center justify-center">
-                  {card.image?.trim() ? (
+                  {card.image?.trim() && !failedImages[String(card.id ?? idx)] ? (
                     <img
                       src={card.image}
                       alt={card.alt || card.title}
                       loading="lazy"
                       onError={() => {
-                        reportBrokenImage(card.image || "", `Service card: ${card.title}`);
+                        setFailedImages((prev) => ({
+                          ...prev,
+                          [String(card.id ?? idx)]: true,
+                        }));
                       }}
                       className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105"
                     />

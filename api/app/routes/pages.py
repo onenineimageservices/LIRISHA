@@ -30,7 +30,7 @@ def get_pages():
         raise DatabaseError(message="Backend database is temporarily unavailable")
     pages = page_repo.find_all()
     if pages:
-        cache_set("pages:all", pages, ttl_seconds=120.0)
+        cache_set("pages:all", pages, ttl_seconds=300.0)
     return success_response(data=pages, message="Pages retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 
@@ -51,7 +51,7 @@ def get_page_by_slug(slug: str):
     page = page_repo.find_by_slug(slug)
     if not page:
         raise NotFoundError(message=f"Page '{slug}' not found")
-    cache_set(cache_key, page, ttl_seconds=120.0)
+    cache_set(cache_key, page, ttl_seconds=300.0)
     return success_response(data=page, message="Page content retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 

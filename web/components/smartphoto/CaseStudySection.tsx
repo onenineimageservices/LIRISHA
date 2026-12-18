@@ -1,9 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
-import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 
 export interface CaseStudyItem {
   id?: string | number;
@@ -58,7 +57,7 @@ const defaultCaseStudies: CaseStudyItem[] = [
 const highlightMetrics = ["15,000+ Assets", "360° Aerial Stitching", "99.8% First-Pass QA"];
 
 export const CaseStudySection: React.FC<CaseStudySectionProps> = ({ initialData }) => {
-  const { reportBrokenImage } = useStrictGuard();
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const badge = initialData?.badge || "Proven Client Outcomes";
   const heading = initialData?.heading || "Photo Editing Success Stories";
   const ctaText = initialData?.ctaText || "Explore Sample Gallery";
@@ -104,13 +103,16 @@ export const CaseStudySection: React.FC<CaseStudySectionProps> = ({ initialData 
               >
                 <div>
                   <div className="relative overflow-hidden rounded-2xl aspect-[16/10] bg-slate-100 mb-5 shadow-inner img-reveal-container flex items-center justify-center">
-                    {study.img?.trim() ? (
+                    {study.img?.trim() && !failedImages[String(study.id ?? idx)] ? (
                       <img
                         src={study.img}
                         alt={study.alt || study.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 rounded-2xl img-reveal"
                         onError={() => {
-                          reportBrokenImage(study.img || "", `Case study: ${study.title}`);
+                          setFailedImages((prev) => ({
+                            ...prev,
+                            [String(study.id ?? idx)]: true,
+                          }));
                         }}
                       />
                     ) : (

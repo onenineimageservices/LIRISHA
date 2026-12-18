@@ -10,6 +10,7 @@ import { Panorama360Slot } from "./Panorama360Slot";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
+import { normalizeLegacyCloudUrl } from "@/lib/portfolio360";
 import { SITE_BRAND_NAME, SITE_URL } from "@/lib/seo";
 import {
   DEFAULT_SERVICE_DETAIL_CONFIG,
@@ -40,12 +41,12 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({
   const isNamed360 = /\b360\b|360°/i.test(service.name || "");
   const is360Enabled =
     service.enable360 === true || (service.enable360 !== false && isNamed360);
-  const explicit360Src = service.panorama360Src?.trim() || "";
-  const explicit360BeforeSrc = service.panorama360BeforeSrc?.trim() || "";
-  const resolved360Src = explicit360Src || (is360Enabled ? service.afterSrc || "" : "");
+  const explicit360Src = normalizeLegacyCloudUrl(service.panorama360Src);
+  const explicit360BeforeSrc = normalizeLegacyCloudUrl(service.panorama360BeforeSrc);
+  const resolved360Src = explicit360Src || (is360Enabled ? normalizeLegacyCloudUrl(service.afterSrc) : "");
   const resolved360BeforeSrc =
     explicit360BeforeSrc ||
-    (is360Enabled && !explicit360Src ? service.beforeSrc || "" : "");
+    (is360Enabled && !explicit360Src ? normalizeLegacyCloudUrl(service.beforeSrc) : "");
   const has360 = Boolean(is360Enabled && (resolved360Src || resolved360BeforeSrc));
   const placement360 = service.panorama360Placement || (isNamed360 ? "replace" : "tab");
   const [viewerMode, setViewerMode] = React.useState<"360" | "comparison">(

@@ -47,6 +47,10 @@ class AuditLogRepository(BaseRepository):
         if AuditLogRepository._table_ensured:
             return
         try:
+            existing = self.fetch_one("SELECT to_regclass('public.audit_logs') AS tbl")
+            if existing and existing.get("tbl"):
+                AuditLogRepository._table_ensured = True
+                return
             self.execute(CREATE_AUDIT_LOGS_TABLE_SQL)
             AuditLogRepository._table_ensured = True
         except Exception as e:

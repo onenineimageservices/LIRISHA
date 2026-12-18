@@ -10,10 +10,6 @@ import React, {
 } from "react";
 import { usePathname } from "next/navigation";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
-import {
-  isCloudImageUrl,
-  isStrictCloudImagesEnabled,
-} from "@/lib/strict/strictContentGuard";
 import type { UnderWorkAlertInput } from "@/lib/alerts/underWorkMailer";
 
 interface StrictFailureState {
@@ -111,40 +107,35 @@ export const StrictPageGuard: React.FC<StrictPageGuardProps> = ({
 
   const reportBrokenImage = useCallback(
     (src: string, context?: string) => {
-      reportStrictFailure({
-        badge: "CLOUD MEDIA // UNDER WORK",
-        title: `${pageLabel} Is Currently Under Work`,
-        triggerSource: "image_load_error",
-        reasonCode: "CLOUD_IMAGE_LOAD_FAILED",
-        errorCode: "CLOUD_IMAGE_LOAD_FAILED",
-        message: `Cloud image failed to load in browser${context ? ` (${context})` : ""}: ${src || "(empty)"}`,
-        backendCheck: { ok: true },
-        cloudCheck: {
-          ok: false,
-          totalChecked: 1,
-          failedUrls: [
-            {
-              url: src || "(empty)",
-              reason: context || "Browser img onError",
-            },
-          ],
-        },
-      });
+      // Single image load failures must never take down the page with Under Work.
+      console.warn(
+        `[StrictPageGuard] Single image failed on ${pathname}${context ? ` (${context})` : ""}: ${src || "(empty)"}`
+      );
     },
-    [pageLabel, reportStrictFailure]
+    [pathname]
   );
 
-  // Capture-phase listener for any <img> load errors inside the guarded page
+  // Capture-phase listener: hide broken <img> elements gracefully without taking down the page
   useEffect(() => {
     const el = containerRef.current;
     if (!el || failure) return;
 
+    const hideBrokenImg = (img: HTMLImageElement, reason: string) => {
+      if (img.dataset.ignoreStrict === "true" || img.dataset.brokenHandled === "true") {
+        return;
+      }
+      img.dataset.brokenHandled = "true";
+      img.style.display = "none";
+      const src = img.currentSrc || img.getAttribute("src") || "";
+      console.warn(
+        `[StrictPageGuard] Hidden broken image (${reason}) on ${pathname}: ${src || "(empty)"}`
+      );
+    };
+
     const handleImageError = (event: Event) => {
       const target = event.target;
       if (!(target instanceof HTMLImageElement)) return;
-      if (target.dataset.ignoreStrict === "true") return;
-      const src = target.currentSrc || target.getAttribute("src") || "";
-      reportBrokenImage(src, target.alt || "Image element failed to load");
+      hideBrokenImg(target, target.alt || "Image element failed to load");
     };
 
     const verifyExistingImages = () => {
@@ -152,31 +143,8 @@ export const StrictPageGuard: React.FC<StrictPageGuardProps> = ({
       const imgs = el.querySelectorAll<HTMLImageElement>("img");
       for (const img of imgs) {
         if (img.dataset.ignoreStrict === "true") continue;
-        const src = img.getAttribute("src") || img.currentSrc || "";
-        if (!src) {
-          reportBrokenImage("(empty)", img.alt || "Missing image src");
-          return;
-        }
-        if (isStrictCloudImagesEnabled() && !isCloudImageUrl(src)) {
-          reportStrictFailure({
-            badge: "CLOUD MEDIA // UNDER WORK",
-            title: `${pageLabel} Is Currently Under Work`,
-            triggerSource: "image_load_error",
-            reasonCode: "CLOUD_IMAGE_INVALID",
-            errorCode: "CLOUD_IMAGE_INVALID",
-            message: `Non-cloud image URL detected on page: ${src}`,
-            backendCheck: { ok: true },
-            cloudCheck: {
-              ok: false,
-              totalChecked: 1,
-              nonCloudUrls: [src],
-            },
-          });
-          return;
-        }
         if (img.complete && img.naturalWidth === 0) {
-          reportBrokenImage(src, img.alt || "Image failed to decode");
-          return;
+          hideBrokenImg(img, img.alt || "Image failed to decode");
         }
       }
     };
@@ -200,7 +168,7 @@ export const StrictPageGuard: React.FC<StrictPageGuardProps> = ({
       window.cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
-  }, [failure, pageLabel, reportBrokenImage, reportStrictFailure]);
+  }, [failure, pathname]);
 
   if (failure) {
     return (

@@ -30,7 +30,7 @@ def get_gallery_tabs():
         raise DatabaseError(message="Backend database is temporarily unavailable")
     tabs = gallery_repo.find_all_tabs()
     if tabs:
-        cache_set("gallery:all", tabs, ttl_seconds=120.0)
+        cache_set("gallery:all", tabs, ttl_seconds=300.0)
     return success_response(data=tabs, message="Gallery tabs retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 
@@ -73,7 +73,7 @@ def get_gallery_tab_by_id(tab_id: str):
     tab = gallery_repo.find_tab_by_id(tab_id)
     if not tab:
         raise NotFoundError(message=f"Gallery tab '{tab_id}' not found")
-    cache_set(cache_key, tab, ttl_seconds=120.0)
+    cache_set(cache_key, tab, ttl_seconds=300.0)
     return success_response(data=tab, message="Gallery tab retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 

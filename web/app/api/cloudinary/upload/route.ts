@@ -29,7 +29,12 @@ function sanitizeFolder(raw: string): string {
   return clean || "photos";
 }
 
-function addAutoOptimizationTransform(secureUrl: string, fileName: string, mimeType: string): string {
+function addAutoOptimizationTransform(
+  secureUrl: string,
+  fileName: string,
+  mimeType: string,
+  folder: string
+): string {
   // Do not apply raster f_auto transform to SVG/ICO vector or favicon files
   if (/\.svg$/i.test(fileName) || /\.ico$/i.test(fileName) || mimeType.includes("svg") || mimeType.includes("icon")) {
     return secureUrl;
@@ -37,7 +42,13 @@ function addAutoOptimizationTransform(secureUrl: string, fileName: string, mimeT
   const marker = "/image/upload/";
   const idx = secureUrl.indexOf(marker);
   if (idx === -1) return secureUrl;
-  return `${secureUrl.slice(0, idx + marker.length)}f_auto,q_auto/${secureUrl.slice(idx + marker.length)}`;
+  // For 360° equirectangular panoramas, keep WebGL-compatible JPEG and cap width at 4096px
+  // so mobile & desktop GPUs never fail texture upload or AVIF decoding.
+  const transform =
+    folder === "panorama360" || folder.endsWith("/panorama360")
+      ? "c_limit,w_4096,f_jpg,q_auto"
+      : "f_auto,q_auto";
+  return `${secureUrl.slice(0, idx + marker.length)}${transform}/${secureUrl.slice(idx + marker.length)}`;
 }
 
 export async function POST(request: NextRequest) {
@@ -137,7 +148,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const optimizedUrl = addAutoOptimizationTransform(cldJson.secure_url, fileName, mime);
+    const optimizedUrl = addAutoOptimizationTransform(
+      cldJson.secure_url,
+      fileName,
+      mime,
+      requestedFolder
+    );
 
     return NextResponse.json({
       success: true,

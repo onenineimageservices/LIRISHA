@@ -1324,6 +1324,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                                       afterSrc: url,
                                     })
                                   }
+                                  onUploadError={(err) => showToast(err, "error")}
                                 />
                               </div>
                               {afterPreview && (
@@ -1331,6 +1332,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                                   <img
                                     src={afterPreview}
                                     alt={draft.title || "360° Panorama"}
+                                    crossOrigin="anonymous"
                                     className="w-full h-full object-cover"
                                   />
                                 </div>
@@ -1365,6 +1367,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                                       beforeSrc: url,
                                     })
                                   }
+                                  onUploadError={(err) => showToast(err, "error")}
                                 />
                               </div>
                               {beforePreview ? (
@@ -1372,6 +1375,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                                   <img
                                     src={beforePreview}
                                     alt="Before 360°"
+                                    crossOrigin="anonymous"
                                     className="w-full h-full object-cover"
                                   />
                                 </div>
@@ -2317,14 +2321,23 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                               label="Upload 360°"
                               currentValue={item.panoramaSrc || item.afterSrc}
                               onUploadSuccess={(url) => {
-                                const updated = [...tabForm.items];
-                                updated[idx] = {
-                                  ...updated[idx],
-                                  panoramaSrc: url,
-                                  afterSrc: updated[idx].afterSrc || url,
-                                };
-                                setTabForm({ ...tabForm, items: updated });
+                                setTabForm((prev) => {
+                                  if (!prev) return prev;
+                                  const updated = [...prev.items];
+                                  const tIdx = updated.findIndex((it, itIdx) =>
+                                    item.id ? it.id === item.id : itIdx === idx
+                                  );
+                                  if (tIdx >= 0) {
+                                    updated[tIdx] = {
+                                      ...updated[tIdx],
+                                      panoramaSrc: url,
+                                      afterSrc: updated[tIdx].afterSrc || url,
+                                    };
+                                  }
+                                  return { ...prev, items: updated };
+                                });
                               }}
+                              onUploadError={(err) => showToast(err, "error")}
                             />
                           </div>
                           <div className="w-full aspect-[2/1] bg-slate-900 border border-slate-300 rounded-xl overflow-hidden flex items-center justify-center shadow-inner">
@@ -2332,6 +2345,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                               <img
                                 src={item.panoramaSrc || item.afterSrc}
                                 alt={item.title || "360 Panorama"}
+                                crossOrigin="anonymous"
                                 className="w-full h-full object-cover"
                               />
                             ) : (
@@ -2362,10 +2376,22 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                               label="Upload Before 360°"
                               currentValue={item.panoramaBeforeSrc}
                               onUploadSuccess={(url) => {
-                                const updated = [...tabForm.items];
-                                updated[idx] = { ...updated[idx], panoramaBeforeSrc: url };
-                                setTabForm({ ...tabForm, items: updated });
+                                setTabForm((prev) => {
+                                  if (!prev) return prev;
+                                  const updated = [...prev.items];
+                                  const tIdx = updated.findIndex((it, itIdx) =>
+                                    item.id ? it.id === item.id : itIdx === idx
+                                  );
+                                  if (tIdx >= 0) {
+                                    updated[tIdx] = {
+                                      ...updated[tIdx],
+                                      panoramaBeforeSrc: url,
+                                    };
+                                  }
+                                  return { ...prev, items: updated };
+                                });
                               }}
+                              onUploadError={(err) => showToast(err, "error")}
                             />
                           </div>
                           <div className="w-full aspect-[2/1] bg-slate-900 border border-slate-300 rounded-xl overflow-hidden flex items-center justify-center shadow-inner">
@@ -2373,6 +2399,7 @@ export const GalleryPageEditor: React.FC<GalleryPageEditorProps> = ({
                               <img
                                 src={item.panoramaBeforeSrc}
                                 alt="Before 360 Panorama"
+                                crossOrigin="anonymous"
                                 className="w-full h-full object-cover"
                               />
                             ) : (

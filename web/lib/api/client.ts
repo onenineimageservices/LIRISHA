@@ -163,7 +163,11 @@ class ApiClient {
       clearClientApiCache();
     }
 
-    const executeSingleAttempt = async (attemptTimeoutMs: number): Promise<T> => {
+    const executeSingleAttempt = async (
+      attemptTimeoutMs: number,
+      attemptNum: number
+    ): Promise<T> => {
+      const attemptStartedAt = Date.now();
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), attemptTimeoutMs);
 
@@ -218,6 +222,14 @@ class ApiClient {
         }
 
         clearTimeout(timeoutId);
+        const durationMs = Date.now() - attemptStartedAt;
+
+        if (!isBrowser && method === "GET") {
+          const logFn = response.ok ? console.info : console.warn;
+          logFn(
+            `[apiClient] SSR GET ${endpoint} attempt=${attemptNum} status=${response.status} durationMs=${durationMs}`
+          );
+        }
 
         if (response.status === 204) {
           return {} as T;
@@ -227,12 +239,16 @@ class ApiClient {
 
         if (!response.ok) {
           if (json && json.success === false) {
-            throw ApiError.fromResponse(json, response.status);
+            const err = ApiError.fromResponse(json, response.status);
+            err.latencyMs = durationMs;
+            throw err;
           }
           throw new ApiError(
             response.statusText || "HTTP Request Failed",
             response.status,
-            "HTTP_ERROR"
+            "HTTP_ERROR",
+            undefined,
+            durationMs
           );
         }
 
@@ -246,16 +262,26 @@ class ApiClient {
         return data;
       } catch (error: unknown) {
         clearTimeout(timeoutId);
+        const durationMs = Date.now() - attemptStartedAt;
         if (error instanceof ApiError) {
+          if (error.latencyMs === undefined) error.latencyMs = durationMs;
           throw error;
         }
-        if (error instanceof Error && error.name === "AbortError") {
-          throw new ApiError("Request timed out", 408, "TIMEOUT");
+        const isTimeout = error instanceof Error && error.name === "AbortError";
+        if (!isBrowser && method === "GET") {
+          console.warn(
+            `[apiClient] SSR GET ${endpoint} attempt=${attemptNum} status=${isTimeout ? "TIMEOUT" : "NETWORK_ERROR"} durationMs=${durationMs}`
+          );
+        }
+        if (isTimeout) {
+          throw new ApiError("Request timed out", 408, "TIMEOUT", undefined, durationMs);
         }
         throw new ApiError(
           error instanceof Error ? error.message : "Network error occurred",
           500,
-          "NETWORK_ERROR"
+          "NETWORK_ERROR",
+          undefined,
+          durationMs
         );
       }
     };
@@ -274,16 +300,16 @@ class ApiClient {
 
     const executeFetch = async (): Promise<T> => {
       const canRetrySsrGet = !isBrowser && method === "GET";
-      const firstTimeoutMs = canRetrySsrGet ? Math.min(timeoutMs, 7_000) : timeoutMs;
+      const firstTimeoutMs = canRetrySsrGet ? Math.min(timeoutMs, 5_500) : timeoutMs;
       try {
-        return await executeSingleAttempt(firstTimeoutMs);
+        return await executeSingleAttempt(firstTimeoutMs, 1);
       } catch (firstErr: unknown) {
         if (!canRetrySsrGet || !isRetryableSsrError(firstErr)) {
           throw firstErr;
         }
         // Brief pause then 1 retry so Render cold-starts / transient 502s recover automatically
-        await new Promise((resolve) => setTimeout(resolve, 350));
-        return await executeSingleAttempt(Math.min(timeoutMs, 8_000));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return await executeSingleAttempt(Math.min(timeoutMs, 8_000), 2);
       }
     };
 

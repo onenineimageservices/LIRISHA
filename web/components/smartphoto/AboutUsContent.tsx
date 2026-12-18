@@ -7,15 +7,14 @@ import { PageContent } from "@/types/content";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
-import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 
 interface AboutUsContentProps {
   initialPage?: PageContent | null;
 }
 
 export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = null }) => {
-  const { reportBrokenImage } = useStrictGuard();
   const [pageData, setPageData] = useState<PageContent | null>(initialPage);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let isMounted = true;
@@ -286,17 +285,19 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
             </h2>
           </div>
 
-          <div className="mb-10">
-            <img
-              key={automationImage}
-              alt="One Nine Image Editing Services Studio Workflow"
-              src={automationImage}
-              className="w-full h-auto max-h-[540px] object-contain mx-auto block mix-blend-multiply"
-              onError={() => {
-                reportBrokenImage(automationImage, "About Us workflow image");
-              }}
-            />
-          </div>
+          {automationImage && !failedImages["automation"] && (
+            <div className="mb-10">
+              <img
+                key={automationImage}
+                alt="One Nine Image Editing Services Studio Workflow"
+                src={automationImage}
+                className="w-full h-auto max-h-[540px] object-contain mx-auto block mix-blend-multiply"
+                onError={() => {
+                  setFailedImages((prev) => ({ ...prev, automation: true }));
+                }}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {automationParagraphs.map((para: string, i: number) => (
@@ -351,15 +352,17 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
             </div>
 
             <div className="lg:col-span-6">
-              <img
-                key={scaleImage}
-                alt="One Nine Image Editing Services Retouching Team"
-                src={scaleImage}
-                className="w-full h-auto max-h-[520px] object-contain mx-auto block mix-blend-multiply"
-                onError={() => {
-                  reportBrokenImage(scaleImage, "About Us team scale image");
-                }}
-              />
+              {scaleImage && !failedImages["scale"] && (
+                <img
+                  key={scaleImage}
+                  alt="One Nine Image Editing Services Retouching Team"
+                  src={scaleImage}
+                  className="w-full h-auto max-h-[520px] object-contain mx-auto block mix-blend-multiply"
+                  onError={() => {
+                    setFailedImages((prev) => ({ ...prev, scale: true }));
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -509,15 +512,19 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
                 </div>
 
                 <div className="flex items-center gap-3.5 pt-5 border-t border-[#E5DCE8]">
-                  <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#E5D4E8] shrink-0 bg-[#FAF5FB]">
-                    <img
-                      alt={item.author || "Client Testimonial"}
-                      src={item.avatar}
-                      className="w-full h-full object-cover"
-                      onError={() => {
-                        reportBrokenImage(item.avatar || "", `About Us testimonial avatar: ${item.author}`);
-                      }}
-                    />
+                  <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#E5D4E8] shrink-0 bg-[#FAF5FB] flex items-center justify-center">
+                    {item.avatar && !failedImages[`avatar-${idx}`] ? (
+                      <img
+                        alt={item.author || "Client Testimonial"}
+                        src={item.avatar}
+                        className="w-full h-full object-cover"
+                        onError={() => {
+                          setFailedImages((prev) => ({ ...prev, [`avatar-${idx}`]: true }));
+                        }}
+                      />
+                    ) : (
+                      <i className="fa-solid fa-user text-[#6B3278] text-base" />
+                    )}
                   </div>
                   <div>
                     <p className="text-sm font-bold text-[#1B0B1E] !mb-0">{item.author}</p>

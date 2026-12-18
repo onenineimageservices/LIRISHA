@@ -14,8 +14,10 @@ interface Viewer360PageEditorProps {
   showToast: (message: string, type?: "success" | "error") => void;
 }
 
-const SAMPLE_360_AFTER = "/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg";
-const SAMPLE_360_BEFORE = "/Portfolio/Real Estate/360 Virtual Staging/bedroom1.jpg";
+const SAMPLE_360_AFTER =
+  "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492290/onenine/migrated/portfolio/real_estate/360_virtual_staging/bedroom1_final.jpg";
+const SAMPLE_360_BEFORE =
+  "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492283/onenine/migrated/portfolio/real_estate/360_virtual_staging/bedroom1.jpg";
 
 function createDefaultBlock(enabled: boolean = false): Viewer360BlockConfig {
   return {
@@ -338,6 +340,7 @@ export const Viewer360PageEditor: React.FC<Viewer360PageEditorProps> = ({
                           updateBlock(idx, { imageSrc: url });
                           showToast("360° image uploaded! Drag the live preview below to move around.");
                         }}
+                        onUploadError={(err) => showToast(err, "error")}
                       />
                     </div>
                   </div>
@@ -345,7 +348,7 @@ export const Viewer360PageEditor: React.FC<Viewer360PageEditorProps> = ({
                     type="text"
                     value={block.imageSrc || ""}
                     onChange={(e) => updateBlock(idx, { imageSrc: e.target.value })}
-                    placeholder="/Portfolio/Real Estate/360 Virtual Staging/bedroom1_final.jpg"
+                    placeholder={SAMPLE_360_AFTER}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold text-slate-900 outline-none"
                   />
                 </div>
@@ -372,6 +375,7 @@ export const Viewer360PageEditor: React.FC<Viewer360PageEditorProps> = ({
                           updateBlock(idx, { beforeImageSrc: url });
                           showToast("Before 360° image uploaded!");
                         }}
+                        onUploadError={(err) => showToast(err, "error")}
                       />
                     </div>
                   </div>
@@ -423,6 +427,7 @@ export const Viewer360PageEditor: React.FC<Viewer360PageEditorProps> = ({
                   </span>
                 </div>
                 <Panorama360Viewer
+                  key={`${block.id || idx}-${block.imageSrc || ""}-${block.beforeImageSrc || ""}`}
                   src={block.imageSrc || ""}
                   beforeSrc={block.beforeImageSrc}
                   title={block.title}

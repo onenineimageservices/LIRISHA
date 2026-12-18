@@ -27,7 +27,7 @@ def get_all_settings():
 
     settings = settings_repo.get_all()
     if settings:
-        cache_set("settings:all", settings, ttl_seconds=120.0)
+        cache_set("settings:all", settings, ttl_seconds=300.0)
     return success_response(data=settings, message="Settings retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 
@@ -46,7 +46,7 @@ def get_setting_by_key(key: str):
     setting = settings_repo.get_by_key(key)
     if not setting:
         return success_response(data={"key": key, "value": ""}, message="Setting not set")
-    cache_set(cache_key, setting, ttl_seconds=120.0)
+    cache_set(cache_key, setting, ttl_seconds=300.0)
     return success_response(data=setting, message="Setting retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 

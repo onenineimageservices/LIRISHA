@@ -11,6 +11,7 @@ import type {
   UnderWorkAlertInput,
 } from "@/lib/alerts/underWorkMailer";
 import type { FetchResult } from "@/lib/api/content";
+import { is360GalleryItem, normalizeLegacyCloudUrl } from "@/lib/portfolio360";
 
 const PROBE_CACHE_TTL_MS = 60_000;
 const QUOTA_CACHE_TTL_MS = 5 * 60_000;
@@ -113,12 +114,28 @@ export function isCloudImageUrl(rawUrl: string | undefined | null): boolean {
   }
 }
 
+export function is360ImageUrl(rawUrl: string | undefined | null): boolean {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  const lower = unwrapProxyUrl(rawUrl).toLowerCase();
+  if (rawUrl.trim().startsWith("/api/panorama-proxy")) return true;
+  return (
+    lower.includes("/panorama360/") ||
+    lower.includes("/360 ") ||
+    lower.includes("/360_") ||
+    lower.includes("360%20") ||
+    lower.includes("360_virtual_staging") ||
+    lower.includes("360_enhancement")
+  );
+}
+
 function pushIfUrl(target: Set<string>, candidate: unknown): void {
   if (typeof candidate !== "string") return;
-  const trimmed = candidate.trim();
+  const trimmed = normalizeLegacyCloudUrl(candidate);
   if (!trimmed) return;
   // Ignore FontAwesome / CSS icon class strings
   if (/^fa[a-z-]*\s/i.test(trimmed) || trimmed.startsWith("fa-")) return;
+  // Exclude 360° panorama images from strict cloud gate checks
+  if (is360ImageUrl(trimmed)) return;
   target.add(trimmed);
 }
 
@@ -228,7 +245,7 @@ export function extractImageUrlsFromGalleryTabs(
   for (const tab of tabs) {
     if (!tab || !Array.isArray(tab.items)) continue;
     for (const item of tab.items) {
-      if (!item) continue;
+      if (!item || is360GalleryItem(item)) continue;
       pushIfUrl(urls, item.beforeSrc);
       pushIfUrl(urls, item.afterSrc);
     }
@@ -413,7 +430,11 @@ export async function verifyStrictCloudImages(
   } = options;
 
   const uniqueUrls = Array.from(
-    new Set(urls.map((u) => (u || "").trim()).filter(Boolean))
+    new Set(
+      urls
+        .map((u) => normalizeLegacyCloudUrl(u))
+        .filter((u) => Boolean(u) && !is360ImageUrl(u))
+    )
   );
 
   if (uniqueUrls.length === 0) {
@@ -496,6 +517,7 @@ export interface StrictGateEvaluation {
   message?: string;
   errorCode?: string;
   alertInput?: UnderWorkAlertInput;
+  imageWarning?: CloudCheckDiagnostic;
 }
 
 function isResultPopulated(data: unknown): boolean {
@@ -568,32 +590,18 @@ export async function evaluateStrictPageGate(params: {
     probeRemote: typeof window === "undefined",
   });
 
+  // Never take down an entire page with "Under Work" because of an image load/check error;
+  // individual images degrade gracefully in the UI. Log diagnostics for visibility.
   if (!cloudCheck.ok) {
-    const reasonCode = cloudCheck.cloudinaryBlocked
-      ? "CLOUDINARY_QUOTA_BLOCKED"
-      : cloudCheck.nonCloudUrls && cloudCheck.nonCloudUrls.length > 0
-        ? "CLOUD_IMAGE_INVALID"
-        : cloudCheck.failedUrls && cloudCheck.failedUrls.length > 0
-          ? "CLOUD_IMAGE_UNREACHABLE"
-          : "CLOUD_IMAGE_MISSING";
-
-    return {
-      ok: false,
-      badge: "CLOUD MEDIA // UNDER WORK",
-      title: `${pageLabel} Is Currently Under Work`,
-      message:
-        "Live cloud media assets are temporarily unavailable or syncing. Please click Refresh in a moment to reload.",
-      errorCode: reasonCode,
-      alertInput: {
-        route,
-        triggerSource,
-        reasonCode,
-        errorCode: reasonCode,
-        message: cloudCheck.error || "Cloud image verification failed.",
-        backendCheck: { ok: true },
-        cloudCheck,
-      },
-    };
+    console.warn(
+      `[strictContentGuard] Image check warning on ${route} (page still rendered): ${cloudCheck.error || "Cloud image warning"}`,
+      {
+        failedUrls: cloudCheck.failedUrls,
+        nonCloudUrls: cloudCheck.nonCloudUrls,
+        cloudinaryBlocked: cloudCheck.cloudinaryBlocked,
+      }
+    );
+    return { ok: true, imageWarning: cloudCheck };
   }
 
   return { ok: true };

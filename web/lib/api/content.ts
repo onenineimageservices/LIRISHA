@@ -2,6 +2,19 @@ import { cache } from "react";
 import { apiClient, clearClientApiCache } from "./client";
 import { ApiError } from "./errors";
 import { ENDPOINTS } from "./endpoints";
+import { APP_CONFIG } from "@/constants/config";
+import {
+  readSsrStaleCache,
+  triggerBackgroundWarmup,
+  writeSsrStaleCache,
+} from "./staleCache";
+import { FALLBACK_SERVICES } from "./fallbackServices";
+import {
+  FALLBACK_GALLERY_TABS,
+  FALLBACK_SETTINGS,
+  getStaticFallbackPage,
+  getStaticFallbackServiceBySlug,
+} from "./fallbackPages";
 import {
   ServiceCategory,
   ResourceArticle,
@@ -28,19 +41,71 @@ export interface FetchResult<T> {
   data: T | null;
   status: FetchStatus;
   error?: string;
+  source?: "live" | "stale_cache" | "static_fallback";
+  stale?: boolean;
+  latencyMs?: number;
 }
 
-function classifyError(err: unknown): { status: FetchStatus; message: string } {
+function classifyError(err: unknown): {
+  status: FetchStatus;
+  message: string;
+  latencyMs?: number;
+} {
   if (err instanceof ApiError) {
     if (err.status === 404) {
-      return { status: "not_found", message: err.message };
+      return { status: "not_found", message: err.message, latencyMs: err.latencyMs };
     }
-    return { status: "error", message: err.message };
+    return { status: "error", message: err.message, latencyMs: err.latencyMs };
   }
   return {
     status: "error",
     message: err instanceof Error ? err.message : "Backend service unavailable",
   };
+}
+
+function resolveSsrFallback<T>(params: {
+  cacheKey: string;
+  endpoint: string;
+  errorMsg: string;
+  latencyMs?: number;
+  staticFallback?: T | null;
+}): FetchResult<T> | null {
+  if (typeof window !== "undefined") return null;
+
+  const baseUrl = APP_CONFIG.apiUrl.replace(/\/$/, "");
+  const cleanEndpoint = params.endpoint.startsWith("/")
+    ? params.endpoint
+    : `/${params.endpoint}`;
+  triggerBackgroundWarmup(`${baseUrl}${cleanEndpoint}`, params.cacheKey);
+
+  const cached = readSsrStaleCache<T>(params.cacheKey);
+  if (cached) {
+    console.warn(
+      `[SSR SWR] Serving stale_cache for ${params.endpoint} (ageMs=${cached.ageMs}, latencyMs=${params.latencyMs ?? 0}): ${params.errorMsg}`
+    );
+    return {
+      data: cached.data,
+      status: "ok",
+      source: "stale_cache",
+      stale: true,
+      latencyMs: params.latencyMs,
+    };
+  }
+
+  if (params.staticFallback !== undefined && params.staticFallback !== null) {
+    console.warn(
+      `[SSR SWR] Serving static_fallback for ${params.endpoint} (latencyMs=${params.latencyMs ?? 0}): ${params.errorMsg}`
+    );
+    return {
+      data: params.staticFallback,
+      status: "ok",
+      source: "static_fallback",
+      stale: true,
+      latencyMs: params.latencyMs,
+    };
+  }
+
+  return null;
 }
 
 export function notifyCmsUpdate(type: "services" | "pages" | "settings" | "gallery") {
@@ -68,6 +133,7 @@ export const getServicesResult = dedupe(
     skipClientCache: boolean = false,
     includeHidden: boolean = false
   ): Promise<FetchResult<ServiceCategory[]>> => {
+    const startedAt = Date.now();
     try {
       const data = await apiClient.get<ServiceCategory[]>(
         ENDPOINTS.SERVICES.BASE,
@@ -76,10 +142,31 @@ export const getServicesResult = dedupe(
           ...(includeHidden ? { params: { include_hidden: "1" } } : {}),
         }
       );
-      return { data: Array.isArray(data) ? data : [], status: "ok" };
+      const list = Array.isArray(data) ? data : [];
+      const latencyMs = Date.now() - startedAt;
+      if (!includeHidden && list.length > 0) {
+        writeSsrStaleCache("services:all", list);
+      }
+      return { data: list, status: "ok", source: "live", latencyMs };
     } catch (err) {
       const classified = classifyError(err);
-      return { data: null, status: classified.status, error: classified.message };
+      const latencyMs = classified.latencyMs ?? Date.now() - startedAt;
+      if (!includeHidden && classified.status === "error") {
+        const swr = resolveSsrFallback<ServiceCategory[]>({
+          cacheKey: "services:all",
+          endpoint: ENDPOINTS.SERVICES.BASE,
+          errorMsg: classified.message,
+          latencyMs,
+          staticFallback: FALLBACK_SERVICES,
+        });
+        if (swr) return swr;
+      }
+      return {
+        data: null,
+        status: classified.status,
+        error: classified.message,
+        latencyMs,
+      };
     }
   }
 );
@@ -100,21 +187,44 @@ export const getServiceResultBySlug = dedupe(
     skipClientCache: boolean = false,
     includeHidden: boolean = false
   ): Promise<FetchResult<ServiceCategory>> => {
+    const startedAt = Date.now();
+    const endpoint = ENDPOINTS.SERVICES.BY_SLUG(slug);
+    const cacheKey = `services:slug:${slug}`;
     try {
       const data = await apiClient.get<ServiceCategory>(
-        ENDPOINTS.SERVICES.BY_SLUG(slug),
+        endpoint,
         {
           ...publicGetOptions(`service:${slug}`, skipClientCache),
           ...(includeHidden ? { params: { include_hidden: "1" } } : {}),
         }
       );
+      const latencyMs = Date.now() - startedAt;
       if (data && data.name) {
-        return { data, status: "ok" };
+        if (!includeHidden) {
+          writeSsrStaleCache(cacheKey, data);
+        }
+        return { data, status: "ok", source: "live", latencyMs };
       }
-      return { data: null, status: "not_found" };
+      return { data: null, status: "not_found", latencyMs };
     } catch (err) {
       const classified = classifyError(err);
-      return { data: null, status: classified.status, error: classified.message };
+      const latencyMs = classified.latencyMs ?? Date.now() - startedAt;
+      if (!includeHidden && classified.status === "error") {
+        const swr = resolveSsrFallback<ServiceCategory>({
+          cacheKey,
+          endpoint,
+          errorMsg: classified.message,
+          latencyMs,
+          staticFallback: getStaticFallbackServiceBySlug(slug),
+        });
+        if (swr) return swr;
+      }
+      return {
+        data: null,
+        status: classified.status,
+        error: classified.message,
+        latencyMs,
+      };
     }
   }
 );
@@ -148,24 +258,32 @@ export async function reorderServices(
  * Resources API Methods (Articles, Blogs, Case Studies)
  */
 export const getResources = dedupe(async (category?: string): Promise<ResourceArticle[]> => {
+  const cacheKey = `resources:${category || "all"}`;
   try {
-    return await apiClient.get<ResourceArticle[]>(ENDPOINTS.RESOURCES.BASE, {
-      ...publicGetOptions(`resources:${category || "all"}`),
+    const data = await apiClient.get<ResourceArticle[]>(ENDPOINTS.RESOURCES.BASE, {
+      ...publicGetOptions(cacheKey),
       ...(category ? { params: { category } } : {}),
     });
+    if (Array.isArray(data) && data.length > 0) {
+      writeSsrStaleCache(cacheKey, data);
+    }
+    return data;
   } catch {
-    return [];
+    return readSsrStaleCache<ResourceArticle[]>(cacheKey)?.data ?? [];
   }
 });
 
 export const getResourceBySlug = dedupe(async (slug: string): Promise<ResourceArticle | null> => {
+  const cacheKey = `resource:${slug}`;
   try {
-    return await apiClient.get<ResourceArticle>(
+    const data = await apiClient.get<ResourceArticle>(
       ENDPOINTS.RESOURCES.BY_SLUG(slug),
-      publicGetOptions(`resource:${slug}`)
+      publicGetOptions(cacheKey)
     );
+    if (data) writeSsrStaleCache(cacheKey, data);
+    return data;
   } catch {
-    return null;
+    return readSsrStaleCache<ResourceArticle>(cacheKey)?.data ?? null;
   }
 });
 
@@ -189,12 +307,16 @@ export async function deleteResource(id: string): Promise<{ id: string }> {
  */
 export const getTestimonials = dedupe(async (): Promise<TestimonialItem[]> => {
   try {
-    return await apiClient.get<TestimonialItem[]>(
+    const data = await apiClient.get<TestimonialItem[]>(
       ENDPOINTS.RESOURCES.TESTIMONIALS,
       publicGetOptions("testimonials")
     );
+    if (Array.isArray(data) && data.length > 0) {
+      writeSsrStaleCache("testimonials:all", data);
+    }
+    return data;
   } catch {
-    return [];
+    return readSsrStaleCache<TestimonialItem[]>("testimonials:all")?.data ?? [];
   }
 });
 
@@ -220,15 +342,37 @@ export async function deleteTestimonial(id: string): Promise<{ id: string }> {
  */
 export const getGalleryTabsResult = dedupe(
   async (skipClientCache: boolean = false): Promise<FetchResult<GalleryTab[]>> => {
+    const startedAt = Date.now();
     try {
       const tabs = await apiClient.get<GalleryTab[]>(
         ENDPOINTS.GALLERY.BASE,
         publicGetOptions("gallery", skipClientCache)
       );
-      return { data: Array.isArray(tabs) ? tabs : [], status: "ok" };
+      const list = Array.isArray(tabs) ? tabs : [];
+      const latencyMs = Date.now() - startedAt;
+      if (list.length > 0) {
+        writeSsrStaleCache("gallery:all", list);
+      }
+      return { data: list, status: "ok", source: "live", latencyMs };
     } catch (err) {
       const classified = classifyError(err);
-      return { data: null, status: classified.status, error: classified.message };
+      const latencyMs = classified.latencyMs ?? Date.now() - startedAt;
+      if (classified.status === "error") {
+        const swr = resolveSsrFallback<GalleryTab[]>({
+          cacheKey: "gallery:all",
+          endpoint: ENDPOINTS.GALLERY.BASE,
+          errorMsg: classified.message,
+          latencyMs,
+          staticFallback: FALLBACK_GALLERY_TABS,
+        });
+        if (swr) return swr;
+      }
+      return {
+        data: null,
+        status: classified.status,
+        error: classified.message,
+        latencyMs,
+      };
     }
   }
 );
@@ -275,18 +419,39 @@ export const getPages = dedupe(async (): Promise<PageContent[]> => {
 
 export const getPageContentResult = dedupe(
   async (slug: string, skipClientCache: boolean = false): Promise<FetchResult<PageContent>> => {
+    const startedAt = Date.now();
+    const endpoint = ENDPOINTS.PAGES.BY_SLUG(slug);
+    const cacheKey = `pages:slug:${slug}`;
     try {
       const page = await apiClient.get<PageContent>(
-        ENDPOINTS.PAGES.BY_SLUG(slug),
+        endpoint,
         publicGetOptions(`page:${slug}`, skipClientCache)
       );
+      const latencyMs = Date.now() - startedAt;
       if (page && page.slug) {
-        return { data: page, status: "ok" };
+        writeSsrStaleCache(cacheKey, page);
+        return { data: page, status: "ok", source: "live", latencyMs };
       }
-      return { data: null, status: "not_found" };
+      return { data: null, status: "not_found", latencyMs };
     } catch (err) {
       const classified = classifyError(err);
-      return { data: null, status: classified.status, error: classified.message };
+      const latencyMs = classified.latencyMs ?? Date.now() - startedAt;
+      if (classified.status === "error") {
+        const swr = resolveSsrFallback<PageContent>({
+          cacheKey,
+          endpoint,
+          errorMsg: classified.message,
+          latencyMs,
+          staticFallback: getStaticFallbackPage(slug),
+        });
+        if (swr) return swr;
+      }
+      return {
+        data: null,
+        status: classified.status,
+        error: classified.message,
+        latencyMs,
+      };
     }
   }
 );
@@ -307,22 +472,48 @@ export async function savePageContent(page: PageContent): Promise<PageContent> {
  */
 export const getSettingsResult = dedupe(
   async (skipClientCache: boolean = false): Promise<FetchResult<SiteSettingsMap>> => {
+    const startedAt = Date.now();
     try {
       const data = await apiClient.get<SiteSettingsMap>(
         ENDPOINTS.SETTINGS.BASE,
         publicGetOptions("settings", skipClientCache)
       );
+      const latencyMs = Date.now() - startedAt;
       if (data && typeof data === "object" && Object.keys(data).length > 0) {
-        return { data, status: "ok" };
+        writeSsrStaleCache("settings:all", data);
+        return { data, status: "ok", source: "live", latencyMs };
       }
+      const swr = resolveSsrFallback<SiteSettingsMap>({
+        cacheKey: "settings:all",
+        endpoint: ENDPOINTS.SETTINGS.BASE,
+        errorMsg: "Settings payload returned empty from backend",
+        latencyMs,
+        staticFallback: FALLBACK_SETTINGS,
+      });
+      if (swr) return swr;
       return {
         data: data && typeof data === "object" ? data : {},
         status: "error",
         error: "Settings payload returned empty from backend",
+        latencyMs,
       };
     } catch (err) {
       const classified = classifyError(err);
-      return { data: null, status: classified.status, error: classified.message };
+      const latencyMs = classified.latencyMs ?? Date.now() - startedAt;
+      const swr = resolveSsrFallback<SiteSettingsMap>({
+        cacheKey: "settings:all",
+        endpoint: ENDPOINTS.SETTINGS.BASE,
+        errorMsg: classified.message,
+        latencyMs,
+        staticFallback: FALLBACK_SETTINGS,
+      });
+      if (swr) return swr;
+      return {
+        data: null,
+        status: classified.status,
+        error: classified.message,
+        latencyMs,
+      };
     }
   }
 );

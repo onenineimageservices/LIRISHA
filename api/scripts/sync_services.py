@@ -158,8 +158,8 @@ services_data = [
         "link": "/real-estate/360-virtual-tours",
         "name": "360 Virtual Tours",
         "enable360": True,
-        "panorama360BeforeSrc": "/Portfolio/Real Estate/360 Virtual Staging/kitchen.livingroompano.jpg",
-        "panorama360Src": "/Portfolio/Real Estate/360 Virtual Staging/kitchen.livingroompano_final.jpg",
+        "panorama360BeforeSrc": "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492296/onenine/migrated/portfolio/real_estate/360_virtual_staging/kitchen.livingroompano.jpg",
+        "panorama360Src": "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492304/onenine/migrated/portfolio/real_estate/360_virtual_staging/kitchen.livingroompano_final.jpg",
         "panorama360Placement": "replace",
         "features": [
           "Fluid walkthrough hotspot navigation linking rooms logically",

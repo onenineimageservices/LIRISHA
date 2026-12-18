@@ -44,7 +44,8 @@ export interface HeroSliderProps {
 }
 
 export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfig }) => {
-  const { reportStrictFailure, reportBrokenImage } = useStrictGuard();
+  const { reportStrictFailure } = useStrictGuard();
+  const [failedSlides, setFailedSlides] = useState<Record<string, boolean>>({});
   const activeSlides = initialSlides && initialSlides.length > 0 ? initialSlides : [];
   const primaryCtaText = heroConfig?.primaryCtaText || COMPANY_FACTS.samplePolicy.ctaLabel;
   const primaryCtaLink = heroConfig?.primaryCtaLink || "/contact-us";
@@ -137,14 +138,21 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ initialSlides, heroConfi
               <div className="relative overflow-hidden w-full bg-[#160819] pt-[88px] sm:pt-[96px] md:pt-0 min-h-0 md:h-[80dvh] md:min-h-[600px] lg:h-[82dvh] lg:min-h-[650px] md:max-h-[780px] flex flex-col md:flex-row md:items-end">
                 {/* Background Image: right-anchored on mobile so right subject stays visible (crops left side), full-bleed on desktop */}
                 <div className="relative w-full aspect-[16/11] sm:aspect-[16/10] md:aspect-auto md:absolute md:inset-0 md:h-full overflow-hidden shrink-0 bg-[#160819]">
-                  <img
-                    src={slide.image}
-                    alt={slide.alt || "Banner"}
-                    className="slide-img no-reveal w-full h-full object-cover object-right md:object-center transition-opacity duration-700"
-                    onError={() => {
-                      reportBrokenImage(slide.image || "", `Hero slide: ${slide.title}`);
-                    }}
-                  />
+                  {slide.image?.trim() && !failedSlides[String(slide.id ?? index)] ? (
+                    <img
+                      src={slide.image}
+                      alt={slide.alt || "Banner"}
+                      className="slide-img no-reveal w-full h-full object-cover object-right md:object-center transition-opacity duration-700"
+                      onError={() => {
+                        setFailedSlides((prev) => ({
+                          ...prev,
+                          [String(slide.id ?? index)]: true,
+                        }));
+                      }}
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-[#160819] via-[#2B1231] to-[#3D1A46]" />
+                  )}
                   {/* Subtle bottom edge feather on mobile */}
                   <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#160819] to-transparent md:hidden pointer-events-none" />
                 </div>

@@ -1,9 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
-import { useStrictGuard } from "@/components/strict/StrictPageGuard";
 
 export interface HomeReviewItem {
   id?: string | number;
@@ -59,7 +58,7 @@ const defaultReviews: HomeReviewItem[] = [
 ];
 
 export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({ initialData }) => {
-  const { reportBrokenImage } = useStrictGuard();
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
   const badge = initialData?.badge || "Client Endorsements";
   const heading1 = initialData?.headingLine1 || "Trusted by Professional";
   const heading2 = initialData?.headingLine2 || "Photographers & Studios Worldwide";
@@ -135,13 +134,16 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({ initia
               {/* Author Info */}
               <div className="flex items-center gap-3.5 pt-5 border-t border-[#E5DCE8]">
                 <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#E5D4E8] flex-shrink-0 bg-[#FAF5FB] flex items-center justify-center">
-                  {rev.avatar?.trim() ? (
+                  {rev.avatar?.trim() && !failedAvatars[String(rev.id ?? idx)] ? (
                     <img
                       src={rev.avatar}
                       alt={rev.authorRole}
                       className="w-full h-full object-cover"
                       onError={() => {
-                        reportBrokenImage(rev.avatar || "", `Testimonial avatar: ${rev.authorRole}`);
+                        setFailedAvatars((prev) => ({
+                          ...prev,
+                          [String(rev.id ?? idx)]: true,
+                        }));
                       }}
                     />
                   ) : (

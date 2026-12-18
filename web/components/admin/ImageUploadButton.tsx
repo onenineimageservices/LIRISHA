@@ -6,6 +6,7 @@ import { uploadToCloudinary } from "@/lib/cloudinary/client";
 interface ImageUploadButtonProps {
   currentValue?: string;
   onUploadSuccess: (url: string) => void;
+  onUploadError?: (error: string) => void;
   folder?: string;
   label?: string;
   buttonText?: string;
@@ -15,6 +16,7 @@ interface ImageUploadButtonProps {
 export const ImageUploadButton: React.FC<ImageUploadButtonProps> = ({
   currentValue = "",
   onUploadSuccess,
+  onUploadError,
   folder = "photos",
   label = "Upload Image",
   buttonText,
@@ -37,6 +39,7 @@ export const ImageUploadButton: React.FC<ImageUploadButtonProps> = ({
 
     if (res.error) {
       setError(res.error);
+      onUploadError?.(res.error);
     } else if (res.url) {
       onUploadSuccess(res.url);
     }
