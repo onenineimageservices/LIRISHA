@@ -1,8 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { clearClientApiCache } from "@/lib/api/client";
+import { APP_CONFIG } from "@/constants/config";
+import {
+  BACKEND_RETRY_BUDGET_MS,
+  BACKEND_RETRY_OFFSETS_S,
+  buildProbeUrl,
+  isRetryableBackendFailure,
+  probeTimeoutMs,
+} from "@/lib/strict/backendRetry";
 import type { UnderWorkAlertInput } from "@/lib/alerts/underWorkMailer";
 
 export interface BackendMaintenanceStateProps {
@@ -19,6 +27,31 @@ export interface BackendMaintenanceStateProps {
 
 const CLIENT_DEDUP_PREFIX = "lirisha_uw_notified_v1:";
 const CLIENT_DEDUP_TTL_MS = 5 * 60 * 1000;
+const AUTO_RELOAD_PREFIX = "lirisha_auto_reload_v1:";
+/** Max automatic reloads per route inside the window (loop guard). */
+const AUTO_RELOAD_MAX = 2;
+const AUTO_RELOAD_WINDOW_MS = 3 * 60 * 1000;
+
+function autoReloadAllowed(route: string): boolean {
+  try {
+    const key = `${AUTO_RELOAD_PREFIX}${route}`;
+    const now = Date.now();
+    const raw = window.sessionStorage.getItem(key);
+    const parsed = raw ? (JSON.parse(raw) as { count?: number; firstAt?: number }) : null;
+    if (!parsed || !parsed.firstAt || now - parsed.firstAt > AUTO_RELOAD_WINDOW_MS) {
+      window.sessionStorage.setItem(key, JSON.stringify({ count: 1, firstAt: now }));
+      return true;
+    }
+    if ((parsed.count ?? 0) >= AUTO_RELOAD_MAX) return false;
+    window.sessionStorage.setItem(
+      key,
+      JSON.stringify({ count: (parsed.count ?? 0) + 1, firstAt: parsed.firstAt })
+    );
+    return true;
+  } catch {
+    return true;
+  }
+}
 
 export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = ({
   badge = "SYSTEM // UNDER WORK",
@@ -33,7 +66,85 @@ export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = (
 }) => {
   const [refreshing, setRefreshing] = useState(false);
 
+  // Cold-start handling: a BACKEND_UNAVAILABLE failure is usually the
+  // Render free-tier API waking from sleep (25-60s), not a real outage.
+  // Show a branded loader and re-probe for ~90s first; the Under Work
+  // screen (and its alert email) only appears if every probe fails.
+  const retryable =
+    !compact &&
+    isRetryableBackendFailure(errorCode, alertPayload?.reasonCode);
+  const [phase, setPhase] = useState<"retrying" | "failed">(
+    retryable ? "retrying" : "failed"
+  );
+  const [elapsedS, setElapsedS] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const onRetryRef = useRef(onRetry);
+  onRetryRef.current = onRetry;
+  const probeEndpoint = alertPayload?.backendCheck?.endpoint;
+
   useEffect(() => {
+    if (!retryable || phase !== "retrying" || typeof window === "undefined") return;
+    let cancelled = false;
+    const startedAt = Date.now();
+    const ticker = window.setInterval(() => {
+      if (!cancelled) setElapsedS(Math.floor((Date.now() - startedAt) / 1000));
+    }, 500);
+
+    const sleep = (ms: number) =>
+      new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+    (async () => {
+      const probeUrl = buildProbeUrl(APP_CONFIG.apiUrl, probeEndpoint);
+      for (let i = 0; i < BACKEND_RETRY_OFFSETS_S.length; i++) {
+        const waitMs = BACKEND_RETRY_OFFSETS_S[i] * 1000 - (Date.now() - startedAt);
+        if (waitMs > 0) await sleep(waitMs);
+        if (cancelled) return;
+        setAttempt(i + 1);
+        try {
+          const controller = new AbortController();
+          const timeout = window.setTimeout(
+            () => controller.abort(),
+            probeTimeoutMs(Date.now() - startedAt)
+          );
+          const res = await fetch(probeUrl, {
+            cache: "no-store",
+            signal: controller.signal,
+          }).finally(() => window.clearTimeout(timeout));
+          if (cancelled) return;
+          if (res.ok) {
+            // Backend is awake: reload live cloud content, no Under Work,
+            // no alert. Loop-guarded so a persistent data problem still
+            // surfaces as Under Work instead of reloading forever.
+            clearClientApiCache();
+            if (onRetryRef.current) {
+              onRetryRef.current();
+              return;
+            }
+            const route = `${window.location.pathname}${window.location.search || ""}`;
+            if (autoReloadAllowed(route)) {
+              window.location.reload();
+              return;
+            }
+            setPhase("failed");
+            return;
+          }
+        } catch {
+          // Still waking / unreachable: fall through to the next attempt.
+        }
+        if (Date.now() - startedAt >= BACKEND_RETRY_BUDGET_MS) break;
+      }
+      if (!cancelled) setPhase("failed");
+    })();
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(ticker);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retryable, phase, probeEndpoint]);
+
+  useEffect(() => {
+    if (phase !== "failed") return;
     if (!notifyOnMount || typeof window === "undefined") return;
 
     const currentRoute =
@@ -83,7 +194,7 @@ export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = (
       body: JSON.stringify(payload),
       keepalive: true,
     }).catch(() => {});
-  }, [notifyOnMount, alertPayload, errorCode, message, title, compact]);
+  }, [phase, notifyOnMount, alertPayload, errorCode, message, title, compact]);
 
   const handleRetry = async () => {
     if (refreshing) return;
@@ -100,6 +211,71 @@ export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = (
       setTimeout(() => setRefreshing(false), 1200);
     }
   };
+
+  if (phase === "retrying") {
+    const budgetS = Math.round(BACKEND_RETRY_BUDGET_MS / 1000);
+    const progress = Math.min(100, Math.round((elapsedS / budgetS) * 100));
+    return (
+      <div className="relative overflow-hidden bg-[#160819] bg-gradient-to-br from-[#130616] via-[#220D27] to-[#331638] min-h-[78vh] flex items-center justify-center px-4 py-28">
+        <div className="absolute inset-0 industrial-grid-dark pointer-events-none" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="relative z-10 flex flex-col items-center text-center max-w-md w-full"
+        >
+          <img
+            src="/images/logo-white.png"
+            alt="One Nine Image Services"
+            data-ignore-strict="true"
+            className="h-12 sm:h-14 w-auto object-contain mb-8"
+          />
+          <svg
+            className="w-12 h-12 animate-spin text-[#C9A7E8]"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="9.5"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              className="opacity-20"
+            />
+            <path
+              d="M12 2.5C6.75329 2.5 2.5 6.75329 2.5 12"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+          </svg>
+          <p className="mt-6 font-display text-xl sm:text-2xl font-extrabold text-white tracking-tight mb-0">
+            Loading...
+          </p>
+          <p className="mt-2 text-sm text-[#CBB8D6] leading-relaxed mb-0">
+            Connecting to our studio servers. This can take a few seconds —
+            please stay on this page.
+          </p>
+          <div className="mt-7 w-full max-w-xs">
+            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#C9A7E8] transition-[width] duration-500 ease-linear"
+                style={{ width: `${Math.max(4, progress)}%` }}
+              />
+            </div>
+            <p className="mt-3 font-mono text-[10.5px] font-semibold uppercase tracking-widest text-[#9D84AD] mb-0">
+              {elapsedS}s
+              {attempt > 0
+                ? ` · attempt ${attempt} of ${BACKEND_RETRY_OFFSETS_S.length}`
+                : ""}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const card = (
     <div className="bg-white rounded-3xl border border-[#E2DAE6] shadow-[0_24px_60px_-18px_rgba(27,11,30,0.16)] overflow-hidden">
