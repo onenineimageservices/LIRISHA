@@ -53,8 +53,17 @@ Ensure PostgreSQL is running and your target database exists, then run:
 
 ```bash
 python scripts/migrate.py
-python scripts/seed.py
+# Seed requires a password from the environment (no built-in default):
+SEED_ADMIN_PASSWORD='<choose-a-strong-password>' python scripts/seed.py
 ```
+
+> **Security notes:** All mutating CMS routes, all Dropbox routes, user
+> listing, and audit logs require an admin JWT (`Authorization: Bearer …`).
+> Public GETs stay public; `include_hidden`/`include_unpublished` and
+> sensitive-named settings are admin-only. Outside explicit
+> `FLASK_ENV=development`, the API refuses to start without real
+> `SECRET_KEY`, `JWT_SECRET_KEY`, and `DATABASE_URL` values. CORS is an
+> explicit `CORS_ORIGINS` allowlist (`*` is ignored).
 
 ### 5. Start Server
 

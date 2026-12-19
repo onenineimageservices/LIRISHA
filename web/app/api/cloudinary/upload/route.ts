@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit, requireAdmin } from "@/app/api/_lib/security";
 
 const CONTACT_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
 const ADMIN_MAX_BYTES = 10 * 1024 * 1024; // 10 MB (Cloudinary Free image limit)
@@ -53,6 +54,30 @@ function addAutoOptimizationTransform(
 
 export async function POST(request: NextRequest) {
   try {
+    const formData = await request.formData();
+    const file = formData.get("file");
+    // Default scope is the restricted public contact scope, never admin.
+    const scope = String(formData.get("scope") || "contact").trim().toLowerCase();
+    if (scope !== "contact" && scope !== "admin") {
+      return NextResponse.json(
+        { success: false, error: "Invalid upload scope." },
+        { status: 400 }
+      );
+    }
+    if (scope === "admin") {
+      const authError = await requireAdmin(request);
+      if (authError) return authError;
+    } else {
+      const limited = rateLimit(request, "contact-upload", 10, 10 * 60 * 1000);
+      if (limited) return limited;
+    }
+    // Public contact uploads always land in one fixed folder; the
+    // caller-supplied folder is honoured only for verified admins.
+    const requestedFolder =
+      scope === "admin"
+        ? sanitizeFolder(String(formData.get("folder") || "photos"))
+        : "contact-samples";
+
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
     const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
     const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
@@ -62,17 +87,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error:
-            "Cloudinary storage is not configured yet. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
+          error: "Image storage is not available right now. Please try again later.",
         },
         { status: 503 }
       );
     }
 
-    const formData = await request.formData();
-    const file = formData.get("file");
-    const scope = String(formData.get("scope") || "admin").trim().toLowerCase();
-    const requestedFolder = sanitizeFolder(String(formData.get("folder") || "photos"));
 
     if (!(file instanceof File)) {
       return NextResponse.json(
@@ -88,7 +108,16 @@ export async function POST(request: NextRequest) {
 
     const mime = (file.type || "").toLowerCase();
     const fileName = file.name || "image";
-    const typeOk = (mime && allowedTypes.has(mime)) || allowedExts.test(fileName);
+    const typeOk = isContact
+      ? allowedTypes.has(mime) && allowedExts.test(fileName)
+      : (mime && allowedTypes.has(mime)) || allowedExts.test(fileName);
+
+    if (file.size === 0) {
+      return NextResponse.json(
+        { success: false, error: "The selected file is empty." },
+        { status: 400 }
+      );
+    }
 
     if (!typeOk) {
       return NextResponse.json(
@@ -142,7 +171,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: cldJson?.error?.message || "Cloudinary upload failed. Please check credentials.",
+          error: "Image upload failed. Please try again.",
         },
         { status: 502 }
       );
@@ -168,7 +197,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: err instanceof Error ? err.message : "Failed to upload image to Cloudinary.",
+        error: "Failed to upload image. Please try again.",
       },
       { status: 500 }
     );

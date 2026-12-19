@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/app/api/_lib/security";
 
 function sanitizeFolder(raw: string): string {
   const clean = raw
@@ -11,6 +12,8 @@ function sanitizeFolder(raw: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  const authError = await requireAdmin(request);
+  if (authError) return authError;
   try {
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
     const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
@@ -21,8 +24,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error:
-            "Cloudinary storage is not configured yet. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
+          error: "Image storage is not available right now. Please try again later.",
         },
         { status: 503 }
       );
@@ -50,7 +52,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: err instanceof Error ? err.message : "Failed to prepare Cloudinary upload signature.",
+        error: "Failed to prepare image upload. Please try again.",
       },
       { status: 500 }
     );

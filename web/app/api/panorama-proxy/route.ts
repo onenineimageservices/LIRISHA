@@ -1,34 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
 
-function isBlockedHostname(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  if (
-    lower === "localhost" ||
-    lower === "127.0.0.1" ||
-    lower === "::1" ||
-    lower === "0.0.0.0" ||
-    lower.endsWith(".local") ||
-    lower.endsWith(".internal")
-  ) {
-    return true;
-  }
-  // Block private IPv4 ranges
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(lower);
-  if (ipv4) {
-    const a = Number(ipv4[1]);
-    const b = Number(ipv4[2]);
-    if (
-      a === 10 ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      a === 0
-    ) {
-      return true;
-    }
-  }
-  return false;
+/**
+ * Panorama image proxy. Only HTTPS images from the cloud hosts this site
+ * actually uses (Cloudinary / Dropbox / Supabase storage, see
+ * next.config.ts remotePatterns) may be proxied — this is not an open
+ * SSRF/fetch proxy. Redirects are followed manually so every hop is
+ * re-validated against the allowlist.
+ */
+const MAX_BYTES = 25 * 1024 * 1024; // 25 MB
+const TIMEOUT_MS = 15_000;
+const MAX_REDIRECTS = 3;
+
+function isAllowedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === "res.cloudinary.com" ||
+    host === "dl.dropboxusercontent.com" ||
+    host === "www.dropbox.com" ||
+    host === "dropbox.com" ||
+    host.endsWith(".supabase.co")
+  );
+}
+
+function validateTarget(url: URL): boolean {
+  return (
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    (url.port === "" || url.port === "443") &&
+    isAllowedHost(url.hostname) &&
+    !/\.svg$/i.test(url.pathname)
+  );
 }
 
 export async function GET(request: NextRequest) {
@@ -44,40 +46,77 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Invalid url parameter" }, { status: 400 });
   }
 
-  if (targetUrl.protocol !== "https:" && targetUrl.protocol !== "http:") {
-    return NextResponse.json({ error: "Unsupported protocol" }, { status: 400 });
-  }
-
-  if (isBlockedHostname(targetUrl.hostname)) {
-    return NextResponse.json({ error: "Blocked host" }, { status: 403 });
+  if (!validateTarget(targetUrl)) {
+    return NextResponse.json({ error: "URL not allowed" }, { status: 403 });
   }
 
   try {
-    const upstream = await fetch(targetUrl.toString(), {
-      headers: { Accept: "image/*" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(25_000),
-    });
-
-    if (!upstream.ok) {
-      return NextResponse.json(
-        { error: `Upstream returned ${upstream.status}` },
-        { status: upstream.status }
-      );
+    const signal = AbortSignal.timeout(TIMEOUT_MS);
+    let upstream: Response | null = null;
+    let current = targetUrl;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      upstream = await fetch(current.toString(), {
+        headers: { Accept: "image/*" },
+        cache: "no-store",
+        redirect: "manual",
+        signal,
+      });
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const location = upstream.headers.get("location");
+        if (!location || hop === MAX_REDIRECTS) {
+          return NextResponse.json({ error: "Failed to fetch image" }, { status: 502 });
+        }
+        const next = new URL(location, current);
+        if (!validateTarget(next)) {
+          return NextResponse.json({ error: "URL not allowed" }, { status: 403 });
+        }
+        current = next;
+        continue;
+      }
+      break;
     }
 
-    const contentType = upstream.headers.get("content-type") || "";
-    if (!contentType.toLowerCase().startsWith("image/")) {
+    if (!upstream || !upstream.ok || !upstream.body) {
+      return NextResponse.json({ error: "Failed to fetch image" }, { status: 502 });
+    }
+
+    const contentType = (upstream.headers.get("content-type") || "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+    // Raster images only: never pass SVG (scriptable) through this origin.
+    if (!contentType.startsWith("image/") || contentType === "image/svg+xml") {
       return NextResponse.json({ error: "Target is not an image" }, { status: 415 });
     }
 
-    const buffer = await upstream.arrayBuffer();
-    return new NextResponse(buffer, {
+    const declared = Number(upstream.headers.get("content-length") || 0);
+    if (declared > MAX_BYTES) {
+      return NextResponse.json({ error: "Image too large" }, { status: 413 });
+    }
+
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const reader = upstream.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BYTES) {
+        await reader.cancel().catch(() => {});
+        return NextResponse.json({ error: "Image too large" }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+
+    return new NextResponse(Buffer.concat(chunks), {
       status: 200,
       headers: {
         "Content-Type": contentType,
+        "Content-Length": String(total),
+        "Content-Disposition": "inline",
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=3600",
-        "Access-Control-Allow-Origin": "*",
+        // No Access-Control-Allow-Origin: same-origin use only.
       },
     });
   } catch {

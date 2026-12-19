@@ -14,62 +14,6 @@ export interface PricingTier {
   featured?: boolean;
 }
 
-const DEFAULT_PRICING_TIERS: PricingTier[] = [
-  {
-    name: "Handcrafted Clipping",
-    price: "From $0.45 / img",
-    turnaround: "12–24 Hours",
-    icon: "fa-solid fa-scissors",
-    description:
-      "Pixel-accurate vector pen paths, #FFFFFF marketplace backgrounds, natural drop shadows, and alpha hair masking.",
-    features: [
-      "100% Handmade Pen Tool Paths",
-      "Amazon & Shopify Ready Specs",
-      "Multi-Layer Clipping Available",
-    ],
-  },
-  {
-    name: "Real Estate HDR",
-    price: "From $0.80 / img",
-    turnaround: "12 Hours",
-    icon: "fa-solid fa-house-chimney",
-    description:
-      "Multi-exposure HDR blending, vertical alignment, bright sky swaps, and virtual twilight for MLS listings.",
-    features: [
-      "Natural Window Pulls & White Balance",
-      "TV & Fire Screen Replacement",
-      "Object & Wire Decluttering",
-    ],
-  },
-  {
-    name: "Portrait & Fashion",
-    price: "From $1.50 / img",
-    turnaround: "24 Hours",
-    icon: "fa-solid fa-user-check",
-    description:
-      "Magazine-grade frequency separation, natural pore texture retention, flyaway hair cleanup, and color grading.",
-    features: [
-      "Non-Destructive Layered PSD",
-      "Corporate & Editorial Retouching",
-      "Color Profile Matched",
-    ],
-  },
-  {
-    name: "Dedicated Studio FTE",
-    price: "Custom Retainer",
-    turnaround: "Dedicated Shift",
-    icon: "fa-solid fa-users",
-    featured: true,
-    description:
-      "Assign dedicated Adobe-certified artists trained on your presets with guaranteed daily throughput quotas.",
-    features: [
-      "Exclusive Dedicated Editor Desk",
-      "Priority Queue & Same-Day Turnaround",
-      "Up to 25% Lower Effective Unit Cost",
-    ],
-  },
-];
-
 const DISCIPLINES = [
   { id: "clipping", label: "Clipping Path & Bg Removal", baseRate: 0.45 },
   { id: "realestate", label: "Real Estate HDR & Twilight", baseRate: 0.8 },
@@ -104,26 +48,32 @@ export interface PricingShowcaseProps {
   matrixConfig?: PricingMatrixConfig | null;
 }
 
-const DEFAULT_PRICING_PERKS = [
-  { icon: "fa-solid fa-wand-magic-sparkles", title: "5 Free Pilot Edits", desc: "Validate quality on your raw images first" },
-  { icon: "fa-solid fa-check-double", title: "3-Stage QC Audit", desc: "Independent supervisor check per batch" },
-  { icon: "fa-solid fa-rotate-left", title: "Unlimited Revisions", desc: "Zero-fee tweaks until 100% compliant" },
-  { icon: "fa-solid fa-shield-halved", title: "NDA & SFTP Security", desc: "Encrypted transfer & strict data purge" },
-];
-
 export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixConfig }) => {
-  const activePerks =
-    matrixConfig?.perks && matrixConfig.perks.length > 0
-      ? matrixConfig.perks
-      : DEFAULT_PRICING_PERKS;
-  const activeTiers =
-    tiers && Array.isArray(tiers) && tiers.length > 0
-      ? tiers.map((t, idx) => ({
-          ...t,
-          featured: Boolean(t.featured ?? (tiers.length >= 4 && idx === tiers.length - 1)),
-        }))
-      : DEFAULT_PRICING_TIERS;
-
+  // Fail closed: pricing is CMS-owned. With no valid CMS tiers we render
+  // nothing (no invented rates, and no estimator quoting invented rates).
+  const validTiers = (Array.isArray(tiers) ? tiers : []).filter(
+    (t): t is PricingTier =>
+      Boolean(t) &&
+      typeof t === "object" &&
+      typeof t.name === "string" &&
+      t.name.trim().length > 0 &&
+      typeof t.price === "string" &&
+      t.price.trim().length > 0
+  );
+  const activeTiers = validTiers.map((t, idx) => ({
+    ...t,
+    features: Array.isArray(t.features)
+      ? t.features.filter((f): f is string => typeof f === "string" && f.trim().length > 0)
+      : undefined,
+    featured: Boolean(t.featured ?? (validTiers.length >= 4 && idx === validTiers.length - 1)),
+  }));
+  const activePerks = (Array.isArray(matrixConfig?.perks) ? matrixConfig.perks : []).filter(
+    (perk) =>
+      Boolean(perk) &&
+      typeof perk.title === "string" &&
+      perk.title.trim().length > 0 &&
+      typeof perk.desc === "string"
+  );
   const [selectedDiscipline, setSelectedDiscipline] = useState(DISCIPLINES[1].id);
   const [selectedVolume, setSelectedVolume] = useState(VOLUME_PRESETS[1].count);
   const [rushDelivery, setRushDelivery] = useState(false);
@@ -136,6 +86,10 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
   const monthlyTotal = Math.round(unitRate * volObj.count);
   const inHouseBenchmark = Math.round(monthlyTotal * 2.05);
   const estimatedSavings = Math.max(0, inHouseBenchmark - monthlyTotal);
+
+  if (activeTiers.length === 0) {
+    return null;
+  }
 
   return (
     <div className="space-y-12">
@@ -451,7 +405,8 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
         </div>
       </div>
 
-      {/* 3. INCLUDED IN EVERY PLAN BAR */}
+      {/* 3. INCLUDED IN EVERY PLAN BAR (CMS perks only) */}
+      {activePerks.length > 0 && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {activePerks.map((perk, idx) => (
           <div
@@ -466,6 +421,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 };

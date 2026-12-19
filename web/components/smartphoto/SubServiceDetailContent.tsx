@@ -10,6 +10,7 @@ import { Panorama360Slot } from "./Panorama360Slot";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { SITE_BRAND_NAME, SITE_URL } from "@/lib/seo";
+import { serializeJsonLd } from "@/lib/jsonLd";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
 import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
@@ -117,10 +118,24 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
     }
   }, [categorySlug, initialParentCategory, loadParentCategory]);
 
+  // Malformed CMS entries (nulls, non-objects, missing/non-string names or
+  // links, non-array subServices) are filtered out, never rendered/crashed on.
+  const validSubServices: SubServiceItem[] = (
+    Array.isArray(parentCategory?.subServices) ? parentCategory.subServices : []
+  ).filter(
+    (sub): sub is SubServiceItem =>
+      Boolean(sub) &&
+      typeof sub === "object" &&
+      typeof sub.name === "string" &&
+      sub.name.trim().length > 0
+  );
+
   // Match subservice dynamically from database
-  const matchedSubService = parentCategory?.subServices?.find((s) => {
-    if (!s) return false;
-    const linkSlug = s.link ? s.link.split("/").filter(Boolean).pop()?.replace(/\.php$/, "") : "";
+  const matchedSubService = validSubServices.find((s) => {
+    const linkSlug =
+      typeof s.link === "string"
+        ? s.link.split("/").filter(Boolean).pop()?.replace(/\.php$/, "")
+        : "";
     return (
       s.id === subServiceSlug ||
       linkSlug === subServiceSlug ||
@@ -130,10 +145,15 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
 
   const resolvedTitle = matchedSubService?.name || title;
   const resolvedDescription = matchedSubService?.description || description;
+  const cmsFeatures = (
+    Array.isArray(matchedSubService?.features) ? matchedSubService.features : []
+  ).filter((f): f is string => typeof f === "string" && f.trim().length > 0);
   const resolvedFeatures =
-    matchedSubService?.features && matchedSubService.features.length > 0
-      ? matchedSubService.features
-      : features;
+    cmsFeatures.length > 0
+      ? cmsFeatures
+      : (Array.isArray(features) ? features : []).filter(
+          (f): f is string => typeof f === "string" && f.trim().length > 0
+        );
   const resolvedTagline =
     matchedSubService?.tagline ||
     tagline ||
@@ -146,10 +166,16 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
     matchedSubService?.afterSrc || afterSrc || parentCategory?.afterSrc || ""
   );
 
-  const parentName = parentCategory?.name || "Services";
-  const parentSlug = parentCategory?.slug || categorySlug;
+  const parentName =
+    typeof parentCategory?.name === "string" && parentCategory.name.trim()
+      ? parentCategory.name
+      : "Services";
+  const parentSlug =
+    typeof parentCategory?.slug === "string" && parentCategory.slug.trim()
+      ? parentCategory.slug
+      : categorySlug;
   const parentIcon = parentCategory?.iconClass || "fa-solid fa-layer-group";
-  const siblingSubServices = (parentCategory?.subServices || []).filter(
+  const siblingSubServices = validSubServices.filter(
     (s) => s.isActive !== false
   );
   const isNamed360 = /\b360\b|360°/i.test(resolvedTitle || "");
@@ -249,7 +275,7 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
     <div className="subservice-page-inner bg-white">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(subServiceJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(subServiceJsonLd) }}
       />
       {/* 1. MODERN INDUSTRIAL HERO BANNER */}
       <InnerPageHero
@@ -438,7 +464,7 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
                   <p className="text-xs text-[#5C4D61] leading-relaxed mb-4">{sub.description}</p>
                 </div>
                 <Link
-                  href={sub.link ? sub.link.replace(/\.php$/, '') : `/${parentSlug}/${sub.id}`}
+                  href={typeof sub.link === 'string' && sub.link ? sub.link.replace(/\.php$/, '') : `/${parentSlug}/${sub.id}`}
                   className="text-xs font-bold text-[#331638] hover:underline inline-flex items-center gap-1"
                 >
                   Learn More &rarr;

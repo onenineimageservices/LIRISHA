@@ -51,14 +51,16 @@ async function prepareAttachmentMetadata(files: File[]): Promise<AttachedFileInf
         sizeLabel: formatBytes(file.size),
       };
 
-      try {
-        const uploaded = await uploadToCloudinary(file, "contact-samples", "contact");
-        if (uploaded.url) {
-          info.url = uploaded.url;
-        }
-      } catch {
-        // Non-fatal if Cloudinary isn't configured yet; still record filename & size
+      // Attachment upload failure must surface: never submit an enquiry
+      // that silently dropped the customer's images.
+      const uploaded = await uploadToCloudinary(file, "contact-samples", "contact");
+      if (!uploaded.url) {
+        throw new Error(
+          `Could not upload "${file.name}"${uploaded.error ? `: ${uploaded.error}` : ""}. ` +
+            "Please remove it or try again.",
+        );
       }
+      info.url = uploaded.url;
 
       return info;
     }),
@@ -70,9 +72,13 @@ async function prepareAttachmentMetadata(files: File[]): Promise<AttachedFileInf
 export async function submitContactInquiry(
   payload: ContactFormPayload,
 ): Promise<ContactSubmitResponse> {
+  if ((payload.files || []).length > 5) {
+    throw new Error("Please attach at most 5 images.");
+  }
   const attachments = await prepareAttachmentMetadata(payload.files || []);
 
   const response = await fetch("/api/contact", {
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -86,6 +92,7 @@ export async function submitContactInquiry(
       consentSms: payload.consentSms,
       source: payload.source,
       attachments,
+      website: "",
       pageUrl: typeof window !== "undefined" ? window.location.href : "",
     }),
   });

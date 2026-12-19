@@ -37,7 +37,7 @@ class AuthService:
             )
 
         # Generate JWT token
-        secret_key = current_app.config.get("JWT_SECRET_KEY", "secret")
+        secret_key = current_app.config.get("JWT_SECRET_KEY")
         expires_minutes = current_app.config.get("JWT_ACCESS_TOKEN_EXPIRES_MINUTES", 60)
 
         token = create_access_token(

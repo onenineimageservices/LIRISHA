@@ -12,6 +12,7 @@ import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
 import { normalizeLegacyCloudUrl } from "@/lib/portfolio360";
 import { SITE_BRAND_NAME, SITE_URL } from "@/lib/seo";
+import { serializeJsonLd } from "@/lib/jsonLd";
 import {
   DEFAULT_SERVICE_DETAIL_CONFIG,
   interpolateServiceName,
@@ -84,7 +85,7 @@ export const ServiceDetailContent: React.FC<ServiceDetailProps> = ({
     <div className="service-detail-page bg-white">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(serviceJsonLd) }}
       />
       {/* 1. COMPACT INDUSTRIAL HERO BANNER */}
       <InnerPageHero

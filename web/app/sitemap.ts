@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getServices } from "@/lib/api/content";
+import { getServicesResult } from "@/lib/api/content";
 import { SITE_URL } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -73,23 +73,52 @@ const STATIC_PUBLIC_PATHS: {
   { path: "/privacy-policy", priority: 0.5, changeFrequency: "yearly" },
 ];
 
+const SLUG_SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Returns a clean internal path only if every segment is a valid slug. */
+function validatedPath(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  // Reject absolute/protocol-relative URLs, queries, fragments, backslashes.
+  if (!trimmed || /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(trimmed) || /[?#\\\s]/.test(trimmed)) {
+    return null;
+  }
+  const segments = trimmed
+    .replace(/^\/+|\/+$/g, "")
+    .replace(/\.php$/i, "")
+    .split("/")
+    .filter(Boolean);
+  if (segments.length === 0 || segments.length > 3) return null;
+  if (!segments.every((seg) => SLUG_SEGMENT.test(seg))) return null;
+  return `/${segments.join("/")}`;
+}
+
+/** Honest lastModified: only a real, parseable backend timestamp, else omitted. */
+function honestLastModified(value: unknown): Date | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime()) || date.getTime() > Date.now()) return undefined;
+  return date;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
   const seen = new Set<string>();
   const entries: MetadataRoute.Sitemap = [];
 
   const addEntry = (
     rawPath: string,
     priority: number,
-    changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"]
+    changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"],
+    lastModified?: Date
   ) => {
-    const cleanPath =
-      rawPath === "/" ? "/" : `/${rawPath.replace(/^\/+|\/+$/g, "").replace(/\.php$/i, "")}`;
-    if (seen.has(cleanPath)) return;
+    const cleanPath = rawPath === "/" ? "/" : validatedPath(rawPath);
+    if (!cleanPath || seen.has(cleanPath)) return;
     seen.add(cleanPath);
     entries.push({
       url: `${SITE_URL}${cleanPath === "/" ? "" : cleanPath}`,
-      lastModified: now,
+      // No fabricated "now" timestamps: omitted unless the backend
+      // supplied a real updatedAt for this entry.
+      ...(lastModified ? { lastModified } : {}),
       changeFrequency,
       priority,
     });
@@ -97,30 +126,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   STATIC_PUBLIC_PATHS.forEach((item) => addEntry(item.path, item.priority, item.changeFrequency));
 
-  try {
-    const services = await getServices();
-    if (Array.isArray(services)) {
-      for (const srv of services) {
-        const basePath = srv.slug?.startsWith("/") ? srv.slug : `/${srv.slug || srv.id}`;
-        addEntry(basePath, 0.9, "weekly");
-        if (Array.isArray(srv.subServices)) {
-          for (const sub of srv.subServices) {
-            if (typeof sub === "object" && sub) {
-              const subLink = sub.link
-                ? sub.link.replace(/\.php$/i, "")
-                : sub.id
-                ? `${basePath}/${sub.id}`
-                : "";
-              if (subLink) {
-                addEntry(subLink, 0.8, "monthly");
-              }
-            }
-          }
+  // Dynamic entries only on a verified live backend response. On any
+  // backend failure/empty catalog, omit them rather than publishing
+  // stale or invented URLs; static routes above remain.
+  const servicesRes = await getServicesResult();
+  if (servicesRes.status === "ok" && Array.isArray(servicesRes.data)) {
+    for (const srv of servicesRes.data) {
+      if (!srv || typeof srv !== "object" || srv.isActive === false) continue;
+      const basePath = validatedPath(srv.slug || srv.id);
+      if (!basePath) continue;
+      addEntry(basePath, 0.9, "weekly", honestLastModified((srv as { updatedAt?: unknown }).updatedAt));
+      if (!Array.isArray(srv.subServices)) continue;
+      for (const sub of srv.subServices) {
+        if (!sub || typeof sub !== "object" || sub.isActive === false) continue;
+        const subPath = sub.link
+          ? validatedPath(sub.link)
+          : validatedPath(`${basePath}/${sub.id || ""}`);
+        // A sub-service link must stay under its parent category.
+        if (subPath && subPath.startsWith(`${basePath}/`)) {
+          addEntry(subPath, 0.8, "monthly", honestLastModified((sub as { updatedAt?: unknown }).updatedAt));
         }
       }
     }
-  } catch {
-    // Static routes above are always included even if API is unavailable
   }
 
   return entries;

@@ -1,7 +1,8 @@
 """
 Base Repository.
 Provides core database execution wrappers for executing parameterized raw SQL queries safely.
-Safely falls back to empty results if PostgreSQL is offline or unseeded.
+Database failures raise DatabaseError (503, generic message): reads must
+never masquerade as empty results and writes must never silently no-op.
 NO ORM - Parameterized SQL queries only (%s syntax).
 """
 import logging
@@ -17,68 +18,79 @@ class BaseRepository:
     Abstract base repository encapsulating direct SQL execution with parameter binding.
     """
 
-    def fetch_one(self, query: str, params: Tuple[Any, ...] = ()) -> Optional[Dict[str, Any]]:
-        """Executes parameterized query and returns a single row dictionary."""
+    def _require_db(self) -> None:
         if not is_db_online():
-            return None
+            raise DatabaseError()
+
+    def fetch_one(self, query: str, params: Tuple[Any, ...] = ()) -> Optional[Dict[str, Any]]:
+        """Executes parameterized query and returns a single row dictionary (None if no row)."""
+        self._require_db()
         try:
             with get_db_cursor() as cursor:
                 cursor.execute(query, params)
                 row = cursor.fetchone()
                 return dict(row) if row else None
+        except DatabaseError:
+            raise
         except Exception as e:
-            logger.debug(f"SQL fetch_one failed: {e}")
-            return None
+            logger.error(f"SQL fetch_one failed: {e}")
+            raise DatabaseError() from e
 
     def fetch_all(self, query: str, params: Tuple[Any, ...] = ()) -> List[Dict[str, Any]]:
         """Executes parameterized query and returns all matching rows as dictionaries."""
-        if not is_db_online():
-            return []
+        self._require_db()
         try:
             with get_db_cursor() as cursor:
                 cursor.execute(query, params)
                 rows = cursor.fetchall()
                 return [dict(row) for row in rows]
+        except DatabaseError:
+            raise
         except Exception as e:
-            logger.debug(f"SQL fetch_all failed: {e}")
-            return []
+            logger.error(f"SQL fetch_all failed: {e}")
+            raise DatabaseError() from e
 
     def execute(self, query: str, params: Tuple[Any, ...] = ()) -> int:
         """Executes parameterized INSERT/UPDATE/DELETE query and returns affected row count."""
-        if not is_db_online():
-            return 0
+        self._require_db()
         try:
             with get_db_cursor() as cursor:
                 cursor.execute(query, params)
                 return cursor.rowcount
+        except DatabaseError:
+            raise
         except Exception as e:
-            logger.debug(f"SQL execute failed: {e}")
-            raise DatabaseError(message=f"Database execution failed: {str(e)}")
+            logger.error(f"SQL execute failed: {e}")
+            raise DatabaseError() from e
 
     def execute_returning(self, query: str, params: Tuple[Any, ...] = ()) -> Optional[Dict[str, Any]]:
         """Executes parameterized query with RETURNING clause and returns inserted/updated row."""
-        if not is_db_online():
-            return None
+        self._require_db()
         try:
             with get_db_cursor() as cursor:
                 cursor.execute(query, params)
                 row = cursor.fetchone()
-                return dict(row) if row else None
+                if not row:
+                    raise DatabaseError()
+                return dict(row)
+        except DatabaseError:
+            raise
         except Exception as e:
-            logger.debug(f"SQL execute_returning failed: {e}")
-            raise DatabaseError(message=f"Database write failed: {str(e)}")
+            logger.error(f"SQL execute_returning failed: {e}")
+            raise DatabaseError() from e
 
     def count(self, query: str, params: Tuple[Any, ...] = ()) -> int:
         """Executes a COUNT(*) query and returns the total integer count."""
-        if not is_db_online():
-            return 0
+        self._require_db()
         try:
             with get_db_cursor() as cursor:
                 cursor.execute(query, params)
                 row = cursor.fetchone()
                 if row:
-                    return list(row.values())[0]
+                    return int(list(row.values())[0])
                 return 0
+        except DatabaseError:
+            raise
         except Exception as e:
-            logger.debug(f"SQL count failed: {e}")
-            return 0
+            logger.error(f"SQL count failed: {e}")
+            raise DatabaseError() from e

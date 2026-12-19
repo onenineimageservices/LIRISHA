@@ -6,14 +6,14 @@ from flask import Blueprint, request
 from app.repositories.audit_log_repository import AuditLogRepository
 from app.utils.response import success_response
 from app.errors.exceptions import NotFoundError
-from app.middleware.auth_middleware import jwt_required
+from app.middleware.auth_middleware import admin_required
 
 logs_bp = Blueprint("logs", __name__)
 audit_repo = AuditLogRepository()
 
 
 @logs_bp.route("", methods=["GET"])
-@jwt_required(optional=True)
+@admin_required
 def list_audit_logs():
     """
     GET /api/v1/logs?entity_type=&entity_id=&action=&search=&page=1&page_size=50
@@ -55,7 +55,7 @@ def list_audit_logs():
 
 
 @logs_bp.route("/<int:log_id>", methods=["GET"])
-@jwt_required(optional=True)
+@admin_required
 def get_audit_log_detail(log_id: int):
     """
     GET /api/v1/logs/<log_id>

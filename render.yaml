@@ -23,12 +23,10 @@ services:
         generateValue: true
       - key: JWT_SECRET_KEY
         generateValue: true
-      - key: JWT_ALGORITHM
-        value: HS256
       - key: JWT_ACCESS_TOKEN_EXPIRES_MINUTES
         value: "1440"
       - key: CORS_ORIGINS
-        value: "*"
+        value: "https://www.onenineimageservices.com,https://onenineimageservices.com,https://lirisha1.vercel.app"
       - key: DROPBOX_APP_KEY
         sync: false
       - key: DROPBOX_APP_SECRET

@@ -33,7 +33,7 @@ export interface HomePortfolioShowcaseProps {
 }
 
 function resolveCategoryIcon(name: string): string {
-  const lower = name.toLowerCase();
+  const lower = (typeof name === "string" ? name : "").toLowerCase();
   if (lower.includes("360")) return "fa-solid fa-street-view";
   if (lower.includes("hdr")) return "fa-solid fa-sun";
   if (lower.includes("window")) return "fa-regular fa-window-maximize";
@@ -51,7 +51,11 @@ function resolveCategoryIcon(name: string): string {
 }
 
 function resolveSpecialtyLabel(title: string, tabName: string): string {
-  const raw = (title || tabName || "Specialty").trim();
+  const raw = (
+    (typeof title === "string" && title.trim() ? title : "") ||
+    (typeof tabName === "string" && tabName.trim() ? tabName : "") ||
+    "Specialty"
+  ).trim();
   const lower = raw.toLowerCase();
   if (lower.includes("hdr exposure")) return "HDR Blending";
   if (lower.includes("window pull")) return "Window Masking";
@@ -69,9 +73,11 @@ function resolveSpecialtyLabel(title: string, tabName: string): string {
 }
 
 function find360Item(
-  tabs: GalleryTab[],
-  services: ServiceCategory[]
+  tabsInput: GalleryTab[],
+  servicesInput: ServiceCategory[]
 ): FeaturedPortfolioItem | null {
+  const tabs = Array.isArray(tabsInput) ? tabsInput : [];
+  const services = Array.isArray(servicesInput) ? servicesInput : [];
   // Prefer 360 Virtual Staging sub-service from backend services if available
   for (const svc of services) {
     if (!svc || svc.isActive === false || !Array.isArray(svc.subServices)) continue;
@@ -79,14 +85,19 @@ function find360Item(
       svc.subServices.find(
         (sub) =>
           sub &&
+          typeof sub === "object" &&
           sub.isActive !== false &&
-          /360.*virtual.*staging/i.test(`${sub.id || ""} ${sub.name || ""} ${sub.link || ""}`)
+          /360.*virtual.*staging/i.test(
+            `${typeof sub.id === "string" ? sub.id : ""} ${typeof sub.name === "string" ? sub.name : ""} ${typeof sub.link === "string" ? sub.link : ""}`
+          )
       ) ||
       svc.subServices.find(
         (sub) =>
           sub &&
+          typeof sub === "object" &&
           sub.isActive !== false &&
-          (sub.enable360 === true || /360/i.test(`${sub.name || ""} ${sub.id || ""}`)) &&
+          (sub.enable360 === true ||
+            /360/i.test(`${typeof sub.name === "string" ? sub.name : ""} ${typeof sub.id === "string" ? sub.id : ""}`)) &&
           Boolean(sub.panorama360Src || sub.afterSrc)
       );
 
@@ -103,10 +114,10 @@ function find360Item(
             "Inspect vacant vs. furnished 360° panoramas side-by-side with synchronized rotation and zoom—drag to look around, toggle Sync, or launch fullscreen.",
           beforeSrc,
           afterSrc,
-          beforeAlt: `${matchedSub.name} before`,
-          afterAlt: `${matchedSub.name} after`,
+          beforeAlt: `${typeof matchedSub.name === "string" && matchedSub.name ? matchedSub.name : "360 Virtual Staging"} before`,
+          afterAlt: `${typeof matchedSub.name === "string" && matchedSub.name ? matchedSub.name : "360 Virtual Staging"} after`,
           serviceHref:
-            matchedSub.link && !/\/3$/.test(matchedSub.link)
+            typeof matchedSub.link === "string" && matchedSub.link && !/\/3$/.test(matchedSub.link)
               ? matchedSub.link.replace(/\.php$/, "")
               : "/real-estate/360-virtual-staging",
           iconClass: "fa-solid fa-street-view",
@@ -120,7 +131,12 @@ function find360Item(
   for (const tab of tabs) {
     if (!tab || !Array.isArray(tab.items)) continue;
     const item360 = tab.items.find(
-      (it) => it && /360/i.test(it.title || "") && Boolean(it.afterSrc)
+      (it) =>
+        it &&
+        typeof it === "object" &&
+        /360/i.test(typeof it.title === "string" ? it.title : "") &&
+        typeof it.afterSrc === "string" &&
+        Boolean(it.afterSrc)
     );
     if (item360) {
       return {
@@ -131,9 +147,12 @@ function find360Item(
           "Inspect before & after 360° panoramas side-by-side with synchronized rotation and zoom—drag to look around, toggle Sync, or launch fullscreen.",
         beforeSrc: normalizeLegacyCloudUrl(item360.beforeSrc || ""),
         afterSrc: normalizeLegacyCloudUrl(item360.afterSrc),
-        beforeAlt: item360.beforeAlt || `${item360.title} Before`,
-        afterAlt: item360.afterAlt || `${item360.title} After`,
-        serviceHref: item360.ctaLink || "/real-estate/360-virtual-staging",
+        beforeAlt: item360.beforeAlt || `${item360.title || "360 Panorama"} Before`,
+        afterAlt: item360.afterAlt || `${item360.title || "360 Panorama"} After`,
+        serviceHref:
+          typeof item360.ctaLink === "string" && item360.ctaLink
+            ? item360.ctaLink
+            : "/real-estate/360-virtual-staging",
         iconClass: "fa-solid fa-street-view",
         viewMode: "360",
       };
@@ -144,27 +163,40 @@ function find360Item(
 }
 
 export function buildItemsFromBackend(
-  tabs: GalleryTab[],
+  tabsInput: GalleryTab[],
   services: ServiceCategory[]
 ): FeaturedPortfolioItem[] {
+  const tabs = Array.isArray(tabsInput) ? tabsInput : [];
   const collected: FeaturedPortfolioItem[] = [];
   for (const tab of tabs) {
-    if (!tab || !Array.isArray(tab.items)) continue;
+    if (!tab || typeof tab !== "object" || !Array.isArray(tab.items)) continue;
+    const tabName =
+      typeof tab.name === "string" && tab.name.trim() ? tab.name : "Portfolio";
     let addedForTab = 0;
     for (const item of tab.items) {
-      if (!item || !item.beforeSrc || !item.afterSrc) continue;
-      if (is360GalleryItem(item) || /360/i.test(item.title || "")) continue;
+      if (
+        !item ||
+        typeof item !== "object" ||
+        typeof item.beforeSrc !== "string" ||
+        !item.beforeSrc ||
+        typeof item.afterSrc !== "string" ||
+        !item.afterSrc
+      )
+        continue;
+      const itemTitle = typeof item.title === "string" ? item.title : "";
+      if (is360GalleryItem(item) || /360/i.test(itemTitle)) continue;
       collected.push({
-        id: item.id || `${tab.id}-${collected.length}`,
-        category: resolveSpecialtyLabel(item.title || "", tab.name),
-        title: item.title || tab.name,
-        summary: `Live before & after ${tab.name.toLowerCase()} transformation delivered with calibrated precision.`,
+        id: item.id || `${tab.id || tabName}-${collected.length}`,
+        category: resolveSpecialtyLabel(itemTitle, tabName),
+        title: itemTitle || tabName,
+        summary: `Live before & after ${tabName.toLowerCase()} transformation delivered with calibrated precision.`,
         beforeSrc: normalizeLegacyCloudUrl(item.beforeSrc),
         afterSrc: normalizeLegacyCloudUrl(item.afterSrc),
-        beforeAlt: item.beforeAlt || `${item.title} Before`,
-        afterAlt: item.afterAlt || `${item.title} After`,
-        serviceHref: item.ctaLink || "/sample-images",
-        iconClass: resolveCategoryIcon(item.title || tab.name),
+        beforeAlt: item.beforeAlt || `${itemTitle || tabName} Before`,
+        afterAlt: item.afterAlt || `${itemTitle || tabName} After`,
+        serviceHref:
+          typeof item.ctaLink === "string" && item.ctaLink ? item.ctaLink : "/sample-images",
+        iconClass: resolveCategoryIcon(itemTitle || tabName),
         viewMode: "comparison",
       });
       addedForTab += 1;
@@ -193,8 +225,19 @@ export const HomePortfolioShowcase: React.FC<HomePortfolioShowcaseProps> = ({
   const [selectedId, setSelectedId] = useState<string>("all");
 
   const comparisons = useMemo<FeaturedPortfolioItem[]>(() => {
-    if (Array.isArray(initialItems) && initialItems.length > 0) {
-      return initialItems;
+    const validInitialItems = (Array.isArray(initialItems) ? initialItems : []).filter(
+      (item): item is FeaturedPortfolioItem =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof item.title === "string" &&
+        item.title.trim().length > 0 &&
+        typeof item.beforeSrc === "string" &&
+        Boolean(item.beforeSrc) &&
+        typeof item.afterSrc === "string" &&
+        Boolean(item.afterSrc)
+    );
+    if (validInitialItems.length > 0) {
+      return validInitialItems;
     }
     if (
       (Array.isArray(initialGalleryTabs) && initialGalleryTabs.length > 0) ||
@@ -218,10 +261,6 @@ export const HomePortfolioShowcase: React.FC<HomePortfolioShowcaseProps> = ({
     }
   }, [comparisons.length, reportStrictFailure]);
 
-  if (comparisons.length === 0) {
-    return null;
-  }
-
   const filterPills = useMemo(() => {
     const seen = new Set<string>();
     const pills: { key: string; label: string; iconClass: string }[] = [];
@@ -235,6 +274,10 @@ export const HomePortfolioShowcase: React.FC<HomePortfolioShowcaseProps> = ({
     }
     return pills;
   }, [comparisons]);
+
+  if (comparisons.length === 0) {
+    return null;
+  }
 
   const visibleItems =
     selectedId === "all"

@@ -3,11 +3,9 @@ import { ApiResponse, RequestOptions } from "@/types/api";
 import { ApiError } from "./errors";
 import { getToken } from "@/lib/auth/token";
 
-const PRODUCTION_API_URL = "https://lirisha-api.onrender.com/api/v1";
 const SESSION_CACHE_PREFIX = "lirisha_api_cache_v1:";
 
 const inflightRequests = new Map<string, Promise<unknown>>();
-let localApiOfflineUntil = 0;
 
 /**
  * Strict cloud-only: API responses are never cached client-side.
@@ -45,14 +43,10 @@ class ApiClient {
   }
 
   private getBaseUrl(): string {
-    const raw = (this.baseUrl || APP_CONFIG.apiUrl).replace(/\/$/, "");
-    if (
-      localApiOfflineUntil > Date.now() &&
-      (raw.includes("localhost:8000") || raw.includes("127.0.0.1:8000"))
-    ) {
-      return PRODUCTION_API_URL;
-    }
-    return raw;
+    // No localhost -> production fallback: a request (above all a mutation
+    // or auth call) must go to the configured API or fail loudly, never
+    // silently land on the production backend.
+    return (this.baseUrl || APP_CONFIG.apiUrl).replace(/\/$/, "");
   }
 
   private buildUrl(
@@ -146,21 +140,7 @@ class ApiClient {
 
       let response: Response;
       try {
-        try {
-          response = await fetch(url, fetchInit);
-        } catch (fetchErr: unknown) {
-          // If local backend is down, trip circuit breaker for 60s and fall back to production Render API
-          if (url.includes("localhost:8000") || url.includes("127.0.0.1:8000")) {
-            localApiOfflineUntil = Date.now() + 60_000;
-            const fallbackUrl = url.replace(
-              /https?:\/\/(localhost|127\.0\.0\.1):8000\/api\/v1/,
-              PRODUCTION_API_URL
-            );
-            response = await fetch(fallbackUrl, fetchInit);
-          } else {
-            throw fetchErr;
-          }
-        }
+        response = await fetch(url, fetchInit);
 
         clearTimeout(timeoutId);
         const durationMs = Date.now() - attemptStartedAt;

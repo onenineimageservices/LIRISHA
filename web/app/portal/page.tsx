@@ -5,11 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useSettings } from "@/context/SettingsContext";
-import { getSettings, saveSingleSetting } from "@/lib/api/content";
+import { getSettingsResult, saveSingleSetting } from "@/lib/api/content";
 import {
   ClientSharedDeliverable,
   DeliverableFile,
-  defaultSharedDeliverables,
   normalizeDeliverable,
 } from "@/types/deliverables";
 import { BrandLoader } from "@/components/ui/BrandLoader";
@@ -24,10 +23,11 @@ export default function ClientPortalPage() {
       ? rawSiteLogo
       : "/images/onenine-logo-dark.png";
 
-  const [deliverables, setDeliverables] = useState<ClientSharedDeliverable[]>(
-    defaultSharedDeliverables.map(normalizeDeliverable)
-  );
+  // Starts empty: no demo/sample deliverables are ever shown. Only records
+  // loaded from the backend for this client (or all, for an admin) render.
+  const [deliverables, setDeliverables] = useState<ClientSharedDeliverable[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedStatus, setSelectedStatus] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -39,6 +39,13 @@ export default function ClientPortalPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [newBatchNotes, setNewBatchNotes] = useState("");
+  const [newBatchLink, setNewBatchLink] = useState("");
+  const [newBatchService, setNewBatchService] = useState(
+    "Real Estate Photo Enhancement"
+  );
+  const [newBatchPhone, setNewBatchPhone] = useState("");
+  const [newBatchSubmitting, setNewBatchSubmitting] = useState(false);
+  const [newBatchError, setNewBatchError] = useState<string | null>(null);
   const [newBatchSubmitted, setNewBatchSubmitted] = useState(false);
 
   const showToast = (msg: string) => {
@@ -48,36 +55,87 @@ export default function ClientPortalPage() {
     }, 4000);
   };
 
-  // Load client deliverables from site settings
+  const userEmail = (user?.email || "").trim().toLowerCase();
+  const isAdmin = user?.role === "admin";
+
+  // Load client deliverables from site settings.
+  // NOTE (backend need): the settings payload currently contains every
+  // client's deliverables, so a non-admin's records are filtered to their
+  // own email before anything is stored/rendered here — but the payload
+  // itself still reaches the browser. A per-client backend endpoint that
+  // only returns the signed-in client's records is the true fix.
   const loadDeliverables = async () => {
+    if (!isAuthenticated) return;
     setLoading(true);
+    setLoadError(null);
     try {
-      const settings = await getSettings();
-      if (settings?.client_shared_media_json?.value) {
-        const parsed = JSON.parse(settings.client_shared_media_json.value);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setDeliverables(parsed.map(normalizeDeliverable));
-          setLoading(false);
-          return;
-        }
+      const res = await getSettingsResult(true);
+      if (res.status !== "ok" || !res.data) {
+        setDeliverables([]);
+        setLoadError(
+          "We could not load your deliverables from the server. Please try again in a moment."
+        );
+        return;
       }
-      setDeliverables(defaultSharedDeliverables.map(normalizeDeliverable));
+      const raw = res.data.client_shared_media_json?.value;
+      if (!raw) {
+        setDeliverables([]);
+        return;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        setDeliverables([]);
+        setLoadError(
+          "Your deliverables data could not be read. Please contact our studio desk."
+        );
+        return;
+      }
+      if (!Array.isArray(parsed)) {
+        setDeliverables([]);
+        setLoadError(
+          "Your deliverables data could not be read. Please contact our studio desk."
+        );
+        return;
+      }
+      const valid = parsed.filter(
+        (item): item is ClientSharedDeliverable =>
+          Boolean(item) &&
+          typeof item === "object" &&
+          typeof item.id === "string" &&
+          typeof item.title === "string" &&
+          item.title.trim().length > 0 &&
+          typeof item.clientEmail === "string" &&
+          item.clientEmail.trim().length > 0 &&
+          (Array.isArray(item.files) || typeof item.imageUrl === "string")
+      );
+      const scoped = isAdmin
+        ? valid
+        : valid.filter(
+            (item) => item.clientEmail.trim().toLowerCase() === userEmail
+          );
+      setDeliverables(scoped.map(normalizeDeliverable));
     } catch {
-      setDeliverables(defaultSharedDeliverables.map(normalizeDeliverable));
+      setDeliverables([]);
+      setLoadError(
+        "We could not load your deliverables from the server. Please try again in a moment."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadDeliverables();
-  }, []);
+    if (!authLoading && isAuthenticated) {
+      loadDeliverables();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, isAuthenticated, userEmail, isAdmin]);
 
-  // Filter deliverables: if authenticated, filter by user email or show all if admin/demo
+  // Filter deliverables: admin may preview a client; clients only ever hold
+  // their own records (filtered at load time above).
   const [previewClientEmail, setPreviewClientEmail] = useState<string>("");
-
-  const userEmail = (user?.email || "").trim().toLowerCase();
-  const isAdmin = user?.role === "admin";
 
   const allClientEmails = Array.from(
     new Set(deliverables.map((d) => (d.clientEmail || "").trim().toLowerCase()).filter(Boolean))
@@ -111,6 +169,14 @@ export default function ClientPortalPage() {
 
   // Client approval / status update action
   const handleUpdateStatus = async (item: ClientSharedDeliverable, newStatus: ClientSharedDeliverable["status"]) => {
+    if (!isAdmin) {
+      // No per-client backend endpoint exists yet to persist a client's
+      // approval safely; say so instead of faking a local-only update.
+      showToast(
+        "Online approval is not available yet — please reply to your delivery email and our team will update the status."
+      );
+      return;
+    }
     const updated = deliverables.map((d) => (d.id === item.id ? { ...d, status: newStatus } : d));
     setDeliverables(updated);
     if (activeLightbox?.item.id === item.id) {
@@ -127,7 +193,63 @@ export default function ClientPortalPage() {
           : `Status updated to "${newStatus}"`
       );
     } catch {
-      showToast("Updated locally. Connect API to persist changes.");
+      showToast("Could not save the status change. Please try again.");
+      loadDeliverables();
+    }
+  };
+
+  // Batch requests go through the existing contact API; the success screen
+  // only shows after the server confirms receipt.
+  const handleSubmitBatchRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newBatchSubmitting) return;
+    setNewBatchSubmitting(true);
+    setNewBatchError(null);
+    try {
+      const fullName =
+        [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim() ||
+        user?.email ||
+        "Client Portal User";
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName,
+          email: user?.email || "",
+          phone: newBatchPhone.trim(),
+          service: newBatchService,
+          description: [
+            "New batch request from the Client Portal.",
+            `Files link: ${newBatchLink.trim()}`,
+            newBatchNotes.trim() ? `Instructions: ${newBatchNotes.trim()}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          source: "Client Portal Batch Request",
+          attachments: [],
+          pageUrl: typeof window !== "undefined" ? window.location.href : "",
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+      };
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.error ||
+            "We could not submit your batch request right now. Please try again or email our studio desk."
+        );
+      }
+      setNewBatchSubmitted(true);
+      showToast("Batch request submitted to production team!");
+    } catch (err) {
+      setNewBatchError(
+        err instanceof Error
+          ? err.message
+          : "We could not submit your batch request right now. Please try again."
+      );
+    } finally {
+      setNewBatchSubmitting(false);
     }
   };
 
@@ -461,6 +583,23 @@ export default function ClientPortalPage() {
         {loading ? (
           <div className="py-20 text-center">
             <BrandLoader message="Fetching latest deliverable sets..." />
+          </div>
+        ) : loadError ? (
+          <div className="py-20 text-center bg-white border border-slate-200 rounded-3xl p-8 sm:p-12 space-y-5 shadow-xs">
+            <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto text-2xl shadow-xs">
+              <i className="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-xl font-bold text-slate-900">Deliverables Could Not Be Loaded</h3>
+              <p className="text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">{loadError}</p>
+            </div>
+            <button
+              onClick={loadDeliverables}
+              className="px-5 py-2.5 bg-[#331638] hover:bg-[#4A2052] text-white rounded-xl text-xs font-bold transition-all inline-flex items-center gap-2 shadow-sm"
+            >
+              <i className="fa-solid fa-arrows-rotate text-xs"></i>
+              <span>Try Again</span>
+            </button>
           </div>
         ) : clientScopedItems.length === 0 ? (
           <div className="py-20 text-center bg-white border border-slate-200 rounded-3xl p-8 sm:p-12 space-y-5 shadow-xs">
@@ -949,14 +1088,7 @@ export default function ClientPortalPage() {
                 </button>
               </div>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setNewBatchSubmitted(true);
-                  showToast("Batch request submitted to production team!");
-                }}
-                className="space-y-4 text-xs"
-              >
+              <form onSubmit={handleSubmitBatchRequest} className="space-y-4 text-xs">
                 <div>
                   <label className="block text-slate-700 font-bold mb-1">
                     Dropbox Folder Link or RAW File URL <span className="text-red-500">*</span>
@@ -964,6 +1096,8 @@ export default function ClientPortalPage() {
                   <input
                     type="url"
                     required
+                    value={newBatchLink}
+                    onChange={(e) => setNewBatchLink(e.target.value)}
                     placeholder="https://www.dropbox.com/sh/..."
                     className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#331638] font-mono text-[11px] transition-all"
                   />
@@ -971,13 +1105,31 @@ export default function ClientPortalPage() {
 
                 <div>
                   <label className="block text-slate-700 font-bold mb-1">Service Required</label>
-                  <select className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:bg-white focus:border-[#331638] transition-all">
+                  <select
+                    value={newBatchService}
+                    onChange={(e) => setNewBatchService(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:bg-white focus:border-[#331638] transition-all"
+                  >
                     <option>Real Estate Photo Enhancement</option>
                     <option>Portrait &amp; Model Airbrushing</option>
                     <option>E-Commerce Product Clipping &amp; Retouch</option>
                     <option>Photo Restoration</option>
                     <option>360 Panorama Stitching</option>
                   </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 font-bold mb-1">
+                    Phone Number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={newBatchPhone}
+                    onChange={(e) => setNewBatchPhone(e.target.value)}
+                    placeholder="Your contact phone number"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#331638] transition-all"
+                  />
                 </div>
 
                 <div>
@@ -991,6 +1143,12 @@ export default function ClientPortalPage() {
                   />
                 </div>
 
+                {newBatchError && (
+                  <p className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2.5">
+                    {newBatchError}
+                  </p>
+                )}
+
                 <div className="pt-2 flex items-center justify-end gap-3">
                   <button
                     type="button"
@@ -1001,9 +1159,10 @@ export default function ClientPortalPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-[#331638] hover:bg-[#4A2052] text-white font-bold shadow-sm transition-all"
+                    disabled={newBatchSubmitting}
+                    className="px-5 py-2.5 rounded-xl bg-[#331638] hover:bg-[#4A2052] text-white font-bold shadow-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    Submit Request
+                    {newBatchSubmitting ? "Submitting..." : "Submit Request"}
                   </button>
                 </div>
               </form>

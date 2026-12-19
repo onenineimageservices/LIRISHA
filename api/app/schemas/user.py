@@ -4,7 +4,18 @@ Used for input validation and serialization.
 """
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
+
+ALLOWED_ROLES = ("admin", "user")
+
+
+def _validate_role(value):
+    if value is None:
+        return value
+    role = str(value).strip().lower()
+    if role not in ALLOWED_ROLES:
+        raise ValueError(f"role must be one of: {', '.join(ALLOWED_ROLES)}")
+    return role
 
 
 class UserCreateSchema(BaseModel):
@@ -13,7 +24,9 @@ class UserCreateSchema(BaseModel):
     password: str = Field(..., min_length=8, description="User password (min 8 chars)")
     first_name: str = Field(..., min_length=1, max_length=50, description="First name")
     last_name: str = Field(..., min_length=1, max_length=50, description="Last name")
-    role: str = Field("user", description="User role (e.g., user, admin)")
+    role: str = Field("user", description="User role (admin or user)")
+
+    _role_allowlist = field_validator("role", mode="before")(_validate_role)
 
 
 class UserUpdateSchema(BaseModel):
@@ -22,8 +35,10 @@ class UserUpdateSchema(BaseModel):
     password: Optional[str] = Field(None, min_length=6, description="New password")
     first_name: Optional[str] = Field(None, min_length=1, max_length=50, description="First name")
     last_name: Optional[str] = Field(None, min_length=1, max_length=50, description="Last name")
-    role: Optional[str] = Field(None, description="User role")
+    role: Optional[str] = Field(None, description="User role (admin or user)")
     is_active: Optional[bool] = Field(None, description="Account status")
+
+    _role_allowlist = field_validator("role", mode="before")(_validate_role)
 
 
 class UserResponseSchema(BaseModel):

@@ -6,7 +6,8 @@ from typing import Any, Dict, Optional
 from app.repositories.user_repository import UserRepository
 from app.utils.security import hash_password
 from app.utils.pagination import format_paginated_response
-from app.errors.exceptions import NotFoundError, ConflictError
+from app.errors.exceptions import NotFoundError, ConflictError, ValidationError
+from app.schemas.user import ALLOWED_ROLES
 
 
 class UserService:
@@ -42,7 +43,9 @@ class UserService:
         clean_password = (data.get("password") or "").strip()
         clean_first = (data.get("first_name") or "").strip()
         clean_last = (data.get("last_name") or "").strip()
-        clean_role = (data.get("role") or "user").strip().lower()
+        clean_role = str(data.get("role") or "user").strip().lower()
+        if clean_role not in ALLOWED_ROLES:
+            raise ValidationError(message=f"role must be one of: {', '.join(ALLOWED_ROLES)}")
 
         existing = self.user_repo.find_by_email(clean_email)
         if existing:
@@ -60,6 +63,13 @@ class UserService:
 
     def update_user(self, user_id: int, data: Dict[str, Any]) -> Dict[str, Any]:
         """Updates an existing user."""
+        # Never write explicit nulls (partial-update payloads).
+        data = {k: v for k, v in dict(data).items() if v is not None}
+        if "role" in data:
+            role = str(data["role"]).strip().lower()
+            if role not in ALLOWED_ROLES:
+                raise ValidationError(message=f"role must be one of: {', '.join(ALLOWED_ROLES)}")
+            data["role"] = role
         existing = self.user_repo.find_by_id(user_id)
         if not existing:
             raise NotFoundError(message=f"User with ID {user_id} not found")

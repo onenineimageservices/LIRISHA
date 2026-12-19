@@ -13,6 +13,7 @@ from app.errors.codes import ErrorCode
 from app.constants.status_codes import (
     HTTP_400_BAD_REQUEST,
     HTTP_404_NOT_FOUND,
+    HTTP_413_PAYLOAD_TOO_LARGE,
     HTTP_422_UNPROCESSABLE_ENTITY,
     HTTP_500_INTERNAL_SERVER_ERROR,
 )
@@ -63,18 +64,32 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(HTTPException)
     def handle_http_exception(error: HTTPException):
+        status = error.code or HTTP_400_BAD_REQUEST
         code = ErrorCode.BAD_REQUEST
-        if error.code == 404:
+        message = error.description or "HTTP Error"
+        if status == 404:
             code = ErrorCode.NOT_FOUND
-        elif error.code == 401:
+            message = "Resource not found"
+        elif status == 401:
             code = ErrorCode.AUTHENTICATION_ERROR
-        elif error.code == 403:
+        elif status == 403:
             code = ErrorCode.AUTHORIZATION_ERROR
-            
+        elif status == HTTP_413_PAYLOAD_TOO_LARGE:
+            code = ErrorCode.PAYLOAD_TOO_LARGE
+            message = "Request payload too large"
+        elif status == 400:
+            # Includes malformed JSON bodies: a client/validation problem.
+            code = ErrorCode.VALIDATION_ERROR
+            message = "Malformed request body"
+            status = HTTP_422_UNPROCESSABLE_ENTITY
+        elif status >= 500:
+            code = ErrorCode.INTERNAL_SERVER_ERROR
+            message = "An internal server error occurred"
+
         return make_error_response(
-            message=error.description or "HTTP Error",
+            message=message,
             code=code,
-            status_code=error.code or HTTP_400_BAD_REQUEST,
+            status_code=status,
         )
 
     @app.errorhandler(Exception)

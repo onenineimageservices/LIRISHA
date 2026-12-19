@@ -1,7 +1,7 @@
 """
 Authentication Routes.
 """
-from flask import Blueprint, request, g
+from flask import Blueprint, request, g, current_app
 from app.schemas.auth import LoginSchema, RegisterSchema
 from app.schemas.user import UserUpdateSchema
 from app.services.auth_service import AuthService
@@ -9,19 +9,42 @@ from app.services.user_service import UserService
 from app.utils.response import success_response, created_response
 from app.utils.audit import record_audit_log
 from app.middleware.auth_middleware import jwt_required
-from app.errors.exceptions import AuthorizationError
+from app.errors.exceptions import AuthenticationError, AuthorizationError, TooManyRequestsError
+from app.utils.request_parsing import get_json_body
+from app.utils.rate_limit import is_rate_limited, record_failure, clear_failures
 
 auth_bp = Blueprint("auth", __name__)
 
 
 @auth_bp.route("/login", methods=["POST"])
 def login():
-    """Authenticates user credentials and returns JWT token."""
-    raw_json = request.get_json() or {}
-    validated = LoginSchema(**raw_json)
+    """Authenticates user credentials and returns JWT token (rate-limited)."""
+    validated = LoginSchema(**get_json_body())
+
+    config = current_app.config
+    rate_limit_enabled = bool(config.get("LOGIN_RATE_LIMIT_ENABLED", True))
+    max_failures = int(config.get("LOGIN_RATE_LIMIT_MAX_FAILURES", 10))
+    window = float(config.get("LOGIN_RATE_LIMIT_WINDOW_SECONDS", 300))
+    email_key = f"login:email:{validated.email.strip().lower()}"
+    ip_key = f"login:ip:{request.remote_addr or 'unknown'}"
+    if rate_limit_enabled and (
+        is_rate_limited(email_key, max_failures, window)
+        or is_rate_limited(ip_key, max_failures * 3, window)
+    ):
+        raise TooManyRequestsError(
+            message="Too many failed login attempts. Please try again later."
+        )
 
     service = AuthService()
-    result = service.authenticate_user(email=validated.email, password=validated.password)
+    try:
+        result = service.authenticate_user(email=validated.email, password=validated.password)
+    except AuthenticationError:
+        if rate_limit_enabled:
+            record_failure(email_key, window)
+            record_failure(ip_key, window)
+        raise
+    if rate_limit_enabled:
+        clear_failures(email_key)
 
     return success_response(data=result, message="Login successful")
 
@@ -48,13 +71,13 @@ def get_current_user():
 def update_current_user():
     """Updates current authenticated user profile and credentials."""
     user_id = int(g.current_user["sub"])
-    raw_json = request.get_json() or {}
-    validated = UserUpdateSchema(**raw_json)
+    validated = UserUpdateSchema(**get_json_body())
     update_data = validated.model_dump(exclude_unset=True)
 
-    # Protect role escalation
-    if "role" in update_data and g.current_user.get("role") != "admin":
-        del update_data["role"]
+    # Privilege escalation guard: only admins may change role / is_active.
+    if g.current_user.get("role") != "admin":
+        update_data.pop("role", None)
+        update_data.pop("is_active", None)
 
     service = UserService()
     bdata = None

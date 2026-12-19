@@ -74,9 +74,8 @@ def get_request_actor() -> Dict[str, Any]:
         parts = auth_header.split()
         if len(parts) == 2 and parts[0].lower() == "bearer":
             try:
-                secret_key = current_app.config.get("JWT_SECRET_KEY", "secret")
-                algorithm = current_app.config.get("JWT_ALGORITHM", "HS256")
-                payload = decode_access_token(parts[1], secret_key=secret_key, algorithm=algorithm)
+                secret_key = current_app.config.get("JWT_SECRET_KEY")
+                payload = decode_access_token(parts[1], secret_key=secret_key)
             except Exception:
                 payload = None
 

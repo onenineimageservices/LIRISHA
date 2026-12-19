@@ -34,6 +34,48 @@ export interface FeaturePageProps {
     | "accessories";
 }
 
+type CmsItem = Record<string, any>;
+
+const isRecord = (v: unknown): v is CmsItem =>
+  Boolean(v) && typeof v === "object" && !Array.isArray(v);
+const nonEmptyString = (v: unknown): v is string =>
+  typeof v === "string" && v.trim().length > 0;
+const validItems = (v: unknown): CmsItem[] =>
+  Array.isArray(v) ? v.filter(isRecord) : [];
+const sectionList = (page: PageContent | null): CmsItem[] =>
+  validItems((page as CmsItem | null)?.sections);
+const findSection = (page: PageContent | null, types: string[]): CmsItem | undefined =>
+  sectionList(page).find((sec) => types.includes(sec.type));
+
+/**
+ * A CMS page is only renderable with a real title plus real body content
+ * (sections / pricing tiers / SLA tiers / stages / policy text; the sitemap
+ * page is a route index and needs only its CMS title). Anything else is a
+ * gate failure — never a hardcoded-copy fallback.
+ */
+function hasRenderableCmsContent(page: PageContent | null, pageType: string): boolean {
+  if (!page) return false;
+  const title = page.hero?.title || page.title;
+  if (!nonEmptyString(title)) return false;
+  if (pageType === "sitemap") return true;
+  const sections = validItems(findSection(page, ["qa_sections", "policy_sections", "protocols", "sections"])?.items)
+    .filter((it) => nonEmptyString(it.title) && nonEmptyString(it.content));
+  const tiers = validItems(findSection(page, ["pricing_tiers"])?.tiers)
+    .filter((t) => nonEmptyString(t.name) && nonEmptyString(t.price));
+  const sla = validItems(findSection(page, ["sla_tiers"])?.items)
+    .filter((it) => nonEmptyString(it.title) && nonEmptyString(it.content));
+  const stages = validItems(findSection(page, ["stages"])?.items)
+    .filter((it) => nonEmptyString(it.title));
+  const legacyPolicy = findSection(page, ["policy_text"])?.content;
+  return (
+    sections.length > 0 ||
+    tiers.length > 0 ||
+    sla.length > 0 ||
+    stages.length > 0 ||
+    nonEmptyString(legacyPolicy)
+  );
+}
+
 export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => {
   const [dynamicPage, setDynamicPage] = useState<PageContent | null>(null);
   const [verifying, setVerifying] = useState<boolean>(true);
@@ -86,6 +128,52 @@ export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => 
                 triggerSource: "client_gate",
                 reasonCode: "BACKEND_UNAVAILABLE",
                 errorCode: "BACKEND_UNAVAILABLE",
+                message: msg,
+                backendCheck: {
+                  ok: false,
+                  endpoint: `/pages/${pageType}`,
+                  status: pageRes.status,
+                  error: msg,
+                },
+              },
+            });
+            return;
+          }
+
+          if (pageRes.status === "not_found" || !pageRes.data) {
+            const msg =
+              pageRes.error ||
+              `Page '${pageType}' was not found in the backend CMS.`;
+            setStrictError({
+              errorCode: "BACKEND_EMPTY_DATA",
+              message: msg,
+              alertPayload: {
+                route: `/${pageType}`,
+                triggerSource: "client_gate",
+                reasonCode: "BACKEND_EMPTY_DATA",
+                errorCode: "BACKEND_EMPTY_DATA",
+                message: msg,
+                backendCheck: {
+                  ok: false,
+                  endpoint: `/pages/${pageType}`,
+                  status: pageRes.status,
+                  error: msg,
+                },
+              },
+            });
+            return;
+          }
+
+          if (!hasRenderableCmsContent(pageRes.data, pageType)) {
+            const msg = `Page '${pageType}' returned empty or incomplete CMS content.`;
+            setStrictError({
+              errorCode: "BACKEND_EMPTY_DATA",
+              message: msg,
+              alertPayload: {
+                route: `/${pageType}`,
+                triggerSource: "client_gate",
+                reasonCode: "BACKEND_EMPTY_DATA",
+                errorCode: "BACKEND_EMPTY_DATA",
                 message: msg,
                 backendCheck: {
                   ok: false,
@@ -170,326 +258,71 @@ export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => 
     };
   }, [verifyAndLoad]);
 
-  const contentConfig = {
-    security: {
-      badge: "Security & Data Protection",
-      title: "Enterprise Data Security & Confidentiality",
-      description:
-        "At One Nine, we uphold strict information security management standards to safeguard our clients' intellectual property and digital visual assets.",
-      icon: "fa-solid fa-shield-halved",
-      sections: [
-        {
-          title: "Comprehensive Non-Disclosure Agreements (NDAs)",
-          content:
-            "Every engagement is backed by legally binding bilateral NDAs. All editing personnel undergo rigorous background checks and are bound by confidentiality obligations covering all client photographs, product blueprints, and unreleased assets.",
-        },
-        {
-          title: "256-Bit SSL Encrypted File Transfers",
-          content:
-            "File transmissions are protected by enterprise-grade 256-bit SSL / TLS encryption across secure SFTP channels, private cloud containers, and dedicated client FTP endpoints.",
-        },
-        {
-          title: "Restricted Access & Air-Gapped Workstations",
-          content:
-            "Our production facility operates with biometrically restricted access, disabled USB/removable storage on editor terminals, strict firewall rules, and zero unauthorized external data egress.",
-        },
-        {
-          title: "Automated Data Archival & Purge Policies",
-          content:
-            "Completed project files are retained for 30 days for revision support, after which they are permanently and securely purged from our servers in compliance with GDPR and international data protection laws.",
-        },
-      ],
-    },
-    quality: {
-      badge: "Quality Assurance",
-      title: "Our Commitment to Flawless Quality & Precision",
-      description:
-        "Consistent, high-caliber image editing backed by senior Adobe-certified quality controllers and a structured two-tier review process.",
-      icon: "fa-solid fa-circle-check",
-      sections: [
-        {
-          title: "Multi-Tier QA Inspection Process",
-          content:
-            "Every single image undergoes a primary check by the senior retouching lead followed by an independent inspection by our dedicated Quality Assurance team before client dispatch.",
-        },
-        {
-          title: "Calibrated IPS Color Management",
-          content:
-            "All editing suites are equipped with hardware-calibrated color-accurate IPS displays to ensure true-to-life Pantone and sRGB/AdobeRGB fidelity.",
-        },
-        {
-          title: "Zero-Cost Rework Guarantee",
-          content:
-            "If any deliverable does not match your creative brief or technical guidelines, we provide unlimited prompt revisions with zero additional fees.",
-        },
-      ],
-    },
-    "247-coverage": {
-      badge: "Global Operations",
-      title: "24/7 Global Time-Zone Coverage",
-      description:
-        "Operating around the clock across North America, Europe, and Asia to deliver overnight turnarounds for busy photography studios.",
-      icon: "fa-solid fa-clock",
-      sections: [
-        {
-          title: "Follow-the-Sun Workflow",
-          content:
-            "Shoot today, upload in the evening, and receive your fully edited, polished gallery before your morning client meetings.",
-        },
-        {
-          title: "Dedicated Account Managers",
-          content:
-            "Always have a direct point of contact for urgent requests, volume spikes, and customized production instructions.",
-        },
-      ],
-    },
-    pricing: {
-      badge: "Transparent Rates",
-      title: "Cost-Effective, Scalable Volume Pricing",
-      description:
-        "High-end editing without agency overhead. Save up to 50% compared to in-house editing costs with predictable per-image or dedicated editor models.",
-      icon: "fa-solid fa-tags",
-      sections: [
-        {
-          title: "Per-Image Tiered Volume Rates",
-          content:
-            "Pay only for what you edit. Real estate HDR from $0.80/image, handcrafted clipping paths from $0.45/image, portrait retouching from $1.50/image.",
-        },
-        {
-          title: "Dedicated Full-Time Editor (FTE) Retainer",
-          content:
-            "Hire dedicated Adobe experts working exclusively for your studio on a monthly subscription with guaranteed output quotas.",
-        },
-      ],
-    },
-    benefits: {
-      badge: "Partner Value",
-      title: "Why Outsource Image Editing to One Nine",
-      description:
-        "Unlock agility, increase studio shooting capacity, and dramatically lower fixed operating costs.",
-      icon: "fa-solid fa-gem",
-      sections: [
-        {
-          title: "Focus on High-Value Client Shooting",
-          content:
-            "Photographers spend 60% of their time behind screens editing. Free up your schedule to shoot more weddings, homes, and campaigns.",
-        },
-        {
-          title: "Scale Instantly During Peak Seasons",
-          content:
-            "Easily absorb seasonal volume spikes in spring real estate or fall wedding peaks without hiring permanent overhead staff.",
-        },
-      ],
-    },
-    "turnaround-time": {
-      badge: "Speed & Reliability",
-      title: "Rapid Delivery & Strict SLA Turnaround Times",
-      description:
-        "Standard 12 to 24-hour turnaround with express rush delivery available for urgent publishing deadlines.",
-      icon: "fa-solid fa-bolt",
-      sections: [
-        {
-          title: "Overnight Delivery Guarantee",
-          content:
-            "98.7% of all real estate and product clipping batches are delivered within 12 hours of raw file receipt.",
-        },
-        {
-          title: "Express 6-Hour Rush Capability",
-          content:
-            "Urgent press releases or breaking MLS listings can be fast-tracked through our priority queue.",
-        },
-      ],
-    },
-    "compliant-software": {
-      badge: "Software Integrity",
-      title: "100% Genuine Licensed Adobe Software Compliance",
-      description:
-        "Operating exclusively with certified Adobe Creative Cloud enterprise licenses, guaranteeing software legality and state-of-the-art tooling.",
-      icon: "fa-solid fa-certificate",
-      sections: [
-        {
-          title: "Zero Piracy Guarantee",
-          content:
-            "We maintain strict enterprise software compliance, protecting your brand from third-party copyright and licensing liabilities.",
-        },
-        {
-          title: "Latest Photoshop & Lightroom AI Features",
-          content:
-            "We harness the newest neural filters, generative fill expansions, and advanced camera RAW profiles.",
-        },
-      ],
-    },
-    "adobe-specialized-artists": {
-      badge: "Expert Talent",
-      title: "Certified Adobe Specialized Artists",
-      description:
-        "Our team consists of full-time retouching professionals with degrees in fine arts and extensive post-production training.",
-      icon: "fa-solid fa-user-graduate",
-      sections: [
-        {
-          title: "Continuous Professional Training",
-          content:
-            "All retouchers undergo continuous training in high-end frequency separation, composite lighting harmonization, and color theory.",
-        },
-        {
-          title: "Domain-Specific Teams",
-          content:
-            "Specialized real estate editors focus strictly on architectural imaging, while portrait artists focus solely on skin and beauty aesthetics.",
-        },
-      ],
-    },
-    sitemap: {
-      badge: "Navigation",
-      title: "One Nine Sitemap",
-      description: "Quick navigation index across all services, resources, and company pages.",
-      icon: "fa-solid fa-sitemap",
-      sections: [],
-    },
-    glossary: {
-      badge: "Reference",
-      title: "Photo Editing & Retouching Glossary",
-      description:
-        "Comprehensive definitions of industry terms including HDR, Frequency Separation, Clipping Path, Alpha Masking, and Focus Stacking.",
-      icon: "fa-solid fa-book",
-      sections: [
-        {
-          title: "Clipping Path",
-          content:
-            "A closed vector path created using Photoshop's Pen Tool to isolate a subject from its original background with sharp, clean edges.",
-        },
-        {
-          title: "Frequency Separation",
-          content:
-            "A high-end retouching technique that separates high-frequency texture (pores, hairs) from low-frequency color and tone, allowing independent editing.",
-        },
-        {
-          title: "HDR (High Dynamic Range) Blending",
-          content:
-            "The process of combining multiple bracketed exposures into a single image to capture the full spectrum of highlights and shadows in high-contrast scenes.",
-        },
-      ],
-    },
-    "privacy-policy": {
-      badge: "Legal & Privacy",
-      title: "Privacy & Data Protection Policy",
-      description:
-        "How One Nine collects, stores, and protects personal information and visual digital assets.",
-      icon: "fa-solid fa-lock",
-      sections: [
-        {
-          title: "Information We Collect",
-          content:
-            "We collect contact information (name, email, phone number) and visual assets solely for the purpose of fulfilling your image editing requests.",
-        },
-        {
-          title: "No Third-Party Sharing",
-          content:
-            "We never sell, rent, or distribute your contact details or uploaded photographs to any third-party advertisers or external organizations.",
-        },
-      ],
-    },
-    accessories: {
-      badge: "Equipment & Tips",
-      title: "Recommended Photography Accessories & Studio Gear",
-      description:
-        "Curated recommendations on color calibration cards, lighting modifiers, tripod heads, and tethering cables to optimize shooting for post-production.",
-      icon: "fa-solid fa-camera",
-      sections: [
-        {
-          title: "Color Calibration Cards (X-Rite / Datacolor)",
-          content:
-            "Including a ColorChecker in your first shoot frame enables our Lightroom technicians to apply automated, mathematically precise white balance corrections.",
-        },
-        {
-          title: "Polarizing Filters for Jewelry & Automotive",
-          content:
-            "Circular polarizers eliminate specular flare on car windshields and jewelry glass, preserving rich underlying textures.",
-        },
-      ],
-    },
-  };
+  // Extract dynamic sections (supporting sections, qa_sections, policy_sections, protocols, pricing_tiers, sla_tiers).
+  // Malformed CMS items are filtered out; there is no hardcoded fallback copy.
+  const dynamicSectionsObj = findSection(dynamicPage, [
+    "qa_sections",
+    "policy_sections",
+    "protocols",
+    "sections",
+  ]);
+  const pricingTiersObj = findSection(dynamicPage, ["pricing_tiers"]);
+  const slaTiersObj = findSection(dynamicPage, ["sla_tiers"]);
+  const legacyPolicy = findSection(dynamicPage, ["policy_text"])?.content;
 
-  const baseConfig = contentConfig[pageType] || contentConfig.security;
-
-  // Extract dynamic sections (supporting sections, qa_sections, policy_sections, protocols, pricing_tiers, sla_tiers)
-  const dynamicSectionsObj = dynamicPage?.sections?.find(
-    (s: any) =>
-      s.type === "qa_sections" ||
-      s.type === "policy_sections" ||
-      s.type === "protocols" ||
-      s.type === "sections"
+  const resolvedSections = validItems(dynamicSectionsObj?.items).filter(
+    (it) => nonEmptyString(it.title) && nonEmptyString(it.content)
   );
-  const pricingTiersObj = dynamicPage?.sections?.find(
-    (s: any) => s.type === "pricing_tiers"
-  );
-  const slaTiersObj = dynamicPage?.sections?.find(
-    (s: any) => s.type === "sla_tiers"
-  );
-  const legacyPolicy = dynamicPage?.sections?.find(
-    (s: any) => s.type === "policy_text"
-  )?.content;
-
-  const resolvedSections =
-    dynamicSectionsObj?.items && dynamicSectionsObj.items.length > 0
-      ? dynamicSectionsObj.items
-      : legacyPolicy
+  const sectionsToRender =
+    resolvedSections.length > 0
+      ? resolvedSections
+      : nonEmptyString(legacyPolicy)
       ? [{ title: "Privacy Statement", content: legacyPolicy, icon: "fa-solid fa-lock" }]
-      : baseConfig.sections;
+      : [];
 
-  const resolvedPricingTiers: any[] | null =
-    pricingTiersObj?.tiers && Array.isArray(pricingTiersObj.tiers) && pricingTiersObj.tiers.length > 0
-      ? pricingTiersObj.tiers
-      : null;
+  const resolvedPricingTiers: any[] | null = (() => {
+    const tiers = validItems(pricingTiersObj?.tiers).filter(
+      (t) => nonEmptyString(t.name) && nonEmptyString(t.price)
+    );
+    return tiers.length > 0 ? tiers : null;
+  })();
 
-  const resolvedSlaTiers: any[] | null =
-    slaTiersObj?.items && Array.isArray(slaTiersObj.items) && slaTiersObj.items.length > 0
-      ? slaTiersObj.items
-      : null;
+  const resolvedSlaTiers: CmsItem[] | null = (() => {
+    const items = validItems(slaTiersObj?.items).filter(
+      (it) => nonEmptyString(it.title) && nonEmptyString(it.content)
+    );
+    return items.length > 0 ? items : null;
+  })();
 
-  const ctaObj = dynamicPage?.sections?.find((s: any) => s.type === "cta");
+  const ctaObj = findSection(dynamicPage, ["cta"]);
 
-  // Stages for Quality page
-  const stagesObj = dynamicPage?.sections?.find((s: any) => s.type === "stages");
-  const defaultStages = [
-    {
-      stage: "Stage 1",
-      title: "Precision Post-Production",
-      desc: "Primary edit by specialized Adobe certified artists.",
-      icon: "fa-solid fa-wand-magic-sparkles",
-    },
-    {
-      stage: "Stage 2",
-      title: "Peer Review Audit",
-      desc: "Senior supervisor checks color calibration and edge masking.",
-      icon: "fa-solid fa-magnifying-glass-chart",
-    },
-    {
-      stage: "Stage 3",
-      title: "Final QC Release",
-      desc: "Format, metadata, and pixel resolution verified before delivery.",
-      icon: "fa-solid fa-certificate",
-    },
-  ];
-  const resolvedStages =
-    stagesObj?.items && stagesObj.items.length > 0
-      ? stagesObj.items
-      : pageType === "quality"
-      ? defaultStages
-      : null;
+  // Stages for Quality page (CMS only)
+  const stagesObj = findSection(dynamicPage, ["stages"]);
+  const resolvedStages = (() => {
+    const items = validItems(stagesObj?.items).filter((it) =>
+      nonEmptyString(it.title)
+    );
+    return items.length > 0 ? items : null;
+  })();
 
   const resolvedHeroIcon =
     dynamicPage?.hero?.icon ||
     (dynamicPage?.hero?.image && dynamicPage.hero.image.includes("fa-")
       ? dynamicPage.hero.image
-      : baseConfig.icon);
+      : "fa-solid fa-layer-group");
 
   const current = {
-    ...baseConfig,
-    title: dynamicPage?.hero?.title || dynamicPage?.title || baseConfig.title,
-    description: dynamicPage?.hero?.tagline || dynamicPage?.hero?.subtitle || baseConfig.description,
-    badge: dynamicPage?.hero?.badge || baseConfig.badge,
+    title: dynamicPage?.hero?.title || dynamicPage?.title || "",
+    description:
+      dynamicPage?.hero?.tagline ||
+      dynamicPage?.hero?.subtitle ||
+      dynamicPage?.metaDescription ||
+      "",
+    badge:
+      dynamicPage?.hero?.badge ||
+      pageType.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
     icon: resolvedHeroIcon,
-    sections: resolvedSections,
+    sections: sectionsToRender,
   };
 
   if (verifying) {
@@ -508,7 +341,7 @@ export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => 
     return (
       <BackendMaintenanceState
         badge="SYSTEM // UNDER WORK"
-        title={`${current.title} Is Currently Under Work`}
+        title={`${current.title || current.badge} Is Currently Under Work`}
         message="We are syncing live content from our backend servers and cloud media storage. Please click Refresh in a moment or contact our studio desk."
         errorCode={strictError.errorCode}
         onRetry={() => verifyAndLoad(true)}
