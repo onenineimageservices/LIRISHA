@@ -276,10 +276,10 @@ test("portfolio360 excludes 360 images from Real Estate tab and keeps them only 
   );
 });
 
-test("SSR content API retries once and serves stale-while-revalidate or static fallback when backend fails", async () => {
+test("SSR content API retries once and returns error (never stale/static fallback) when backend fails", async () => {
   const origFetch = global.fetch;
   try {
-    // 1. First fetch succeeds -> populates SWR stale cache; second call fails twice -> serves stale_cache
+    // 1. First fetch succeeds live; second call fails twice -> strict error, no cached copy served
     let callCount = 0;
     global.fetch = async (url) => {
       callCount += 1;
@@ -309,20 +309,18 @@ test("SSR content API retries once and serves stale-while-revalidate or static f
     assert.equal(liveHome.source, "live");
     assert.equal(liveHome.data.title, "Cached Live Home");
 
-    // Backend now fails twice (initial + 1 retry) -> falls back to stale_cache
+    // Backend now fails twice (initial + 1 retry) -> strict error so the
+    // page shows under-work/loading instead of old cached content.
     const beforeFailureCalls = callCount;
     const staleHome = await contentApi.getPageContentResult("home", true);
-    assert.equal(staleHome.status, "ok");
-    assert.equal(staleHome.source, "stale_cache");
-    assert.equal(staleHome.stale, true);
-    assert.equal(staleHome.data.title, "Cached Live Home");
+    assert.equal(staleHome.status, "error");
+    assert.equal(staleHome.data, null);
     assert.ok(callCount - beforeFailureCalls >= 2, "Expected initial attempt + 1 retry");
 
-    // Gallery with cold instance (no stale cache yet) -> falls back to static_fallback
+    // Gallery failure -> strict error, never static fallback tabs/images.
     const fallbackGallery = await contentApi.getGalleryTabsResult(true);
-    assert.equal(fallbackGallery.status, "ok");
-    assert.equal(fallbackGallery.source, "static_fallback");
-    assert.ok(Array.isArray(fallbackGallery.data) && fallbackGallery.data.length > 0);
+    assert.equal(fallbackGallery.status, "error");
+    assert.equal(fallbackGallery.data, null);
   } finally {
     global.fetch = origFetch;
   }
