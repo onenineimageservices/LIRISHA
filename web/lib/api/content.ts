@@ -16,6 +16,10 @@ import {
   getStaticFallbackServiceBySlug,
 } from "./fallbackPages";
 import {
+  sanitizePageContent,
+  sanitizeSiteSettings,
+} from "@/lib/strict/freshDataValidator";
+import {
   ServiceCategory,
   ResourceArticle,
   TestimonialItem,
@@ -429,8 +433,9 @@ export const getPageContentResult = dedupe(
       );
       const latencyMs = Date.now() - startedAt;
       if (page && page.slug) {
-        writeSsrStaleCache(cacheKey, page);
-        return { data: page, status: "ok", source: "live", latencyMs };
+        const cleanPage = sanitizePageContent(page);
+        writeSsrStaleCache(cacheKey, cleanPage);
+        return { data: cleanPage, status: "ok", source: "live", latencyMs };
       }
       return { data: null, status: "not_found", latencyMs };
     } catch (err) {
@@ -444,6 +449,9 @@ export const getPageContentResult = dedupe(
           latencyMs,
           staticFallback: getStaticFallbackPage(slug),
         });
+        if (swr && swr.data) {
+          return { ...swr, data: sanitizePageContent(swr.data) };
+        }
         if (swr) return swr;
       }
       return {
@@ -480,8 +488,15 @@ export const getSettingsResult = dedupe(
       );
       const latencyMs = Date.now() - startedAt;
       if (data && typeof data === "object" && Object.keys(data).length > 0) {
-        writeSsrStaleCache("settings:all", data);
-        return { data, status: "ok", source: "live", latencyMs };
+        const { clean, rejectedKeys } = sanitizeSiteSettings(data);
+        if (rejectedKeys.length > 0) {
+          console.warn(
+            `[freshDataValidator] Sanitized ${rejectedKeys.length} legacy setting(s) from /settings:`,
+            rejectedKeys
+          );
+        }
+        writeSsrStaleCache("settings:all", clean);
+        return { data: clean, status: "ok", source: "live", latencyMs };
       }
       const swr = resolveSsrFallback<SiteSettingsMap>({
         cacheKey: "settings:all",
@@ -490,9 +505,11 @@ export const getSettingsResult = dedupe(
         latencyMs,
         staticFallback: FALLBACK_SETTINGS,
       });
-      if (swr) return swr;
+      if (swr) {
+        return { ...swr, data: sanitizeSiteSettings(swr.data).clean };
+      }
       return {
-        data: data && typeof data === "object" ? data : {},
+        data: sanitizeSiteSettings(FALLBACK_SETTINGS).clean,
         status: "error",
         error: "Settings payload returned empty from backend",
         latencyMs,
@@ -507,9 +524,11 @@ export const getSettingsResult = dedupe(
         latencyMs,
         staticFallback: FALLBACK_SETTINGS,
       });
-      if (swr) return swr;
+      if (swr) {
+        return { ...swr, data: sanitizeSiteSettings(swr.data).clean };
+      }
       return {
-        data: null,
+        data: sanitizeSiteSettings(FALLBACK_SETTINGS).clean,
         status: classified.status,
         error: classified.message,
         latencyMs,
@@ -520,7 +539,7 @@ export const getSettingsResult = dedupe(
 
 export const getSettings = dedupe(async (skipClientCache: boolean = false): Promise<SiteSettingsMap> => {
   const res = await getSettingsResult(skipClientCache);
-  return res.data ?? {};
+  return sanitizeSiteSettings(res.data).clean;
 });
 
 export const getSetting = dedupe(async (key: string): Promise<string> => {
@@ -529,7 +548,8 @@ export const getSetting = dedupe(async (key: string): Promise<string> => {
       ENDPOINTS.SETTINGS.BY_KEY(key),
       publicGetOptions(`setting:${key}`)
     );
-    return res.value || "";
+    const { clean } = sanitizeSiteSettings({ [key]: { value: res.value || "" } });
+    return clean[key]?.value || "";
   } catch {
     return "";
   }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getPageContent, getServiceBySlug } from "./api/content";
 import { COMPANY_FACTS } from "@/constants/companyFacts";
+import { hasLegacyData } from "@/lib/strict/freshDataValidator";
 
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || COMPANY_FACTS.siteUrl
@@ -50,11 +51,12 @@ export const SEO_KEYWORDS: string[] = [
 function normalizeBrandTitle(title: string): string {
   const normalized = title
     .replace(
-      /\b(?:SmartPHOTOeditors|SmartPhotoEditors|Smart\s*Photo\s*Editors|LIRISHA)\b/gi,
+      /\b(?:SmartPHOTOeditors|SmartPhotoEditors|Smart\s*Photo\s*Editors|Smart\s*Photo\s*Edits|smartphotoediting|LIRISHA)\b/gi,
       "One Nine Image Services"
     )
+    .replace(/Â©/g, "©")
     .trim();
-  if (!normalized) return SITE_BRAND_NAME;
+  if (!normalized || hasLegacyData(normalized, "seo.title")) return SITE_BRAND_NAME;
   if (!/\bOne Nine\b/i.test(normalized)) {
     return `${normalized} | ${SITE_BRAND_NAME}`;
   }

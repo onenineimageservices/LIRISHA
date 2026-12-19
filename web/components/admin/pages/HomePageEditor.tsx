@@ -312,7 +312,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
       category: "Image Editing",
       title: "Professional Image Editing Services",
       description:
-        "One Nine is a trusted outsource image editing service with over 200 professional editors, serving clients globally since 2010. Its 12-hour delivery and 100% quality output make it a top choice for professional photographers.",
+        "One Nine is a trusted outsource image editing service with 50+ dedicated Adobe-certified artists, serving clients globally. Fast 12–24 hour delivery and 99.5% first-pass QA accuracy make it a top choice for professional photographers.",
       link: "/photoshop-services/",
       alt: "Image Editing",
     },
@@ -386,31 +386,31 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
   // Counters
   const defaultCounters = [
     {
-      count: "05+",
-      label: "Awards Rewarded",
-      icon: "/images/homepage/icon-award.webp",
-      alt: "Awards Rewarded Quote",
-      iconClass: "award1",
+      count: COMPANY_FACTS.metrics.experienceYears,
+      label: "Years of Studio Craft",
+      icon: "/images/homepage/icon-experience.webp",
+      alt: "Years of Studio Craft",
+      iconClass: "",
     },
     {
-      count: COMPANY_FACTS.metrics.experienceYears,
-      label: "Years of Experience",
-      icon: "/images/homepage/icon-experience.webp",
-      alt: "Years of Experience Quote",
-      iconClass: "",
+      count: COMPANY_FACTS.metrics.teamSize,
+      label: "Adobe Certified Artists",
+      icon: "/images/homepage/icon-award.webp",
+      alt: "Adobe Certified Artists",
+      iconClass: "award1",
     },
     {
       count: COMPANY_FACTS.metrics.imageVolume,
       label: COMPANY_FACTS.metrics.imageVolumeLabel,
       icon: "/images/homepage/icon-projects.webp",
-      alt: "Completed Projects Quote",
+      alt: "Frames Delivered",
       iconClass: "",
     },
     {
-      count: "1300+",
-      label: "Happy Clients",
+      count: COMPANY_FACTS.metrics.qaAccuracy,
+      label: "First-Pass QA Accuracy",
       icon: "/images/homepage/icon-clients.webp",
-      alt: "Happy Clients Quote",
+      alt: "First-Pass QA Accuracy",
       iconClass: "",
     },
   ];
@@ -2388,7 +2388,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                 value={ctaEmail}
                 onChange={(e) => setCtaEmail(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
-                placeholder="info@imageeditingagency.com"
+                placeholder={COMPANY_FACTS.contact.email}
               />
             </div>
 
@@ -2399,7 +2399,7 @@ export const HomePageEditor: React.FC<HomePageEditorProps> = ({
                 value={ctaPhone}
                 onChange={(e) => setCtaPhone(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all"
-                placeholder="18557291549"
+                placeholder={COMPANY_FACTS.contact.phone}
               />
             </div>
 

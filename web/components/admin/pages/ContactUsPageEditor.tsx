@@ -6,6 +6,11 @@ import { PageContent, SiteSettingsMap } from "@/types/content";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
 import { IconPicker } from "@/components/admin/IconPicker";
 import { COMPANY_FACTS } from "@/constants/companyFacts";
+import {
+  OFFICIAL_GOOGLE_MAPS_EMBED,
+  sanitizeFooterLocations,
+  validateSettingsForSave,
+} from "@/lib/strict/freshDataValidator";
 
 export interface ContactLocation {
   id: string;
@@ -14,9 +19,7 @@ export interface ContactLocation {
 }
 
 const defaultContactLocations: ContactLocation[] = [
-  { id: "loc-usa", title: "USA", address: "116 Village Blvd, Suite 220, Princeton, NJ 08540" },
-  { id: "loc-india", title: "INDIA", address: "No.6, Banaswadi Main Road, Dodda Banaswadi, Bangalore - 560 043" },
-  { id: "loc-phil", title: "PHILIPPINES", address: "Aeon Towers, J.P. Laurel Avenue, Bajada, Davao City 8000" },
+  COMPANY_FACTS.contact.headquarters,
 ];
 
 interface ContactUsPageEditorProps {
@@ -75,14 +78,13 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
       COMPANY_FACTS.contact.email
   );
   const [address, setAddress] = useState(
-    contactSection?.address || "116 Village Blvd, Suite 220, Princeton, NJ 08540"
+    contactSection?.address || COMPANY_FACTS.contact.headquarters.address
   );
   const [hours, setHours] = useState(
-    contactSection?.hours || "24 Hours / 7 Days a Week Support"
+    contactSection?.hours || COMPANY_FACTS.contact.supportHours
   );
   const [mapEmbedUrl, setMapEmbedUrl] = useState(
-    contactSection?.mapEmbedUrl ||
-      "https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d15549.385111286761!2d77.661375!3d13.013607!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bae114392e8f37f%3A0x8f482cafd65ddd13!2sSmart%20Photo%20Edits!5e0!3m2!1sen!2sin!4v1711539891005!5m2!1sen!2sin"
+    contactSection?.mapEmbedUrl || OFFICIAL_GOOGLE_MAPS_EMBED
   );
 
   // Quote & Inquiry Form Settings
@@ -132,22 +134,12 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
     faqSec?.items && faqSec.items.length > 0 ? faqSec.items : defaultFaqs
   );
 
-  // Locations Manager
+  // Locations Manager (strictly validated — never loads legacy USA/Philippines/Banaswadi addresses)
   const [locations, setLocations] = useState<ContactLocation[]>(() => {
     if (contactSection?.locations && Array.isArray(contactSection.locations) && contactSection.locations.length > 0) {
-      return contactSection.locations;
+      return sanitizeFooterLocations(JSON.stringify(contactSection.locations));
     }
-    if (siteSettings?.footer_locations_json?.value) {
-      try {
-        const parsed = JSON.parse(siteSettings.footer_locations_json.value);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      } catch {
-        // fallback
-      }
-    }
-    return defaultContactLocations;
+    return sanitizeFooterLocations(siteSettings?.footer_locations_json?.value);
   });
 
   const [newLocTitle, setNewLocTitle] = useState("");
@@ -285,6 +277,23 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
           },
         ],
       };
+
+      // 0. Strict fresh-data validation before saving page or settings
+      const settingsCheck = validateSettingsForSave({
+        contact_phone: phone,
+        contact_email: email,
+        footer_locations_json: JSON.stringify(locations),
+        address,
+        mapEmbedUrl,
+      });
+      if (!settingsCheck.ok) {
+        const first = settingsCheck.violations[0];
+        showToast(
+          `Blocked old/legacy data in "${first.field}": "${first.match}". Please use current One Nine Image Services details.`,
+          "error"
+        );
+        return;
+      }
 
       // 1. Save Page Content in Database
       await onSave(payload);
@@ -446,7 +455,7 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="1-855-695-6028"
+                placeholder={COMPANY_FACTS.contact.phone}
                 className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white text-slate-900 font-bold border border-slate-200 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/10 shadow-sm outline-none transition-all"
               />
             </div>
@@ -459,7 +468,7 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="info@imageeditingagency.com"
+                placeholder={COMPANY_FACTS.contact.email}
                 className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white text-slate-900 font-bold border border-slate-200 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/10 shadow-sm outline-none transition-all"
               />
             </div>
@@ -488,7 +497,7 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="116 Village Blvd, Suite 220, Princeton, NJ 08540"
+                placeholder={COMPANY_FACTS.contact.headquarters.address}
                 className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white text-slate-900 font-semibold border border-slate-200 rounded-xl focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/10 shadow-sm outline-none transition-all"
               />
             </div>
@@ -556,7 +565,7 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Country / Branch Name</label>
                   <input
                     type="text"
-                    placeholder="e.g. United States or Bangalore HQ"
+                    placeholder="e.g. INDIA or Bangalore HQ"
                     value={newLocTitle}
                     onChange={(e) => setNewLocTitle(e.target.value)}
                     required
@@ -567,7 +576,7 @@ export const ContactUsPageEditor: React.FC<ContactUsPageEditorProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Complete Street Address</label>
                   <input
                     type="text"
-                    placeholder="e.g. 116 Village Blvd, Suite 220, Princeton, NJ 08540"
+                    placeholder={`e.g. ${COMPANY_FACTS.contact.headquarters.address}`}
                     value={newLocAddress}
                     onChange={(e) => setNewLocAddress(e.target.value)}
                     required

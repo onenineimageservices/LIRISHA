@@ -15,8 +15,8 @@ export default function RealEstateImageEnhancementPage() {
       title="Real Estate Image Enhancement"
       tagline="Lawn Enrichment, Foliage Touch-up & Interior Balancing"
       description="Make property listings stand out with lush, manicured lawns, vibrant foliage, clear window views, and warm interior ambiance. We turn brown dry grass into vibrant sod, erase ground debris, and harmonize overall lighting."
-      beforeSrc="https://cdn-kglcp.nitrocdn.com/SHzaNANRXFrCblvqwWjtxqWqqvNwNsjl/assets/images/optimized/rev-2b1418b/www.smartphotoeditors.com/images/sample-images/Realestate/Lawn-Replacement/001-before-525x.webp"
-      afterSrc="https://cdn-kglcp.nitrocdn.com/SHzaNANRXFrCblvqwWjtxqWqqvNwNsjl/assets/images/optimized/rev-2b1418b/www.smartphotoeditors.com/images/sample-images/Realestate/Lawn-Replacement/001-after-525x.webp"
+      beforeSrc="https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492475/onenine/migrated/portfolio/real_estate/hdr_blending/56_Hanson_St_Internals-12.jpg"
+      afterSrc="https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492485/onenine/migrated/portfolio/real_estate/hdr_blending/56_Hanson_St_Internals-12a.jpg"
       features={[
         "Lawn sod replacement & brown spot removal",
         "Foliage and tree color saturation enhancement",

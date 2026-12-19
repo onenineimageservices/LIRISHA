@@ -13,6 +13,11 @@ import { normalizeFaIcon } from '@/lib/icons';
 import { submitContactInquiry } from '@/lib/api/contact';
 import { validateContactImageFile } from '@/lib/cloudinary/client';
 import { COMPANY_FACTS } from '@/constants/companyFacts';
+import {
+  OFFICIAL_GOOGLE_MAPS_EMBED,
+  sanitizeFooterLocations,
+  sanitizePublicText,
+} from '@/lib/strict/freshDataValidator';
 
 interface ContactUsContentProps {
   initialPage?: PageContent | null;
@@ -127,37 +132,34 @@ export const ContactUsContent: React.FC<ContactUsContentProps> = ({
     quoteSection?.successMessage ||
     'Thank you for contacting One Nine. A dedicated account manager and senior retouching supervisor will review your project and get back to you within one business day.';
 
-  const phone =
-    contactSection?.phone || getSettingValue('contact_phone', COMPANY_FACTS.contact.phone);
+  const phone = sanitizePublicText(
+    contactSection?.phone || getSettingValue('contact_phone', COMPANY_FACTS.contact.phone),
+    COMPANY_FACTS.contact.phone,
+    'contact_phone',
+  );
 
-  const email =
-    contactSection?.email ||
-    getSettingValue('contact_email', COMPANY_FACTS.contact.email);
+  const email = sanitizePublicText(
+    contactSection?.email || getSettingValue('contact_email', COMPANY_FACTS.contact.email),
+    COMPANY_FACTS.contact.email,
+    'contact_email',
+  );
 
-  const mapEmbedUrl =
-    contactSection?.mapEmbedUrl ||
-    'https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d15549.385111286761!2d77.661375!3d13.013607!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bae114392e8f37f%3A0x8f482cafd65ddd13!2sSmart%20Photo%20Edits!5e0!3m2!1sen!2sin!4v1711539891005!5m2!1sen!2sin';
+  const mapEmbedUrl = sanitizePublicText(
+    contactSection?.mapEmbedUrl || OFFICIAL_GOOGLE_MAPS_EMBED,
+    OFFICIAL_GOOGLE_MAPS_EMBED,
+    'mapEmbedUrl',
+  );
 
-  // Parse dynamic locations
+  // Strictly validated locations
   let locations: ContactLocation[] = defaultContactLocations;
   if (
     contactSection?.locations &&
     Array.isArray(contactSection.locations) &&
     contactSection.locations.length > 0
   ) {
-    locations = contactSection.locations;
+    locations = sanitizeFooterLocations(JSON.stringify(contactSection.locations));
   } else {
-    const footerLocsJson = getSettingValue('footer_locations_json', '');
-    if (footerLocsJson) {
-      try {
-        const parsed = JSON.parse(footerLocsJson);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          locations = parsed;
-        }
-      } catch {
-        // use default
-      }
-    }
+    locations = sanitizeFooterLocations(getSettingValue('footer_locations_json', ''));
   }
 
   const handleCopyEmail = (e: React.MouseEvent) => {

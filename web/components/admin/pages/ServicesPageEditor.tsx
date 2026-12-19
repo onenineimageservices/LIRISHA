@@ -89,10 +89,10 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
     hubStatsSec?.items?.length
       ? hubStatsSec.items
       : [
-          { value: "13+", label: "Years Experience", icon: "" },
+          { value: "7+", label: "Years Experience", icon: "" },
           { value: "5M+", label: "Images Edited", icon: "" },
-          { value: "12-24h", label: "Average Turnaround", icon: "" },
-          { value: "99.4%", label: "Quality Satisfaction", icon: "" },
+          { value: "12–24h", label: "Average Turnaround", icon: "" },
+          { value: "99.5%", label: "First-Pass QA Accuracy", icon: "" },
         ]
   );
 
@@ -882,7 +882,7 @@ export const ServicesPageEditor: React.FC<ServicesPageEditorProps> = ({
                       next[idx] = { ...next[idx], value: e.target.value };
                       setHubStats(next);
                     }}
-                    placeholder="Value (e.g. 13+)"
+                    placeholder="Value (e.g. 7+)"
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-black text-slate-900 outline-none"
                   />
                   <input

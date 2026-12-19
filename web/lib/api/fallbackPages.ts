@@ -4,16 +4,21 @@ import type {
   ServiceCategory,
   SiteSettingsMap,
 } from "@/types/content";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
 import { FALLBACK_SERVICES } from "./fallbackServices";
 
 export const FALLBACK_SETTINGS: SiteSettingsMap = {
-  site_name: { value: "One Nine" },
+  site_name: { value: COMPANY_FACTS.brandName },
   site_tagline: { value: "Outsource Image Editing Services" },
   site_logo: { value: "/images/onenine-logo-dark.png" },
   site_footer_logo: { value: "/images/logo-white.png" },
   site_favicon: { value: "/favicon.png?v=2" },
-  contact_phone: { value: "1-855-695-6028" },
-  contact_email: { value: "info@onenineimageservices.com" },
+  contact_phone: { value: COMPANY_FACTS.contact.phone },
+  contact_email: { value: COMPANY_FACTS.contact.email },
+  contact_whatsapp: { value: COMPANY_FACTS.contact.whatsappNumber },
+  footer_locations_json: {
+    value: JSON.stringify([COMPANY_FACTS.contact.headquarters]),
+  },
 };
 
 export const FALLBACK_GALLERY_TABS: GalleryTab[] = [
@@ -281,7 +286,7 @@ export const FALLBACK_PAGES: Record<string, PageContent> = {
           category: "Image Editing",
           title: "Professional Image Editing Services",
           description:
-            "One Nine is a trusted outsource image editing service with over 200 professional editors, serving clients globally. Fast 12-24 hour delivery and 100% quality output.",
+            "One Nine is a trusted outsource image editing service with 50+ dedicated Adobe-certified artists, serving clients globally. Fast 12-24 hour delivery and 99.5% first-pass QA accuracy.",
           link: "/real-estate",
           alt: "Professional Image Editing Services",
         },

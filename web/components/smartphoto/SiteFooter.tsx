@@ -4,18 +4,15 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useSettings } from '@/context/SettingsContext';
 import { COMPANY_FACTS } from '@/constants/companyFacts';
-
-interface FooterLocation {
-  id: string;
-  title: string;
-  address: string;
-}
-
-interface FooterLinkItem {
-  id: string;
-  label: string;
-  url: string;
-}
+import {
+  normalizeSafeSocialUrl,
+  OFFICIAL_BRAND_DESC,
+  sanitizeFooterLinks,
+  sanitizeFooterLocations,
+  sanitizePublicText,
+  type FooterLinkItem,
+  type FooterLocation,
+} from '@/lib/strict/freshDataValidator';
 
 const defaultQuickLinks: FooterLinkItem[] = [
   { id: 'ql-1', label: 'All Services', url: '/services' },
@@ -35,72 +32,16 @@ const defaultFeatureLinks: FooterLinkItem[] = [
   { id: 'fl-4', label: '360 Virtual Staging', url: '/real-estate/360-virtual-staging' },
 ];
 
-const EXCLUDED_FOOTER_URLS = new Set([
-  '/blog',
-  '/sitemap',
-  '/sitemap.php',
-  '/case-study',
-  '/resources',
-  '/benefits',
-  '/benefits.php',
-  '/turnaround-time',
-  '/turnaround-time.php',
-  '/compliant-software',
-  '/compliant-software.php',
-  '/adobe-specialized-artists',
-  '/adobe-specialized-artists.php',
-  '/articles',
-  '/articles.php',
-  '/accessories',
-  '/accessories.php',
-  '/testimonials',
-  '/testimonials.php',
-  '/privacy-policy',
-  '/privacy-policy.php',
-  '/glossary',
-  '/glossary.php',
-  '/247-coverage',
-  '/247-coverage.php',
-]);
-
-const EXCLUDED_FOOTER_LABELS = new Set([
-  'blog',
-  'sitemap',
-  'case studies',
-  'resources',
-  'benefits',
-  'quick delivery',
-  '12h rush turnaround',
-  'outsource benefits',
-  '100% compliance software',
-  'compliant software',
-  'adobe specialized artists',
-  'adobe-certified artists',
-  'resource articles',
-  'articles',
-  'accessories',
-  'testimonials',
-  'privacy policy',
-  'glossary',
-  'photo terminology glossary',
-  '24/7 coverage',
-  '24/7 global production',
-]);
-
-function filterFooterLinks(items: FooterLinkItem[]): FooterLinkItem[] {
-  return items.filter((item) => {
-    const cleanUrl = (item.url || '').trim().toLowerCase().replace(/\/+$/, '');
-    const cleanLabel = (item.label || '').trim().toLowerCase();
-    return !EXCLUDED_FOOTER_URLS.has(cleanUrl) && !EXCLUDED_FOOTER_LABELS.has(cleanLabel);
-  });
-}
-
 export const SiteFooter: React.FC = () => {
   const { settings, getSettingValue } = useSettings();
   const currentYear = new Date().getFullYear();
   const [copied, setCopied] = useState(false);
 
-  const siteName = getSettingValue('site_name', COMPANY_FACTS.brandName);
+  const siteName = sanitizePublicText(
+    getSettingValue('site_name', COMPANY_FACTS.brandName),
+    COMPANY_FACTS.brandName,
+    'site_name',
+  );
   const rawFooterLogo = getSettingValue(
     'site_footer_logo',
     getSettingValue('site_logo', ''),
@@ -109,68 +50,43 @@ export const SiteFooter: React.FC = () => {
     rawFooterLogo && !/lirisha|camera-logo|SPE-logo/i.test(rawFooterLogo)
       ? rawFooterLogo
       : '/images/logo-white.png';
-  const brandDesc = getSettingValue(
+  const brandDesc = sanitizePublicText(
+    getSettingValue('footer_brand_desc', OFFICIAL_BRAND_DESC),
+    OFFICIAL_BRAND_DESC,
     'footer_brand_desc',
-    `${siteName} is a global outsourced image editing studio with ${COMPANY_FACTS.metrics.teamSize} dedicated photo artists, delivering ${COMPANY_FACTS.turnaround.standardCompact} turnaround, multi-stage QA consistency, and pixel-level accuracy for top commercial photographers and e-commerce brands.`,
   );
 
-  // Dynamic Locations parsing
-  const locationsJson = getSettingValue('footer_locations_json', '');
-  let locations: FooterLocation[] = [];
+  // Strictly validated headquarters locations (never falls back to legacy USA/Philippines/Banaswadi addresses)
+  const locations: FooterLocation[] = sanitizeFooterLocations(
+    getSettingValue('footer_locations_json', ''),
+  );
 
-  if (locationsJson) {
-    try {
-      const parsed = JSON.parse(locationsJson);
-      if (Array.isArray(parsed)) {
-        locations = parsed;
-      }
-    } catch {
-      locations = [];
-    }
-  }
+  // Strictly validated navigation links (blocks excluded & legacy URLs/labels)
+  const quickLinks: FooterLinkItem[] = sanitizeFooterLinks(
+    getSettingValue('footer_quick_links_json', ''),
+    defaultQuickLinks,
+  );
+  const featureLinks: FooterLinkItem[] = sanitizeFooterLinks(
+    getSettingValue('footer_feature_links_json', ''),
+    defaultFeatureLinks,
+  );
 
-  if (!locationsJson) {
-    const locs: FooterLocation[] = [];
-    const usaAddr = getSettingValue('footer_address_usa', '116 Village Blvd, Suite 220, Princeton, NJ 08540');
-    const usaTitle = getSettingValue('footer_address_usa_title', 'United States');
-    if (usaAddr) locs.push({ id: 'loc-usa', title: usaTitle, address: usaAddr });
+  const contactEmail = sanitizePublicText(
+    getSettingValue('contact_email', COMPANY_FACTS.contact.email),
+    COMPANY_FACTS.contact.email,
+    'contact_email',
+  );
+  const contactPhone = sanitizePublicText(
+    getSettingValue('contact_phone', COMPANY_FACTS.contact.phone),
+    COMPANY_FACTS.contact.phone,
+    'contact_phone',
+  );
 
-    const indiaAddr = getSettingValue('footer_address_india', 'No.6, Banaswadi Main Road, Dodda Banaswadi, Bangalore - 560 043');
-    const indiaTitle = getSettingValue('footer_address_india_title', 'India');
-    if (indiaAddr) locs.push({ id: 'loc-india', title: indiaTitle, address: indiaAddr });
-
-    const philAddr = getSettingValue('footer_address_philippines', 'Aeon Towers, J.P. Laurel Avenue, Bajada, Davao 8000');
-    const philTitle = getSettingValue('footer_address_philippines_title', 'Philippines');
-    if (philAddr) locs.push({ id: 'loc-phil', title: philTitle, address: philAddr });
-
-    locations = locs;
-  }
-
-  // Dynamic Navigation Links
-  const quickLinksJson = getSettingValue('footer_quick_links_json', '');
-  let quickLinks: FooterLinkItem[] = defaultQuickLinks;
-  if (quickLinksJson) {
-    try {
-      const parsed = JSON.parse(quickLinksJson);
-      if (Array.isArray(parsed) && parsed.length > 0) quickLinks = filterFooterLinks(parsed);
-    } catch {}
-  }
-
-  const featureLinksJson = getSettingValue('footer_feature_links_json', '');
-  let featureLinks: FooterLinkItem[] = defaultFeatureLinks;
-  if (featureLinksJson) {
-    try {
-      const parsed = JSON.parse(featureLinksJson);
-      if (Array.isArray(parsed) && parsed.length > 0) featureLinks = filterFooterLinks(parsed);
-    } catch {}
-  }
-
-  const contactEmail = getSettingValue('contact_email', COMPANY_FACTS.contact.email);
-  const contactPhone = getSettingValue('contact_phone', COMPANY_FACTS.contact.phone);
-
-  const copyrightText = getSettingValue(
+  const defaultCopyright = `© ${currentYear} ${siteName}. All Rights Reserved.`;
+  const copyrightText = sanitizePublicText(
+    getSettingValue('footer_copyright', defaultCopyright),
+    defaultCopyright,
     'footer_copyright',
-    `© ${currentYear} ${siteName}. All Rights Reserved.`,
   );
 
   const rawFbLink = settings.footer_social_facebook?.value ?? '';
@@ -179,20 +95,12 @@ export const SiteFooter: React.FC = () => {
   const rawLinkedinLink = settings.footer_social_linkedin?.value ?? '';
   const rawPinterestLink = settings.footer_social_pinterest?.value ?? '';
 
-  const normalizeSocialUrl = (raw?: string): string | null => {
-    const trimmed = (raw || '').trim();
-    if (!trimmed || trimmed === '#') return null;
-    if (/^https?:\/\//i.test(trimmed)) return trimmed;
-    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return null;
-    return `https://${trimmed.replace(/^\/+/, '')}`;
-  };
-
   const socialItems = [
-    { key: 'facebook', url: normalizeSocialUrl(rawFbLink), label: 'Facebook', icon: 'fa-brands fa-facebook-f' },
-    { key: 'instagram', url: normalizeSocialUrl(rawInstagramLink), label: 'Instagram', icon: 'fa-brands fa-instagram' },
-    { key: 'twitter', url: normalizeSocialUrl(rawTwitterLink), label: 'X Twitter', icon: 'fa-brands fa-x-twitter' },
-    { key: 'linkedin', url: normalizeSocialUrl(rawLinkedinLink), label: 'LinkedIn', icon: 'fa-brands fa-linkedin-in' },
-    { key: 'pinterest', url: normalizeSocialUrl(rawPinterestLink), label: 'Pinterest', icon: 'fa-brands fa-pinterest-p' },
+    { key: 'facebook', url: normalizeSafeSocialUrl(rawFbLink), label: 'Facebook', icon: 'fa-brands fa-facebook-f' },
+    { key: 'instagram', url: normalizeSafeSocialUrl(rawInstagramLink), label: 'Instagram', icon: 'fa-brands fa-instagram' },
+    { key: 'twitter', url: normalizeSafeSocialUrl(rawTwitterLink), label: 'X Twitter', icon: 'fa-brands fa-x-twitter' },
+    { key: 'linkedin', url: normalizeSafeSocialUrl(rawLinkedinLink), label: 'LinkedIn', icon: 'fa-brands fa-linkedin-in' },
+    { key: 'pinterest', url: normalizeSafeSocialUrl(rawPinterestLink), label: 'Pinterest', icon: 'fa-brands fa-pinterest-p' },
   ].filter((item): item is { key: string; url: string; label: string; icon: string } => Boolean(item.url));
 
   const handleCopyEmail = (e: React.MouseEvent) => {

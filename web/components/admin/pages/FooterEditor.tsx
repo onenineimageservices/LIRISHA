@@ -3,18 +3,16 @@
 import React, { useState, useEffect } from "react";
 import { SiteSettingsMap } from "@/types/content";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
+import {
+  OFFICIAL_BRAND_DESC,
+  sanitizeFooterLocations,
+  validateSettingsForSave,
+  type FooterLinkItem,
+  type FooterLocation,
+} from "@/lib/strict/freshDataValidator";
 
-export interface FooterLocation {
-  id: string;
-  title: string;
-  address: string;
-}
-
-export interface FooterLinkItem {
-  id: string;
-  label: string;
-  url: string;
-}
+export type { FooterLocation, FooterLinkItem };
 
 interface FooterEditorProps {
   siteSettings: SiteSettingsMap;
@@ -22,11 +20,7 @@ interface FooterEditorProps {
   showToast: (message: string, type?: "success" | "error") => void;
 }
 
-const defaultLocations: FooterLocation[] = [
-  { id: "loc-usa", title: "USA", address: "116 Village Blvd, Suite 220, Princeton, NJ 08540" },
-  { id: "loc-india", title: "India", address: "No.6, Banaswadi Main Road, Dodda Banaswadi, Bangalore - 560 043" },
-  { id: "loc-phil", title: "Philippines", address: "Aeon Towers, J.P. Laurel Avenue, Bajada, Davao 8000" },
-];
+const defaultLocations: FooterLocation[] = [COMPANY_FACTS.contact.headquarters];
 
 const defaultQuickLinks: FooterLinkItem[] = [
   { id: "ql-1", label: "Services", url: "/services" },
@@ -59,36 +53,14 @@ export const FooterEditor: React.FC<FooterEditorProps> = ({
     getInitial("site_footer_logo", "/images/logo-white.png")
   );
   const [brandDesc, setBrandDesc] = useState(
-    getInitial(
-      "footer_brand_desc",
-      "One Nine is a team of skilled photo editing specialists with a commitment to providing quality, excellence, and satisfaction."
-    )
+    getInitial("footer_brand_desc", OFFICIAL_BRAND_DESC)
   );
 
-  // 2. Dynamic Locations
+  // 2. Dynamic Locations (strictly validated — never falls back to legacy USA/Philippines/Banaswadi addresses)
   const parseInitialLocations = (): FooterLocation[] => {
     const raw = siteSettings["footer_locations_json"]?.value;
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (e) {
-        console.error("Failed to parse footer_locations_json", e);
-      }
-    }
-    // Fallback to legacy fields
-    const usa = getInitial("footer_address_usa", "116 Village Blvd, Suite 220, Princeton, NJ 08540");
-    const usaT = getInitial("footer_address_usa_title", "USA");
-    const ind = getInitial("footer_address_india", "No.6, Banaswadi Main Road, Dodda Banaswadi, Bangalore - 560 043");
-    const indT = getInitial("footer_address_india_title", "India");
-    const ph = getInitial("footer_address_philippines", "Aeon Towers, J.P. Laurel Avenue, Bajada, Davao 8000");
-    const phT = getInitial("footer_address_philippines_title", "Philippines");
-
-    const locs: FooterLocation[] = [];
-    if (usa) locs.push({ id: "loc-usa", title: usaT, address: usa });
-    if (ind) locs.push({ id: "loc-india", title: indT, address: ind });
-    if (ph) locs.push({ id: "loc-phil", title: phT, address: ph });
-    return locs.length > 0 ? locs : defaultLocations;
+    const sanitized = sanitizeFooterLocations(raw);
+    return sanitized.length > 0 ? sanitized : defaultLocations;
   };
 
   const [locations, setLocations] = useState<FooterLocation[]>(parseInitialLocations);
@@ -113,8 +85,8 @@ export const FooterEditor: React.FC<FooterEditorProps> = ({
   );
 
   // 4. Contact & Support
-  const [phone, setPhone] = useState(getInitial("contact_phone", "1-855-924-0830"));
-  const [email, setEmail] = useState(getInitial("contact_email", "info@imageeditingagency.com"));
+  const [phone, setPhone] = useState(getInitial("contact_phone", COMPANY_FACTS.contact.phone));
+  const [email, setEmail] = useState(getInitial("contact_email", COMPANY_FACTS.contact.email));
   const [chatText, setChatText] = useState(getInitial("footer_chat_text", "Live Chat"));
 
   // 5. Copyright & Socials
@@ -122,7 +94,7 @@ export const FooterEditor: React.FC<FooterEditorProps> = ({
   const [copyright, setCopyright] = useState(
     getInitial(
       "footer_copyright",
-      `Â© ${currentYear} One Nine. All Rights Reserved.`
+      `© ${currentYear} ${COMPANY_FACTS.brandName}. All Rights Reserved.`
     )
   );
   const [facebook, setFacebook] = useState(
@@ -253,18 +225,14 @@ export const FooterEditor: React.FC<FooterEditorProps> = ({
         footer_social_pinterest: pinterest.trim(),
       };
 
-      // Also sync legacy keys so external or existing templates remain consistent
-      if (locations[0]) {
-        payload.footer_address_usa_title = locations[0].title;
-        payload.footer_address_usa = locations[0].address;
-      }
-      if (locations[1]) {
-        payload.footer_address_india_title = locations[1].title;
-        payload.footer_address_india = locations[1].address;
-      }
-      if (locations[2]) {
-        payload.footer_address_philippines_title = locations[2].title;
-        payload.footer_address_philippines = locations[2].address;
+      const check = validateSettingsForSave(payload);
+      if (!check.ok) {
+        const first = check.violations[0];
+        showToast(
+          `Blocked old/legacy data in "${first.field}": "${first.match}". Please use only current One Nine Image Services details.`,
+          "error"
+        );
+        return;
       }
 
       await onSaveSettings(payload);
@@ -668,7 +636,7 @@ export const FooterEditor: React.FC<FooterEditorProps> = ({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="w-full px-3 py-2 bg-white text-gray-900 font-medium border border-gray-300 rounded-xl focus:border-[#331638] outline-none shadow-sm"
-                placeholder="1-855-924-0830"
+                placeholder={COMPANY_FACTS.contact.phone}
               />
             </div>
             <div>
@@ -680,7 +648,7 @@ export const FooterEditor: React.FC<FooterEditorProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-3 py-2 bg-white text-gray-900 font-medium border border-gray-300 rounded-xl focus:border-[#331638] outline-none shadow-sm"
-                placeholder="info@imageeditingagency.com"
+                placeholder={COMPANY_FACTS.contact.email}
               />
             </div>
             <div>

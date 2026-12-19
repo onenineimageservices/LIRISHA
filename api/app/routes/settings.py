@@ -7,6 +7,12 @@ from app.repositories.settings_repository import SettingsRepository
 from app.utils.response import success_response
 from app.utils.audit import record_audit_log
 from app.utils.cache import cache_get, cache_set, cache_invalidate_prefix
+from app.utils.fresh_data_validator import (
+    find_legacy_violations,
+    sanitize_setting_value,
+    sanitize_settings_map,
+    validate_settings_payload,
+)
 from app.errors.exceptions import ValidationError
 
 settings_bp = Blueprint("settings", __name__)
@@ -23,9 +29,13 @@ def get_all_settings():
     if request.args.get("fresh") != "1":
         cached = cache_get("settings:all")
         if cached is not None:
-            return success_response(data=cached, message="Settings retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
+            return success_response(
+                data=sanitize_settings_map(cached),
+                message="Settings retrieved successfully",
+                cache_control=_PUBLIC_CACHE_HEADER,
+            )
 
-    settings = settings_repo.get_all()
+    settings = sanitize_settings_map(settings_repo.get_all())
     if settings:
         cache_set("settings:all", settings, ttl_seconds=300.0)
     return success_response(data=settings, message="Settings retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
@@ -41,13 +51,18 @@ def get_setting_by_key(key: str):
     if request.args.get("fresh") != "1":
         cached = cache_get(cache_key)
         if cached is not None:
-            return success_response(data=cached, message="Setting retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
+            return success_response(
+                data={**cached, "value": sanitize_setting_value(key, str(cached.get("value") or ""))},
+                message="Setting retrieved successfully",
+                cache_control=_PUBLIC_CACHE_HEADER,
+            )
 
     setting = settings_repo.get_by_key(key)
     if not setting:
-        return success_response(data={"key": key, "value": ""}, message="Setting not set")
-    cache_set(cache_key, setting, ttl_seconds=300.0)
-    return success_response(data=setting, message="Setting retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
+        return success_response(data={"key": key, "value": sanitize_setting_value(key, "")}, message="Setting not set")
+    sanitized = {**setting, "value": sanitize_setting_value(key, str(setting.get("value") or ""))}
+    cache_set(cache_key, sanitized, ttl_seconds=300.0)
+    return success_response(data=sanitized, message="Setting retrieved successfully", cache_control=_PUBLIC_CACHE_HEADER)
 
 
 @settings_bp.route("", methods=["PUT", "POST"])
@@ -62,8 +77,13 @@ def update_settings():
     if not isinstance(items, dict):
         raise ValidationError(message="Settings payload must be a JSON object")
 
+    violations = validate_settings_payload(items)
+    if violations:
+        details = "; ".join(f"{v['field']}: {v['label']} (\"{v['match']}\")" for v in violations[:5])
+        raise ValidationError(message=f"Rejected legacy/old data in settings: {details}")
+
     bdata = settings_repo.get_all()
-    updated = settings_repo.bulk_upsert(items)
+    updated = sanitize_settings_map(settings_repo.bulk_upsert(items))
     cache_invalidate_prefix("settings:")
     changed_keys = list(items.keys())
     before_subset = {k: bdata.get(k) for k in changed_keys if k in bdata}
@@ -88,6 +108,10 @@ def update_single_setting(key: str):
     body = request.get_json() or {}
     value = body.get("value", "")
     metadata = body.get("metadata", {})
+    violations = find_legacy_violations(str(value or ""), key)
+    if violations:
+        details = "; ".join(f"{v['field']}: {v['label']} (\"{v['match']}\")" for v in violations[:5])
+        raise ValidationError(message=f"Rejected legacy/old data for setting '{key}': {details}")
     bdata = settings_repo.get_by_key(key)
     setting = settings_repo.upsert(key=key, value=value, metadata=metadata)
     cache_invalidate_prefix("settings:")

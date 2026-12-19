@@ -3,6 +3,11 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { getSettings } from "@/lib/api/content";
 import { SiteSettingsMap } from "@/types/content";
+import {
+  CANONICAL_DEFAULT_SETTINGS,
+  sanitizePublicText,
+  sanitizeSiteSettings,
+} from "@/lib/strict/freshDataValidator";
 
 interface SettingsContextType {
   settings: SiteSettingsMap;
@@ -11,32 +16,14 @@ interface SettingsContextType {
   refreshSettings: () => Promise<void>;
 }
 
-const defaultSettings: SiteSettingsMap = {
-  site_name: { value: "One Nine" },
-  site_tagline: { value: "Outsource Image Editing Services" },
-  site_logo: { value: "/images/onenine-logo-dark.png" },
-  site_footer_logo: { value: "/images/logo-white.png" },
-  site_favicon: { value: "/favicon.png?v=2" },
-  contact_phone: { value: "1-855-695-6028" },
-  contact_email: { value: "info@onenineimageservices.com" },
-};
-
-function normalizeBrandSetting(value: string): string {
-  if (!value || value.startsWith("http") || value.startsWith("/") || value.includes("@")) {
-    return value;
-  }
-  return value.replace(
-    /\b(?:SmartPHOTOeditors|SmartPhotoEditors|Smart\s*Photo\s*Editors|LIRISHA)\b/gi,
-    "One Nine"
-  );
-}
-
-const SETTINGS_CACHE_KEY = "lirisha_settings_cache_v1";
+const OLD_SETTINGS_CACHE_KEYS = ["lirisha_settings_cache_v1"];
+const SETTINGS_CACHE_KEY = "onenine_settings_cache_v2";
 
 const SettingsContext = createContext<SettingsContextType>({
-  settings: defaultSettings,
+  settings: CANONICAL_DEFAULT_SETTINGS,
   loading: false,
-  getSettingValue: (key, fallback = "") => defaultSettings[key]?.value || fallback,
+  getSettingValue: (key, fallback = "") =>
+    sanitizePublicText(CANONICAL_DEFAULT_SETTINGS[key]?.value, fallback, key),
   refreshSettings: async () => {},
 });
 
@@ -44,44 +31,69 @@ export const SettingsProvider: React.FC<{
   children: React.ReactNode;
   initialSettings?: SiteSettingsMap;
 }> = ({ children, initialSettings }) => {
-  const [settings, setSettings] = useState<SiteSettingsMap>(() => ({
-    ...defaultSettings,
-    ...(initialSettings || {}),
-  }));
+  const [settings, setSettings] = useState<SiteSettingsMap>(() => {
+    const { clean } = sanitizeSiteSettings(initialSettings);
+    return clean;
+  });
   const [loading, setLoading] = useState(false);
+
+  const applySanitizedSettings = (incoming: SiteSettingsMap, persist: boolean = true) => {
+    const { clean, rejectedKeys } = sanitizeSiteSettings(incoming);
+    if (rejectedKeys.length > 0) {
+      console.warn(
+        `[freshDataValidator] Rejected ${rejectedKeys.length} legacy setting(s):`,
+        rejectedKeys
+      );
+    }
+    setSettings(clean);
+    if (persist && typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(clean));
+      } catch {}
+    }
+  };
 
   const fetchSettings = async (skipCache: boolean = false) => {
     try {
       const data = await getSettings(skipCache);
       if (data && Object.keys(data).length > 0) {
-        setSettings((prev) => {
-          const merged = { ...prev, ...data };
-          if (typeof window !== "undefined") {
-            try {
-              window.localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(merged));
-            } catch {}
-          }
-          return merged;
-        });
+        applySanitizedSettings(data, true);
       }
     } catch (err) {
-      console.warn("Could not load dynamic settings, using defaults", err);
+      console.warn("Could not load dynamic settings, using canonical defaults", err);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (typeof window !== "undefined" && (!initialSettings || Object.keys(initialSettings).length === 0)) {
-      try {
-        const cachedRaw = window.localStorage.getItem(SETTINGS_CACHE_KEY);
-        if (cachedRaw) {
-          const cached = JSON.parse(cachedRaw) as SiteSettingsMap;
-          if (cached && Object.keys(cached).length > 0) {
-            setSettings((prev) => ({ ...prev, ...cached }));
+    if (typeof window !== "undefined") {
+      // Purge any old legacy cache keys immediately so stale data can never linger in browsers
+      for (const oldKey of OLD_SETTINGS_CACHE_KEYS) {
+        try {
+          window.localStorage.removeItem(oldKey);
+        } catch {}
+      }
+
+      if (!initialSettings || Object.keys(initialSettings).length === 0) {
+        try {
+          const cachedRaw = window.localStorage.getItem(SETTINGS_CACHE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw) as SiteSettingsMap;
+            const { clean, rejectedKeys } = sanitizeSiteSettings(cached);
+            if (rejectedKeys.length > 0) {
+              // Stale/legacy cache detected — wipe it immediately
+              window.localStorage.removeItem(SETTINGS_CACHE_KEY);
+            } else {
+              setSettings(clean);
+            }
           }
+        } catch {
+          try {
+            window.localStorage.removeItem(SETTINGS_CACHE_KEY);
+          } catch {}
         }
-      } catch {}
+      }
     }
 
     fetchSettings();
@@ -97,8 +109,8 @@ export const SettingsProvider: React.FC<{
   }, []);
 
   const getSettingValue = (key: string, fallback: string = ""): string => {
-    const raw = settings[key]?.value || defaultSettings[key]?.value || fallback;
-    return normalizeBrandSetting(raw);
+    const raw = settings[key]?.value ?? CANONICAL_DEFAULT_SETTINGS[key]?.value ?? fallback;
+    return sanitizePublicText(raw, sanitizePublicText(fallback, "", key), key);
   };
 
   // Always keep Chrome/browser tab favicon pinned to the brand icon

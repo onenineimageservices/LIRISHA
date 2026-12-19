@@ -13,6 +13,12 @@ import {
 } from "@/lib/seo";
 import { getServices, getSettings } from "@/lib/api/content";
 import { COMPANY_FACTS } from "@/constants/companyFacts";
+import {
+  normalizeSafeSocialUrl,
+  sanitizeFooterLocations,
+  sanitizePublicText,
+  sanitizeSiteSettings,
+} from "@/lib/strict/freshDataValidator";
 
 export const dynamic = "force-dynamic";
 
@@ -84,19 +90,15 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [initialSettings, initialServices] = await Promise.all([
+  const [rawSettings, initialServices] = await Promise.all([
     getSettings(),
     getServices(),
   ]);
+  const { clean: initialSettings } = sanitizeSiteSettings(rawSettings);
 
-  let dynamicLocations: { title?: string; address?: string }[] = [];
-  const rawLocsJson = initialSettings?.footer_locations_json?.value;
-  if (rawLocsJson) {
-    try {
-      const parsed = JSON.parse(rawLocsJson);
-      if (Array.isArray(parsed)) dynamicLocations = parsed;
-    } catch {}
-  }
+  const dynamicLocations = sanitizeFooterLocations(
+    initialSettings?.footer_locations_json?.value
+  );
 
   const socialUrls = [
     initialSettings?.footer_social_facebook?.value,
@@ -105,8 +107,8 @@ export default async function RootLayout({
     initialSettings?.footer_social_linkedin?.value,
     initialSettings?.footer_social_pinterest?.value,
   ]
-    .map((u) => (u || "").trim())
-    .filter((u) => /^https?:\/\//i.test(u));
+    .map((u) => normalizeSafeSocialUrl(u))
+    .filter((u): u is string => Boolean(u));
 
   const organizationJsonLd = {
     "@context": "https://schema.org",
@@ -127,8 +129,16 @@ export default async function RootLayout({
         url: SITE_URL,
         logo: `${SITE_URL}/images/onenine-logo-dark.png`,
         image: DEFAULT_OG_IMAGE,
-        email: initialSettings?.contact_email?.value || COMPANY_FACTS.contact.email,
-        telephone: initialSettings?.contact_phone?.value || COMPANY_FACTS.contact.phone,
+        email: sanitizePublicText(
+          initialSettings?.contact_email?.value,
+          COMPANY_FACTS.contact.email,
+          "contact_email"
+        ),
+        telephone: sanitizePublicText(
+          initialSettings?.contact_phone?.value,
+          COMPANY_FACTS.contact.phone,
+          "contact_phone"
+        ),
         description:
           "Outsourced photo editing company delivering real estate HDR blending, 360 virtual staging, clipping paths, portrait retouching, e-commerce imagery, and wedding post-production.",
         ...(dynamicLocations.length > 0

@@ -15,8 +15,8 @@ export default function SkyReplacementPage() {
       title="Sky Replacement & Twilight Conversion"
       tagline="Day-to-Dusk Sunset Conversions & Radiant Blue Sky Replacements"
       description="Never let cloudy weather ruin a scheduled listing photoshoot. We swap overexposed white or dreary overcast skies with radiant blue sunny skies or moody dusk twilights, adjusting ground lighting, window warmth, and outdoor lamps accordingly."
-      beforeSrc="https://cdn-kglcp.nitrocdn.com/SHzaNANRXFrCblvqwWjtxqWqqvNwNsjl/assets/images/optimized/rev-2b1418b/www.smartphotoeditors.com/images/sample-images/Realestate/Sky-Replacement/001-before-525x.webp"
-      afterSrc="https://cdn-kglcp.nitrocdn.com/SHzaNANRXFrCblvqwWjtxqWqqvNwNsjl/assets/images/optimized/rev-2b1418b/www.smartphotoeditors.com/images/sample-images/Realestate/Sky-Replacement/001-after-525x.webp"
+      beforeSrc="https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492528/onenine/migrated/portfolio/real_estate/sky_replacement/2.jpg"
+      afterSrc="https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492544/onenine/migrated/portfolio/real_estate/sky_replacement/2a.jpg"
       features={[
         "Day to dusk virtual twilight conversion",
         "Interior and exterior warm lighting turn-on simulation",

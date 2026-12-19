@@ -6,6 +6,8 @@ interface StaleCacheEntry<T = unknown> {
 const GLOBAL_CACHE_KEY = "__lirishaSsrSwrCache";
 const GLOBAL_WARMUP_KEY = "__lirishaSsrWarmupTs";
 const WARMUP_COOLDOWN_MS = 20_000;
+const SETTINGS_MAX_STALE_MS = 5 * 60_000; // 5 min max for global settings/footer
+const DEFAULT_MAX_STALE_MS = 30 * 60_000; // 30 min max for other CMS payloads
 
 function getCacheStore(): Map<string, StaleCacheEntry> {
   const g = globalThis as Record<string, unknown>;
@@ -39,9 +41,15 @@ export function readSsrStaleCache<T>(
   if (typeof window !== "undefined") return null;
   const entry = getCacheStore().get(key);
   if (!entry) return null;
+  const ageMs = Math.max(0, Date.now() - entry.storedAt);
+  const maxAgeMs = key.startsWith("settings") ? SETTINGS_MAX_STALE_MS : DEFAULT_MAX_STALE_MS;
+  if (ageMs > maxAgeMs) {
+    getCacheStore().delete(key);
+    return null;
+  }
   return {
     data: entry.data as T,
-    ageMs: Math.max(0, Date.now() - entry.storedAt),
+    ageMs,
   };
 }
 

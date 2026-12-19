@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { SiteSettingsMap } from "@/types/content";
 import { ImageUploadButton } from "@/components/admin/ImageUploadButton";
+import { COMPANY_FACTS } from "@/constants/companyFacts";
+import { validateSettingsForSave } from "@/lib/strict/freshDataValidator";
 
 interface BrandingEditorProps {
   siteSettings: SiteSettingsMap;
@@ -44,6 +46,15 @@ export const BrandingEditor: React.FC<BrandingEditorProps> = ({
       Object.entries(localSettings).forEach(([k, v]) => {
         payload[k] = v.value;
       });
+      const check = validateSettingsForSave(payload);
+      if (!check.ok) {
+        const first = check.violations[0];
+        showToast(
+          `Blocked old/legacy data in "${first.field}": "${first.match}". Please update to current One Nine details.`,
+          "error"
+        );
+        return;
+      }
       await onSaveSettings(payload);
       showToast("Branding & logos updated successfully in PostgreSQL!");
     } catch (err: any) {
@@ -204,10 +215,10 @@ export const BrandingEditor: React.FC<BrandingEditorProps> = ({
               </label>
               <input
                 type="text"
-                value={getValue("contact_phone", "18557291549")}
+                value={getValue("contact_phone", COMPANY_FACTS.contact.phone)}
                 onChange={(e) => setValue("contact_phone", e.target.value)}
                 className="w-full px-4 py-3 bg-white border-2 border-slate-300 rounded-xl font-bold text-slate-900 text-sm focus:outline-none focus:border-[#331638] focus:ring-2 focus:ring-[#331638]/20 shadow-sm transition-all"
-                placeholder="e.g. 18557291549"
+                placeholder={`e.g. ${COMPANY_FACTS.contact.phone}`}
               />
             </div>
             <div>
@@ -216,10 +227,10 @@ export const BrandingEditor: React.FC<BrandingEditorProps> = ({
               </label>
               <input
                 type="email"
-                value={getValue("contact_email", "info@imageeditingagency.com")}
+                value={getValue("contact_email", COMPANY_FACTS.contact.email)}
                 onChange={(e) => setValue("contact_email", e.target.value)}
                 className="w-full px-4 py-3 bg-white border-2 border-slate-300 rounded-xl font-bold text-slate-900 text-sm focus:outline-none focus:border-[#331638] focus:ring-2 focus:ring-[#331638]/20 shadow-sm transition-all"
-                placeholder="e.g. info@imageeditingagency.com"
+                placeholder={`e.g. ${COMPANY_FACTS.contact.email}`}
               />
             </div>
           </div>
@@ -230,10 +241,10 @@ export const BrandingEditor: React.FC<BrandingEditorProps> = ({
             </label>
             <input
               type="text"
-              value={getValue("footer_copyright", "Â© 2026 One Nine. All rights reserved.")}
+              value={getValue("footer_copyright", `© ${new Date().getFullYear()} ${COMPANY_FACTS.brandName}. All Rights Reserved.`)}
               onChange={(e) => setValue("footer_copyright", e.target.value)}
               className="w-full px-4 py-3 bg-white border-2 border-slate-300 rounded-xl font-bold text-slate-900 text-sm focus:outline-none focus:border-[#331638] focus:ring-2 focus:ring-[#331638]/20 shadow-sm transition-all"
-              placeholder="Â© 2026 One Nine. All rights reserved."
+              placeholder={`© ${new Date().getFullYear()} ${COMPANY_FACTS.brandName}. All Rights Reserved.`}
             />
           </div>
         </div>

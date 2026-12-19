@@ -15,8 +15,8 @@ export default function RealEstatePhotoCorrectionsPage() {
       title="Real Estate Photo Corrections & Decluttering"
       tagline="Digital Staging, Item Removal & Architectural Perspective Corrections"
       description="Erase unsightly items that distract potential buyers. We remove refrigerator magnets, pet beds, power cords, driveway cars, trash bins, and wall patches, reconstructing background textures cleanly."
-      beforeSrc="https://cdn-kglcp.nitrocdn.com/SHzaNANRXFrCblvqwWjtxqWqqvNwNsjl/assets/images/optimized/rev-2b1418b/www.smartphotoeditors.com/images/sample-images/Realestate/Deculttering/001-before-525x.webp"
-      afterSrc="https://cdn-kglcp.nitrocdn.com/SHzaNANRXFrCblvqwWjtxqWqqvNwNsjl/assets/images/optimized/rev-2b1418b/www.smartphotoeditors.com/images/sample-images/Realestate/Deculttering/001-after-525x.webp"
+      beforeSrc="https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492348/onenine/migrated/portfolio/real_estate/digital_declutter/26_-_526_E_Santa_Clara_Ave.jpg"
+      afterSrc="https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492357/onenine/migrated/portfolio/real_estate/digital_declutter/26_-_526_E_Santa_Clara_Ave_1.jpg"
       features={[
         "Personal clutter & family photo removal",
         "Driveway vehicle & trash bin erasure",

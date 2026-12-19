@@ -337,9 +337,9 @@ export const DropboxPageEditor: React.FC<DropboxPageEditorProps> = ({
           id: `f-${Date.now()}-2`,
           name: "Photo 2 - Living Room HDR Retouch",
           imageUrl:
-            "https://cdn-kglcp.nitrocdn.com/SHzaNANRXFrCblvqwWjtxqWqqvNwNsjl/assets/images/optimized/rev-2b1418b/www.smartphotoeditors.com/images/sample-images/Realestate/Lawn-Replacement/001-after-525x.webp",
+            "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492485/onenine/migrated/portfolio/real_estate/hdr_blending/56_Hanson_St_Internals-12a.jpg",
           downloadUrl:
-            "https://cdn-kglcp.nitrocdn.com/SHzaNANRXFrCblvqwWjtxqWqqvNwNsjl/assets/images/optimized/rev-2b1418b/www.smartphotoeditors.com/images/sample-images/Realestate/Lawn-Replacement/001-after-525x.webp",
+            "https://res.cloudinary.com/y84kjigc/image/upload/f_auto,q_auto/v1797492485/onenine/migrated/portfolio/real_estate/hdr_blending/56_Hanson_St_Internals-12a.jpg",
           fileSize: "12.0 MB",
           resolution: "6000 x 4000 px",
         },

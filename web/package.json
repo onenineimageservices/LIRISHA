@@ -7,10 +7,12 @@
   },
   "scripts": {
     "dev": "next dev --port 3000",
+    "prebuild": "npm run validate:fresh",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "type-check": "tsc --noEmit",
+    "validate:fresh": "node scripts/validate-fresh-data.js",
     "test": "node --test tests/**/*.test.js"
   },
   "dependencies": {
