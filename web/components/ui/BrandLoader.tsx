@@ -91,7 +91,13 @@ export const BrandLoader: React.FC<BrandLoaderProps> = ({
 
   if (fullScreen) {
     return (
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-white/95 backdrop-blur-sm transition-opacity duration-200">
+      <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white/95 backdrop-blur-sm transition-opacity duration-200 px-4">
+        <img
+          src="/images/onenine-logo-dark.png"
+          alt="One Nine Image Services"
+          data-ignore-strict="true"
+          className="h-12 sm:h-14 w-auto object-contain mb-7"
+        />
         {content}
       </div>
     );
