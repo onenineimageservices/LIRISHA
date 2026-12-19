@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { getSettings } from "@/lib/api/content";
+import { getSettingsResult } from "@/lib/api/content";
 import { SiteSettingsMap } from "@/types/content";
 import {
   CANONICAL_DEFAULT_SETTINGS,
@@ -16,8 +16,13 @@ interface SettingsContextType {
   refreshSettings: () => Promise<void>;
 }
 
-const OLD_SETTINGS_CACHE_KEYS = ["lirisha_settings_cache_v1"];
-const SETTINGS_CACHE_KEY = "onenine_settings_cache_v2";
+// Settings are never served from (or written to) localStorage: a cached copy
+// has no expiry and would keep showing stale contact/branding data
+// indefinitely. These keys are only purged from returning browsers.
+const LEGACY_SETTINGS_CACHE_KEYS = [
+  "lirisha_settings_cache_v1",
+  "onenine_settings_cache_v2",
+];
 
 const SettingsContext = createContext<SettingsContextType>({
   settings: CANONICAL_DEFAULT_SETTINGS,
@@ -35,9 +40,11 @@ export const SettingsProvider: React.FC<{
     const { clean } = sanitizeSiteSettings(initialSettings);
     return clean;
   });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<boolean>(
+    () => !initialSettings || Object.keys(initialSettings).length === 0
+  );
 
-  const applySanitizedSettings = (incoming: SiteSettingsMap, persist: boolean = true) => {
+  const applySanitizedSettings = (incoming: SiteSettingsMap) => {
     const { clean, rejectedKeys } = sanitizeSiteSettings(incoming);
     if (rejectedKeys.length > 0) {
       console.warn(
@@ -46,21 +53,24 @@ export const SettingsProvider: React.FC<{
       );
     }
     setSettings(clean);
-    if (persist && typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(clean));
-      } catch {}
-    }
   };
 
   const fetchSettings = async (skipCache: boolean = false) => {
+    setLoading(true);
     try {
-      const data = await getSettings(skipCache);
-      if (data && Object.keys(data).length > 0) {
-        applySanitizedSettings(data, true);
+      const res = await getSettingsResult(skipCache);
+      if (res.status === "ok" && res.data && Object.keys(res.data).length > 0) {
+        applySanitizedSettings(res.data);
+      } else {
+        // Keep the server-provided/canonical settings already in state;
+        // never fall back to a browser-cached copy.
+        console.warn(
+          "Could not load dynamic settings, keeping current settings",
+          res.error || res.status
+        );
       }
     } catch (err) {
-      console.warn("Could not load dynamic settings, using canonical defaults", err);
+      console.warn("Could not load dynamic settings, keeping current settings", err);
     } finally {
       setLoading(false);
     }
@@ -68,31 +78,10 @@ export const SettingsProvider: React.FC<{
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      // Purge any old legacy cache keys immediately so stale data can never linger in browsers
-      for (const oldKey of OLD_SETTINGS_CACHE_KEYS) {
+      for (const legacyKey of LEGACY_SETTINGS_CACHE_KEYS) {
         try {
-          window.localStorage.removeItem(oldKey);
+          window.localStorage.removeItem(legacyKey);
         } catch {}
-      }
-
-      if (!initialSettings || Object.keys(initialSettings).length === 0) {
-        try {
-          const cachedRaw = window.localStorage.getItem(SETTINGS_CACHE_KEY);
-          if (cachedRaw) {
-            const cached = JSON.parse(cachedRaw) as SiteSettingsMap;
-            const { clean, rejectedKeys } = sanitizeSiteSettings(cached);
-            if (rejectedKeys.length > 0) {
-              // Stale/legacy cache detected — wipe it immediately
-              window.localStorage.removeItem(SETTINGS_CACHE_KEY);
-            } else {
-              setSettings(clean);
-            }
-          }
-        } catch {
-          try {
-            window.localStorage.removeItem(SETTINGS_CACHE_KEY);
-          } catch {}
-        }
       }
     }
 

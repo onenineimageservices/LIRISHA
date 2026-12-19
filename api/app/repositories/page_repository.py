@@ -22,20 +22,25 @@ class PageRepository(BaseRepository):
             "updatedAt": str(row.get("updated_at", ""))
         }
 
-    def find_by_slug(self, slug: str) -> Optional[Dict[str, Any]]:
-        """Fetches a published page's dynamic content by slug."""
+    def find_by_slug(self, slug: str, published_only: bool = True) -> Optional[Dict[str, Any]]:
+        """Fetches a page's dynamic content by slug (published only by default)."""
         query = """
             SELECT slug, title, meta_description, hero, sections, updated_at
             FROM pages
-            WHERE slug = %s AND is_published = TRUE
-            LIMIT 1
+            WHERE slug = %s
         """
+        if published_only:
+            query += " AND is_published = TRUE"
+        query += " LIMIT 1"
         row = self.fetch_one(query, (slug,))
         return self.to_camel_case(row) if row else None
 
-    def find_all(self) -> List[Dict[str, Any]]:
-        """Fetches all pages."""
-        query = "SELECT slug, title, meta_description, hero, sections, updated_at FROM pages ORDER BY slug ASC"
+    def find_all(self, published_only: bool = True) -> List[Dict[str, Any]]:
+        """Fetches pages (published only by default; unpublished is admin-only)."""
+        query = "SELECT slug, title, meta_description, hero, sections, updated_at FROM pages"
+        if published_only:
+            query += " WHERE is_published = TRUE"
+        query += " ORDER BY slug ASC"
         rows = self.fetch_all(query)
         return [self.to_camel_case(row) for row in rows]
 

@@ -12,6 +12,7 @@ import {
   SITE_URL,
 } from "@/lib/seo";
 import { getServices, getSettings } from "@/lib/api/content";
+import { serializeJsonLd } from "@/lib/jsonLd";
 import { COMPANY_FACTS } from "@/constants/companyFacts";
 import {
   normalizeSafeSocialUrl,
@@ -38,14 +39,13 @@ export const metadata: Metadata = {
   description:
     "One Nine Image Services is a trusted photo editing outsourcing company offering real estate photo editing, HDR blending, sky replacement, digital declutter, day to twilight, virtual staging, 360 virtual staging, portrait retouching, clipping path, background removal, e-commerce product photo editing, 360 panorama editing, and wedding post-production.",
   keywords: SEO_KEYWORDS,
-  alternates: {
-    canonical: "/",
-  },
+  // No root canonical/OG url: each route sets its own via lib/seo helpers
+  // (getDynamicPageMetadata / getDynamicServiceMetadata), so inner pages
+  // never inherit the homepage canonical.
   openGraph: {
     title: "One Nine Image Services | Outsource Photo Editing & 360 Virtual Staging",
     description:
       "Trusted global photo editing outsourcing company for real estate HDR, 360 virtual staging, clipping paths, portrait retouching, and e-commerce product imagery.",
-    url: SITE_URL,
     siteName: SITE_BRAND_NAME,
     locale: "en_US",
     type: "website",
@@ -198,7 +198,7 @@ export default async function RootLayout({
       <body className="font-sans antialiased text-[var(--text-primary)] bg-[var(--background)]" suppressHydrationWarning>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}
         />
         <AuthProvider>
           <SettingsProvider initialSettings={initialSettings}>

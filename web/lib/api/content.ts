@@ -3,6 +3,7 @@ import { apiClient, clearClientApiCache } from "./client";
 import { ApiError } from "./errors";
 import { ENDPOINTS } from "./endpoints";
 import { APP_CONFIG } from "@/constants/config";
+import { getToken } from "@/lib/auth/token";
 import { triggerBackgroundWarmup } from "./staleCache";
 import {
   sanitizePageContent,
@@ -75,7 +76,11 @@ export function notifyCmsUpdate(type: "services" | "pages" | "settings" | "galle
       window.dispatchEvent(new CustomEvent("lirisha_cms_update", { detail: { type } }));
     } catch {}
     // Purge Next.js ISR / fetch cache in the background so live pages reflect edits immediately
-    fetch("/api/revalidate", { method: "POST" }).catch(() => {});
+    const token = getToken();
+    fetch("/api/revalidate", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }).catch(() => {});
   }
 }
 
@@ -127,9 +132,18 @@ export const getServices = dedupe(async (skipClientCache: boolean = false): Prom
   return res.data ?? [];
 });
 
+/**
+ * Admin getters propagate backend failures (throw) instead of masking them
+ * as empty data, so the CMS can show a real error and never lets an admin
+ * "save" over content that merely failed to load. Public getters below keep
+ * their existing non-throwing contract for the strict public gate.
+ */
 export async function getAdminServices(skipClientCache: boolean = true): Promise<ServiceCategory[]> {
   const res = await getServicesResult(skipClientCache, true);
-  return res.data ?? [];
+  if (res.status !== "ok" || !res.data) {
+    throw new Error(res.error || "Failed to load services from backend");
+  }
+  return res.data;
 }
 
 export const getServiceResultBySlug = dedupe(
@@ -197,15 +211,12 @@ export async function reorderServices(
  */
 export const getResources = dedupe(async (category?: string): Promise<ResourceArticle[]> => {
   const cacheKey = `resources:${category || "all"}`;
-  try {
-    const data = await apiClient.get<ResourceArticle[]>(ENDPOINTS.RESOURCES.BASE, {
-      ...publicGetOptions(cacheKey),
-      ...(category ? { params: { category } } : {}),
-    });
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
+  const data = await apiClient.get<ResourceArticle[]>(ENDPOINTS.RESOURCES.BASE, {
+    ...publicGetOptions(cacheKey),
+    ...(category ? { params: { category } } : {}),
+  });
+  if (!Array.isArray(data)) throw new Error("Resources payload from backend was not a list");
+  return data;
 });
 
 export const getResourceBySlug = dedupe(async (slug: string): Promise<ResourceArticle | null> => {
@@ -216,8 +227,11 @@ export const getResourceBySlug = dedupe(async (slug: string): Promise<ResourceAr
       publicGetOptions(cacheKey)
     );
     return data ?? null;
-  } catch {
-    return null;
+  } catch (err) {
+    // A genuine 404 is "no such article"; anything else is a backend
+    // failure the caller must see, not a silent empty result.
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
   }
 });
 
@@ -240,15 +254,12 @@ export async function deleteResource(id: string): Promise<{ id: string }> {
  * Testimonials API Method
  */
 export const getTestimonials = dedupe(async (): Promise<TestimonialItem[]> => {
-  try {
-    const data = await apiClient.get<TestimonialItem[]>(
-      ENDPOINTS.RESOURCES.TESTIMONIALS,
-      publicGetOptions("testimonials")
-    );
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
+  const data = await apiClient.get<TestimonialItem[]>(
+    ENDPOINTS.RESOURCES.TESTIMONIALS,
+    publicGetOptions("testimonials")
+  );
+  if (!Array.isArray(data)) throw new Error("Testimonials payload from backend was not a list");
+  return data;
 });
 
 export async function saveTestimonial(testimonial: TestimonialItem): Promise<TestimonialItem> {
@@ -304,6 +315,19 @@ export const getGalleryTabs = dedupe(async (): Promise<GalleryTab[]> => {
   return res.data ?? [];
 });
 
+/**
+ * Admin gallery load: an empty gallery is a legitimate state here (unlike
+ * the public gate, where empty means failure), but a backend error throws.
+ */
+export async function getAdminGalleryTabs(skipClientCache: boolean = true): Promise<GalleryTab[]> {
+  const tabs = await apiClient.get<GalleryTab[]>(
+    ENDPOINTS.GALLERY.BASE,
+    publicGetOptions("gallery:admin", skipClientCache)
+  );
+  if (!Array.isArray(tabs)) throw new Error("Gallery payload from backend was not a list");
+  return tabs;
+}
+
 export async function saveGalleryTab(tab: GalleryTab): Promise<GalleryTab> {
   const saved = await apiClient.put<GalleryTab>(ENDPOINTS.GALLERY.BY_ID(tab.id), tab);
   notifyCmsUpdate("gallery");
@@ -325,15 +349,12 @@ export async function reorderGalleryTabs(
 }
 
 export const getPages = dedupe(async (): Promise<PageContent[]> => {
-  try {
-    const data = await apiClient.get<PageContent[]>(
-      ENDPOINTS.PAGES.BASE,
-      publicGetOptions("pages")
-    );
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
+  const data = await apiClient.get<PageContent[]>(
+    ENDPOINTS.PAGES.BASE,
+    publicGetOptions("pages")
+  );
+  if (!Array.isArray(data)) throw new Error("Pages payload from backend was not a list");
+  return data;
 });
 
 export const getPageContentResult = dedupe(
@@ -423,6 +444,15 @@ export const getSettings = dedupe(async (skipClientCache: boolean = false): Prom
   const res = await getSettingsResult(skipClientCache);
   return sanitizeSiteSettings(res.data).clean;
 });
+
+/** Admin settings load: throws on backend failure/empty instead of returning {}. */
+export async function getAdminSettings(skipClientCache: boolean = true): Promise<SiteSettingsMap> {
+  const res = await getSettingsResult(skipClientCache);
+  if (res.status !== "ok" || !res.data) {
+    throw new Error(res.error || "Failed to load settings from backend");
+  }
+  return res.data;
+}
 
 export const getSetting = dedupe(async (key: string): Promise<string> => {
   try {

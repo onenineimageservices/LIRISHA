@@ -13,6 +13,8 @@ health_bp = Blueprint("health", __name__)
 def health_check():
     """
     Health check endpoint returning system status and database connectivity.
+    Returns 503 when the database is unhealthy so load balancers / Render
+    health checks do not treat a DB-down instance as healthy.
     """
     db_status = "healthy"
     try:
@@ -21,11 +23,13 @@ def health_check():
     except Exception:
         db_status = "unhealthy"
 
+    healthy = db_status == "healthy"
     return success_response(
         data={
-            "status": "online",
+            "status": "online" if healthy else "degraded",
             "database": db_status,
-            "version": "1.0.0"
+            "version": "1.0.0",
         },
-        message="System operational"
+        message="System operational" if healthy else "Database unavailable",
+        status_code=200 if healthy else 503,
     )

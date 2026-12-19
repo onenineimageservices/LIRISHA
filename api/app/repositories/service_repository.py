@@ -6,6 +6,7 @@ NO ORM - Uses parameterized SQL queries (%s).
 import json
 from typing import Any, Dict, List, Optional
 from app.repositories.base_repository import BaseRepository
+from app.errors.exceptions import ValidationError
 
 _360_columns_ensured = False
 
@@ -199,9 +200,13 @@ class ServiceRepository(BaseRepository):
                 if isinstance(item, dict)
                 else idx
             )
+            try:
+                order_int = int(order_val)
+            except (TypeError, ValueError):
+                raise ValidationError(message="Reorder 'displayOrder' values must be integers")
             self.execute(
                 "UPDATE services SET display_order = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
-                (int(order_val), str(service_id)),
+                (order_int, str(service_id)),
             )
         return self.find_all(active_only=False)
 

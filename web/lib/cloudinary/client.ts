@@ -1,3 +1,5 @@
+import { getToken } from "@/lib/auth/token";
+
 export const CONTACT_MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 export const ADMIN_MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB (Cloudinary free-tier limit)
 const SAFE_DIRECT_TARGET_BYTES = 9 * 1024 * 1024; // Compress raster images above 9 MB automatically
@@ -130,9 +132,13 @@ async function uploadDirectToCloudinary(
   folder: string
 ): Promise<{ url: string | null; error: string | null; canFallbackToProxy: boolean }> {
   try {
+    const token = getToken();
     const signRes = await fetch("/api/cloudinary/sign", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({ folder }),
     });
     const signJson = (await signRes.json().catch(() => null)) as {
@@ -243,8 +249,10 @@ export async function uploadToCloudinary(
     body.append("folder", folder);
     body.append("scope", scope);
 
+    const token = scope === "admin" ? getToken() : null;
     const response = await fetch("/api/cloudinary/upload", {
       method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       body,
     });
 

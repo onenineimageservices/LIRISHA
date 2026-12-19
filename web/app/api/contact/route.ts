@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit } from "@/app/api/_lib/security";
 
 interface AttachmentInput {
   name?: string;
@@ -17,7 +18,25 @@ interface IncomingBody {
   source?: string;
   attachments?: AttachmentInput[];
   pageUrl?: string;
+  /** Honeypot: real form always sends this empty; bots that fill it are dropped. */
+  website?: string;
 }
+
+const LIMITS = {
+  fullName: 100,
+  email: 254,
+  phone: 32,
+  service: 100,
+  description: 5000,
+  source: 100,
+  pageUrl: 2048,
+  attachments: 5,
+  attachmentName: 255,
+  attachmentUrl: 2048,
+} as const;
+
+const GENERIC_ERROR =
+  "We could not submit your request right now. Please try again shortly.";
 
 function generateSubmissionId(): string {
   const now = new Date();
@@ -46,7 +65,16 @@ function formatAttachmentsText(attachments?: AttachmentInput[]): string {
 }
 
 export async function POST(request: NextRequest) {
+  const limited = rateLimit(request, "contact", 5, 10 * 60 * 1000);
+  if (limited) return limited;
   try {
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > 64 * 1024) {
+      return NextResponse.json(
+        { success: false, error: "Submission is too large." },
+        { status: 413 },
+      );
+    }
     const body = (await request.json().catch(() => null)) as IncomingBody | null;
 
     if (!body || typeof body !== "object") {
@@ -63,6 +91,51 @@ export async function POST(request: NextRequest) {
     const description = String(body.description || "").trim();
     const source = String(body.source || "Contact Us Page").trim();
     const pageUrl = String(body.pageUrl || "").trim();
+
+    if (String(body.website || "").trim()) {
+      // Honeypot tripped: pretend success, store nothing.
+      return NextResponse.json({ success: true, message: "Inquiry received." });
+    }
+
+    const tooLong =
+      fullName.length > LIMITS.fullName ||
+      email.length > LIMITS.email ||
+      phone.length > LIMITS.phone ||
+      service.length > LIMITS.service ||
+      description.length > LIMITS.description ||
+      source.length > LIMITS.source ||
+      pageUrl.length > LIMITS.pageUrl ||
+      (Array.isArray(body.attachments) &&
+        (body.attachments.length > LIMITS.attachments ||
+          body.attachments.some(
+            (a) =>
+              String(a?.name || "").length > LIMITS.attachmentName ||
+              String(a?.url || "").length > LIMITS.attachmentUrl,
+          )));
+    if (tooLong) {
+      return NextResponse.json(
+        { success: false, error: "One or more fields are too long." },
+        { status: 400 },
+      );
+    }
+    // Attachment links must be our own Cloudinary uploads, not arbitrary URLs.
+    if (
+      Array.isArray(body.attachments) &&
+      body.attachments.some((a) => {
+        if (!a?.url) return false;
+        try {
+          const u = new URL(String(a.url));
+          return u.protocol !== "https:" || u.hostname !== "res.cloudinary.com";
+        } catch {
+          return true;
+        }
+      })
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Invalid attachment link." },
+        { status: 400 },
+      );
+    }
 
     if (!fullName) {
       return NextResponse.json(
@@ -91,11 +164,7 @@ export async function POST(request: NextRequest) {
         "[api/contact] GOOGLE_SHEET_WEBHOOK_URL is not configured in environment variables.",
       );
       return NextResponse.json(
-        {
-          success: false,
-          error:
-            "Form storage is not configured yet. Please set GOOGLE_SHEET_WEBHOOK_URL in the server environment.",
-        },
+        { success: false, error: GENERIC_ERROR },
         { status: 503 },
       );
     }
@@ -126,7 +195,7 @@ export async function POST(request: NextRequest) {
     };
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     let gsResponse: Response;
     try {
@@ -157,12 +226,7 @@ export async function POST(request: NextRequest) {
         bodyPreview: rawText.slice(0, 400),
       });
       return NextResponse.json(
-        {
-          success: false,
-          error:
-            parsed?.error ||
-            "Failed to save inquiry to the sheet. Please verify the Google Apps Script deployment.",
-        },
+        { success: false, error: GENERIC_ERROR },
         { status: 502 },
       );
     }
@@ -170,14 +234,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       submissionId,
-      message: "Inquiry saved to Google Sheet and owner notification sent.",
+      message: "Inquiry received. We will get back to you shortly.",
     });
   } catch (error) {
     console.error("[api/contact] Unexpected error:", error);
     return NextResponse.json(
       {
         success: false,
-        error: "Unable to process your submission right now. Please try again shortly.",
+        error: GENERIC_ERROR,
       },
       { status: 500 },
     );

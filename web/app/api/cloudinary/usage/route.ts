@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/app/api/_lib/security";
 
 export interface CloudinaryUsageSnapshot {
   configured: boolean;
@@ -46,6 +47,8 @@ function round2(n: number): number {
 }
 
 export async function GET(request: NextRequest) {
+  const authError = await requireAdmin(request);
+  if (authError) return authError;
   try {
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
     const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
@@ -66,7 +69,7 @@ export async function GET(request: NextRequest) {
         adminApiRateLimit: { limit: null, remaining: null, resetAt: null },
         warning: false,
         blocked: false,
-        error: "Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to enable usage checks.",
+        error: "Image storage usage is not available right now.",
       } satisfies CloudinaryUsageSnapshot);
     }
 
@@ -116,7 +119,7 @@ export async function GET(request: NextRequest) {
           },
           warning: false,
           blocked: false,
-          error: raw?.error?.message || `Cloudinary usage check failed (HTTP ${response.status}).`,
+          error: "Image storage usage check failed. Please try again later.",
         } satisfies CloudinaryUsageSnapshot,
         { status: response.status === 429 ? 429 : 502 }
       );
@@ -193,7 +196,7 @@ export async function GET(request: NextRequest) {
         adminApiRateLimit: { limit: null, remaining: null, resetAt: null },
         warning: false,
         blocked: false,
-        error: err instanceof Error ? err.message : "Failed to query Cloudinary usage.",
+        error: "Failed to query image storage usage.",
       } satisfies CloudinaryUsageSnapshot,
       { status: 500 }
     );

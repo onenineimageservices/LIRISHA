@@ -8,8 +8,11 @@ from app.constants.status_codes import (
     HTTP_403_FORBIDDEN,
     HTTP_404_NOT_FOUND,
     HTTP_409_CONFLICT,
+    HTTP_413_PAYLOAD_TOO_LARGE,
     HTTP_422_UNPROCESSABLE_ENTITY,
+    HTTP_429_TOO_MANY_REQUESTS,
     HTTP_500_INTERNAL_SERVER_ERROR,
+    HTTP_503_SERVICE_UNAVAILABLE,
 )
 from app.errors.codes import ErrorCode
 
@@ -92,10 +95,42 @@ class ConflictError(AppException):
 
 
 class DatabaseError(AppException):
-    def __init__(self, message: str = "Database operation failed", details: Optional[Dict[str, Any]] = None):
+    """Database unavailable/failure. Message is always generic: never leak SQL."""
+
+    def __init__(self, message: str = "Database temporarily unavailable", details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message="Database temporarily unavailable",
+            code=ErrorCode.DATABASE_ERROR,
+            status_code=HTTP_503_SERVICE_UNAVAILABLE,
+            details={},
+        )
+
+
+class ServiceUnavailableError(AppException):
+    def __init__(self, message: str = "Service temporarily unavailable", details: Optional[Dict[str, Any]] = None):
         super().__init__(
             message=message,
-            code=ErrorCode.DATABASE_ERROR,
-            status_code=HTTP_500_INTERNAL_SERVER_ERROR,
+            code=ErrorCode.SERVICE_UNAVAILABLE,
+            status_code=HTTP_503_SERVICE_UNAVAILABLE,
+            details=details,
+        )
+
+
+class PayloadTooLargeError(AppException):
+    def __init__(self, message: str = "Request payload too large", details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            code=ErrorCode.PAYLOAD_TOO_LARGE,
+            status_code=HTTP_413_PAYLOAD_TOO_LARGE,
+            details=details,
+        )
+
+
+class TooManyRequestsError(AppException):
+    def __init__(self, message: str = "Too many requests. Please try again later.", details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            code=ErrorCode.TOO_MANY_REQUESTS,
+            status_code=HTTP_429_TOO_MANY_REQUESTS,
             details=details,
         )

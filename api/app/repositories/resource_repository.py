@@ -43,49 +43,54 @@ class ResourceRepository(BaseRepository):
             "projectType": row.get("project_type") or ""
         }
 
-    def find_all_resources(self, category: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Fetches published resources, optionally filtered by category."""
+    def find_all_resources(
+        self, category: Optional[str] = None, published_only: bool = True
+    ) -> List[Dict[str, Any]]:
+        """Fetches resources, optionally filtered by category (published only by default)."""
+        conditions = []
+        params: List[Any] = []
+        if published_only:
+            conditions.append("is_published = TRUE")
         if category:
-            query = """
-                SELECT id, slug, category, title, excerpt, content, date,
-                       author, read_time, image, link, tags, metrics, client_details
-                FROM resources
-                WHERE is_published = TRUE AND category ILIKE %s
-                ORDER BY created_at DESC, id ASC
-            """
-            rows = self.fetch_all(query, (category,))
-        else:
-            query = """
-                SELECT id, slug, category, title, excerpt, content, date,
-                       author, read_time, image, link, tags, metrics, client_details
-                FROM resources
-                WHERE is_published = TRUE
-                ORDER BY created_at DESC, id ASC
-            """
-            rows = self.fetch_all(query)
+            conditions.append("category ILIKE %s")
+            params.append(category)
+        where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        query = f"""
+            SELECT id, slug, category, title, excerpt, content, date,
+                   author, read_time, image, link, tags, metrics, client_details
+            FROM resources
+            {where}
+            ORDER BY created_at DESC, id ASC
+        """
+        rows = self.fetch_all(query, tuple(params))
         return [self.to_resource_camel(row) for row in rows]
 
-    def find_resource_by_slug_or_id(self, identifier: str) -> Optional[Dict[str, Any]]:
+    def find_resource_by_slug_or_id(
+        self, identifier: str, published_only: bool = True
+    ) -> Optional[Dict[str, Any]]:
         """Fetches a single resource article/case study/blog post."""
         query = """
             SELECT id, slug, category, title, excerpt, content, date,
                    author, read_time, image, link, tags, metrics, client_details
             FROM resources
-            WHERE (slug = %s OR id = %s) AND is_published = TRUE
-            LIMIT 1
+            WHERE (slug = %s OR id = %s)
         """
+        if published_only:
+            query += " AND is_published = TRUE"
+        query += " LIMIT 1"
         row = self.fetch_one(query, (identifier, identifier))
         return self.to_resource_camel(row) if row else None
 
-    def find_all_testimonials(self) -> List[Dict[str, Any]]:
-        """Fetches active testimonials ordered by display_order."""
+    def find_all_testimonials(self, active_only: bool = True) -> List[Dict[str, Any]]:
+        """Fetches testimonials ordered by display_order (active only by default)."""
         query = """
             SELECT id, author, role, company, location, avatar, quote,
                    rating, project_type
             FROM testimonials
-            WHERE is_active = TRUE
-            ORDER BY display_order ASC, id ASC
         """
+        if active_only:
+            query += " WHERE is_active = TRUE"
+        query += " ORDER BY display_order ASC, id ASC"
         rows = self.fetch_all(query)
         return [self.to_testimonial_camel(row) for row in rows]
 

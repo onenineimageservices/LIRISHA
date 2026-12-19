@@ -18,6 +18,8 @@ from app.services.dropbox_service import DropboxService
 from app.utils.response import success_response
 from app.utils.audit import record_audit_log
 from app.errors.exceptions import ValidationError
+from app.middleware.auth_middleware import admin_required
+from app.utils.request_parsing import get_json_body
 
 dropbox_bp = Blueprint("dropbox", __name__)
 dropbox_service = DropboxService()
@@ -28,6 +30,7 @@ dropbox_service = DropboxService()
 # ---------------------------------------------------------------------------
 
 @dropbox_bp.route("/browse", methods=["GET"])
+@admin_required
 def browse_dropbox():
     """
     GET /api/v1/dropbox/browse?path=<folder_path>[&refresh=true]
@@ -41,6 +44,7 @@ def browse_dropbox():
 
 
 @dropbox_bp.route("/folders", methods=["GET"])
+@admin_required
 def list_folder():
     """GET /api/v1/dropbox/folders?path=<dropbox_path>[&refresh=true]"""
     folder_path = request.args.get("path", "").strip()
@@ -50,6 +54,7 @@ def list_folder():
 
 
 @dropbox_bp.route("/subfolders", methods=["GET"])
+@admin_required
 def list_subfolders():
     """GET /api/v1/dropbox/subfolders?path=<dropbox_path>"""
     parent_path = request.args.get("path", "").strip()
@@ -62,6 +67,7 @@ def list_subfolders():
 # ---------------------------------------------------------------------------
 
 @dropbox_bp.route("/upload", methods=["POST"])
+@admin_required
 def upload_file():
     """
     POST /api/v1/dropbox/upload
@@ -101,13 +107,17 @@ def upload_file():
 
 
 @dropbox_bp.route("/folders/create", methods=["POST"])
+@admin_required
 def create_folder():
     """
     POST /api/v1/dropbox/folders/create
     Body: { "path": "/lirisha-media/gallery/new-folder" }
     """
-    body = request.get_json(silent=True) or {}
-    path = body.get("path", "").strip()
+    body = get_json_body()
+    path = body.get("path", "")
+    if not isinstance(path, str):
+        raise ValidationError(message="'path' must be a string")
+    path = path.strip()
     if not path:
         raise ValidationError(message="'path' is required to create a folder")
 
@@ -124,6 +134,7 @@ def create_folder():
 
 
 @dropbox_bp.route("/items", methods=["DELETE"])
+@admin_required
 def delete_item():
     """
     DELETE /api/v1/dropbox/items?path=<item_path>
@@ -149,6 +160,7 @@ def delete_item():
 # ---------------------------------------------------------------------------
 
 @dropbox_bp.route("/link", methods=["GET"])
+@admin_required
 def get_temporary_link():
     """GET /api/v1/dropbox/link?path=<file_path>"""
     file_path = request.args.get("path", "").strip()
@@ -159,15 +171,20 @@ def get_temporary_link():
 
 
 @dropbox_bp.route("/cache/invalidate", methods=["POST"])
+@admin_required
 def invalidate_cache():
     """POST /api/v1/dropbox/cache/invalidate"""
-    body = request.get_json(silent=True) or {}
-    folder_path = body.get("path", "").strip()
+    body = get_json_body()
+    folder_path = body.get("path", "")
+    if not isinstance(folder_path, str):
+        raise ValidationError(message="'path' must be a string")
+    folder_path = folder_path.strip()
     invalidated = dropbox_service.invalidate_cache(folder_path)
     return success_response(data={"invalidated": invalidated, "path": folder_path}, message="Cache invalidated")
 
 
 @dropbox_bp.route("/cache/status", methods=["GET"])
+@admin_required
 def cache_status():
     """GET /api/v1/dropbox/cache/status"""
     entries = dropbox_service.get_cache_status()

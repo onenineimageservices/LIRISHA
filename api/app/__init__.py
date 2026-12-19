@@ -4,7 +4,7 @@ Flask Application Factory.
 import gzip
 import os
 from flask import Flask, request
-from app.config.config import get_config
+from app.config.config import get_config, validate_config
 from app.extensions.database import init_db, close_db
 from app.extensions.cors import init_cors
 from app.errors.handlers import register_error_handlers
@@ -27,6 +27,9 @@ def create_app(config_object=None) -> Flask:
     else:
         env_config = get_config()
         app.config.from_object(env_config)
+
+    # Fail closed: no default secrets / DB URL outside explicit development.
+    validate_config(app.config)
 
     # Initialize logging
     setup_logging(app)

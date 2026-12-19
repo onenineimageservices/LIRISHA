@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import type { CloudinaryUsageSnapshot } from "@/app/api/cloudinary/usage/route";
+import { getToken } from "@/lib/auth/token";
 
 function formatTimestamp(iso?: string): string {
   if (!iso) return "—";
@@ -33,7 +34,11 @@ export function CloudinaryUsageCard() {
       const endpoint = forceRefresh
         ? "/api/cloudinary/usage?refresh=1"
         : "/api/cloudinary/usage";
-      const response = await fetch(endpoint, { cache: "no-store" });
+      const token = getToken();
+      const response = await fetch(endpoint, {
+        cache: "no-store",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       const data = (await response.json()) as CloudinaryUsageSnapshot;
       setUsage(data);
       if (data.error && !data.configured) {

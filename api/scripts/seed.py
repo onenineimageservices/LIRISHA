@@ -23,9 +23,17 @@ def seed_users():
         print("ERROR: DATABASE_URL environment variable is not set.")
         sys.exit(1)
 
-    admin_email = "admin@lirisha.com"
-    user_email = "user@example.com"
-    default_password = generate_password_hash("Lirisha#Adm!n2026$Vault!", method="scrypt")
+    admin_email = os.getenv("SEED_ADMIN_EMAIL", "admin@lirisha.com")
+    user_email = os.getenv("SEED_USER_EMAIL", "user@example.com")
+    seed_password = os.getenv("SEED_ADMIN_PASSWORD") or os.getenv("SEED_USER_PASSWORD")
+    if not seed_password:
+        print("ERROR: Set SEED_ADMIN_PASSWORD (and optionally SEED_USER_PASSWORD) "
+              "in the environment before seeding. No default password is built in.")
+        sys.exit(1)
+    admin_password = generate_password_hash(
+        os.getenv("SEED_ADMIN_PASSWORD") or seed_password, method="scrypt")
+    user_password = generate_password_hash(
+        os.getenv("SEED_USER_PASSWORD") or seed_password, method="scrypt")
 
     try:
         with psycopg.connect(db_url, row_factory=dict_row) as conn:
@@ -37,14 +45,14 @@ def seed_users():
                     cursor.execute("""
                         INSERT INTO users (email, password_hash, first_name, last_name, role, is_active)
                         VALUES (%s, %s, %s, %s, %s, true)
-                    """, (admin_email, default_password, "System", "Admin", "admin"))
+                    """, (admin_email, admin_password, "System", "Admin", "admin"))
                     print(f"Seeded admin user: {admin_email}")
                 else:
                     cursor.execute("""
                         UPDATE users
                         SET password_hash = %s, role = 'admin', is_active = true
                         WHERE email = %s
-                    """, (default_password, admin_email))
+                    """, (admin_password, admin_email))
                     print(f"Admin user {admin_email} updated with latest credentials.")
 
                 # Seed Regular User
@@ -53,7 +61,7 @@ def seed_users():
                     cursor.execute("""
                         INSERT INTO users (email, password_hash, first_name, last_name, role, is_active)
                         VALUES (%s, %s, %s, %s, %s, true)
-                    """, (user_email, default_password, "John", "Doe", "user"))
+                    """, (user_email, user_password, "John", "Doe", "user"))
                     print(f"Seeded standard user: {user_email}")
                 else:
                     print(f"User {user_email} already exists.")

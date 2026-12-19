@@ -21,13 +21,13 @@ import {
   getTestimonials,
   saveTestimonial,
   deleteTestimonial,
-  getGalleryTabs,
+  getAdminGalleryTabs,
   saveGalleryTab,
   deleteGalleryTab,
   reorderGalleryTabs,
   getPages,
   savePageContent,
-  getSettings,
+  getAdminSettings,
   saveSettings,
 } from '@/lib/api/content';
 import { useAuth } from '@/hooks/useAuth';
@@ -104,6 +104,8 @@ export default function AdminDashboard() {
   const [menuSearch, setMenuSearch] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const isAdmin = user?.role === 'admin';
   const [toast, setToast] = useState<{
     message: string;
     type: 'success' | 'error';
@@ -133,40 +135,70 @@ export default function AdminDashboard() {
 
   const loadAllData = async () => {
     setLoading(true);
-    try {
-      const [s, r, t, g, p, cfg] = await Promise.all([
-        getAdminServices(true),
-        getResources(),
-        getTestimonials(),
-        getGalleryTabs(),
-        getPages(),
-        getSettings(),
-      ]);
-      setServices(s || []);
-      setResources(r || []);
-      setTestimonials(t || []);
-      setGallery(g || []);
-      setPages(p || []);
-      setSiteSettings(cfg || {});
-    } catch (err) {
+    // allSettled: one failing source must not discard the rest, but any
+    // failure blocks saving (editors would otherwise overwrite live
+    // content with empty/partial state).
+    const sources = [
+      ['services', getAdminServices(true)],
+      ['resources', getResources()],
+      ['testimonials', getTestimonials()],
+      ['gallery', getAdminGalleryTabs()],
+      ['pages', getPages()],
+      ['settings', getAdminSettings()],
+    ] as const;
+    const results = await Promise.allSettled(sources.map(([, promise]) => promise));
+    const failed: string[] = [];
+    results.forEach((result, i) => {
+      if (result.status === 'rejected') {
+        failed.push(sources[i][0]);
+        return;
+      }
+      const value = result.value as never;
+      switch (sources[i][0]) {
+        case 'services': setServices(value || []); break;
+        case 'resources': setResources(value || []); break;
+        case 'testimonials': setTestimonials(value || []); break;
+        case 'gallery': setGallery(value || []); break;
+        case 'pages': setPages(value || []); break;
+        case 'settings': setSiteSettings(value || {}); break;
+      }
+    });
+    if (failed.length > 0) {
+      setLoadError(
+        `Could not load ${failed.join(', ')} from the database. ` +
+          'Saving is disabled so live content is not overwritten. Please retry.',
+      );
       showToast('Failed to load content from database', 'error');
-    } finally {
-      setLoading(false);
+    } else {
+      setLoadError(null);
     }
+    setLoading(false);
   };
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && isAdmin) {
       loadAllData();
     }
-  }, [isAuthenticated]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, isAdmin]);
+
+  const assertCanSave = () => {
+    if (loadError) {
+      throw new Error('Content did not load fully. Retry loading before saving.');
+    }
+  };
 
   const handleInlineLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoggingIn(true);
     setLoginError(null);
     try {
-      await login({ email: loginEmail, password: loginPassword });
+      const loggedInUser = await login({ email: loginEmail, password: loginPassword });
+      if (loggedInUser?.role !== 'admin') {
+        logout();
+        setLoginError('This account does not have admin access.');
+        return;
+      }
       showToast('Signed in as Administrator!');
     } catch (err: any) {
       setLoginError(
@@ -180,6 +212,7 @@ export default function AdminDashboard() {
 
   // Handlers
   const handleSavePageContent = async (page: PageContent) => {
+    assertCanSave();
     await savePageContent(page);
     setPages((prev) => {
       const idx = prev.findIndex((p) => p.slug === page.slug);
@@ -193,11 +226,13 @@ export default function AdminDashboard() {
   };
 
   const handleSaveService = async (service: ServiceCategory) => {
+    assertCanSave();
     await saveService(service);
     await loadAllData();
   };
 
   const handleDeleteService = async (id: string) => {
+    assertCanSave();
     await deleteService(id);
     await loadAllData();
   };
@@ -205,6 +240,7 @@ export default function AdminDashboard() {
   const handleReorderServices = async (
     items: { id: string; displayOrder: number }[],
   ) => {
+    assertCanSave();
     const updated = await reorderServices(items);
     if (updated && updated.length > 0) {
       setServices(updated);
@@ -214,31 +250,37 @@ export default function AdminDashboard() {
   };
 
   const handleSaveResource = async (resource: ResourceArticle) => {
+    assertCanSave();
     await saveResource(resource);
     await loadAllData();
   };
 
   const handleDeleteResource = async (id: string) => {
+    assertCanSave();
     await deleteResource(id);
     await loadAllData();
   };
 
   const handleSaveTestimonial = async (test: TestimonialItem) => {
+    assertCanSave();
     await saveTestimonial(test);
     await loadAllData();
   };
 
   const handleDeleteTestimonial = async (id: string) => {
+    assertCanSave();
     await deleteTestimonial(id);
     await loadAllData();
   };
 
   const handleSaveGalleryTab = async (tab: GalleryTab) => {
+    assertCanSave();
     await saveGalleryTab(tab);
     await loadAllData();
   };
 
   const handleDeleteGalleryTab = async (id: string) => {
+    assertCanSave();
     await deleteGalleryTab(id);
     await loadAllData();
   };
@@ -246,6 +288,7 @@ export default function AdminDashboard() {
   const handleReorderGalleryTabs = async (
     items: { id: string; displayOrder: number }[],
   ) => {
+    assertCanSave();
     const updated = await reorderGalleryTabs(items);
     if (updated && updated.length > 0) {
       setGallery(updated);
@@ -257,6 +300,7 @@ export default function AdminDashboard() {
   const handleSaveSettings = async (
     settingsPayload: Record<string, string>,
   ) => {
+    assertCanSave();
     await saveSettings(settingsPayload);
     await loadAllData();
   };
@@ -491,7 +535,24 @@ export default function AdminDashboard() {
     );
   }
 
-  if (loading && pages.length === 0 && services.length === 0) {
+  if (!isAdmin) {
+    return (
+      <div className="admin-scope h-screen h-[100dvh] w-screen flex items-center justify-center p-4 bg-slate-100 font-sans">
+        <div className="w-full max-w-md bg-white rounded-2xl p-6 sm:p-8 shadow-2xl space-y-4 border border-[#E5DCE8] text-center">
+          <h2 className="text-xl font-black text-slate-900 font-heading">Admin access required</h2>
+          <p className="text-xs text-slate-500">
+            You are signed in, but this account does not have administrator access.
+          </p>
+          <div className="flex items-center justify-center gap-3 text-xs font-bold">
+            <Link href="/portal" className="text-[#331638] hover:underline">Go to Client Portal</Link>
+            <button type="button" onClick={logout} className="text-red-600 hover:underline">Sign Out</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading && pages.length === 0 && services.length === 0 && !loadError) {
     return (
       <BrandLoader
         fullScreen
@@ -737,6 +798,19 @@ export default function AdminDashboard() {
         <main className="admin-container admin-main flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden bg-[#FAF8FB]">
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8 scrollbar-none">
             <div className="max-w-6xl mx-auto w-full space-y-6 pb-12">
+              {loadError && !loading && (
+                <div className="p-4 text-xs bg-red-50 border border-red-200 text-red-700 rounded-2xl flex flex-wrap items-center gap-3" role="alert">
+                  <i className="fa-solid fa-triangle-exclamation text-red-500"></i>
+                  <span className="font-medium flex-1 min-w-[200px]">{loadError}</span>
+                  <button
+                    type="button"
+                    onClick={loadAllData}
+                    className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold hover:bg-red-700"
+                  >
+                    Retry loading
+                  </button>
+                </div>
+              )}
               {loading ? (
                 <div className="py-20 flex flex-col items-center justify-center">
                   <BrandLoader
@@ -746,7 +820,10 @@ export default function AdminDashboard() {
                   />
                 </div>
               ) : (
-                <>
+                <fieldset
+                  disabled={Boolean(loadError) && !['account', 'overview', 'logs'].includes(activeMenu)}
+                  className="min-w-0 border-0 p-0 m-0"
+                >
                   {/* PAGE-WISE EDITORS */}
                   {activeMenu === 'home' && (
                     <HomePageEditor
@@ -932,7 +1009,7 @@ export default function AdminDashboard() {
                       showToast={showToast}
                     />
                   )}
-                </>
+                </fieldset>
               )}
             </div>
           </div>

@@ -6,10 +6,32 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useSettings } from "@/context/SettingsContext";
 
+/** Internal paths only: no absolute/protocol-relative/backslash URLs. */
+function safeInternalRedirect(raw: string | null): string | null {
+  if (!raw) return null;
+  const value = raw.trim();
+  if (
+    value !== "/" &&
+    !/^\/[a-zA-Z0-9]/.test(value)
+  ) {
+    return null;
+  }
+  if (/[\\\s\u0000-\u001f]/.test(value) || value.includes("://")) {
+    return null;
+  }
+  try {
+    const parsed = new URL(value, "https://internal.invalid");
+    if (parsed.origin !== "https://internal.invalid") return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const explicitRedirect = searchParams.get("redirect");
+  const explicitRedirect = safeInternalRedirect(searchParams.get("redirect"));
 
   const { login } = useAuth();
   const { getSettingValue } = useSettings();

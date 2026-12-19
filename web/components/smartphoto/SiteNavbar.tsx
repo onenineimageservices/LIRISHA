@@ -14,6 +14,41 @@ export interface SiteNavbarProps {
   initialServices?: ServiceCategory[];
 }
 
+/**
+ * Drop malformed CMS entries (nulls, missing names/ids, non-array
+ * subServices/deliverables, non-string links) so the navbar never crashes
+ * or renders blank rows on bad backend data.
+ */
+function sanitizeServices(input: unknown): ServiceCategory[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter(
+      (srv): srv is ServiceCategory =>
+        Boolean(srv) &&
+        typeof srv === 'object' &&
+        typeof srv.name === 'string' &&
+        srv.name.trim().length > 0 &&
+        (typeof srv.id === 'string' || typeof srv.slug === 'string') &&
+        srv.isActive !== false
+    )
+    .map((srv) => ({
+      ...srv,
+      id: typeof srv.id === 'string' && srv.id ? srv.id : String(srv.slug),
+      slug: typeof srv.slug === 'string' ? srv.slug : '',
+      subServices: (Array.isArray(srv.subServices) ? srv.subServices : []).filter(
+        (sub: any) =>
+          (typeof sub === 'string' && sub.trim().length > 0) ||
+          (Boolean(sub) &&
+            typeof sub === 'object' &&
+            ((typeof sub.name === 'string' && sub.name.trim().length > 0) ||
+              (typeof sub.title === 'string' && sub.title.trim().length > 0)))
+      ),
+      deliverables: (Array.isArray(srv.deliverables) ? srv.deliverables : []).filter(
+        (d): d is string => typeof d === 'string' && d.trim().length > 0
+      ),
+    }));
+}
+
 export const SiteNavbar: React.FC<SiteNavbarProps> = ({
   initialServices = [],
 }) => {
@@ -23,13 +58,13 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<'services' | null>(null);
   const [activeServiceTab, setActiveServiceTab] = useState<string>(
-    initialServices.length > 0 ? initialServices[0].id : '',
+    () => sanitizeServices(initialServices)[0]?.id || '',
   );
   const [mobileExpandedCat, setMobileExpandedCat] = useState<string | null>(
     null,
   );
-  const [services, setServices] = useState<ServiceCategory[]>(
-    initialServices.filter((s) => s.isActive !== false),
+  const [services, setServices] = useState<ServiceCategory[]>(() =>
+    sanitizeServices(initialServices),
   );
   const dropdownTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -65,7 +100,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
   }, []);
 
   useEffect(() => {
-    setServices(initialServices.filter((s) => s.isActive !== false));
+    setServices(sanitizeServices(initialServices));
   }, [initialServices]);
 
   // Fetch dynamic CMS services directly from backend database
@@ -76,7 +111,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
         .then((res) => {
           const data = res.data;
           if (isMounted && Array.isArray(data)) {
-            const visible = data.filter((s) => s.isActive !== false);
+            const visible = sanitizeServices(data);
             setServices(visible);
             if (visible.length > 0) {
               setActiveServiceTab((prev) =>
@@ -90,7 +125,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
         .catch(() => {});
     };
 
-    if (initialServices.length === 0) {
+    if (!Array.isArray(initialServices) || initialServices.length === 0) {
       fetchServices(false);
     }
 
@@ -475,7 +510,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
                                             ? sub
                                             : sub.name || sub.title;
                                         const rawSubLink =
-                                          typeof sub === 'object' && sub.link
+                                          typeof sub === 'object' && typeof sub.link === 'string' && sub.link
                                             ? sub.link.replace(/\.php$/, '')
                                             : typeof sub === 'object' &&
                                                 (sub.slug || sub.id)
@@ -692,7 +727,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
                               ? sub
                               : sub.name || sub.title;
                           const rawSubLink =
-                            typeof sub === 'object' && sub.link
+                            typeof sub === 'object' && typeof sub.link === 'string' && sub.link
                               ? sub.link.replace(/\.php$/, '')
                               : typeof sub === 'object' && (sub.slug || sub.id)
                                 ? `${targetLink}/${sub.slug || sub.id}`
