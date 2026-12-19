@@ -27,32 +27,6 @@ interface CaseStudySectionProps {
   initialData?: CaseStudySectionData;
 }
 
-const defaultCaseStudies: CaseStudyItem[] = [
-  {
-    id: 1,
-    img: "/images/homepage/case-study-1.webp",
-    alt: "15K Edited Images Delivered to French Studio as Part of Continuous Engagement Project",
-    title: "15,000+ Commercial Assets Delivered to Paris Studio",
-    desc: "A French visual studio servicing 500+ luxury brands required overnight scaling without sacrificing retouching fidelity.",
-    link: "/sample-images",
-  },
-  {
-    id: 2,
-    img: "/images/homepage/case-study-2.webp",
-    alt: "Aerial Videography Company in the UK Outsources Drone Imaging Stitching",
-    title: "Drone Imaging & 360 Panorama Stitching for UK Studio",
-    desc: "Seamless 360-degree aerial panorama stitching and color grading for high-end architectural real estate marketing.",
-    link: "/sample-images",
-  },
-  {
-    id: 3,
-    img: "/images/homepage/case-study-3.webp",
-    alt: "Image Clipping for a Leading US-Based Tech Firm To Enhance Their Product Catalog",
-    title: "E-Commerce Catalog Clipping for US Tech Firm",
-    desc: "Complex multi-path clipping and vector masking across 4,000 technical hardware components with 99.8% first-pass approval.",
-    link: "/sample-images",
-  },
-];
 
 const highlightMetrics = ["15,000+ Assets", "360° Aerial Stitching", "99.8% First-Pass QA"];
 
@@ -63,8 +37,9 @@ export const CaseStudySection: React.FC<CaseStudySectionProps> = ({ initialData 
   const ctaText = initialData?.ctaText || "Explore Sample Gallery";
   const ctaLink = initialData?.ctaLink || "/sample-images";
   const ctaIcon = initialData?.ctaIcon || "fa-solid fa-arrow-right";
-  const caseStudies =
-    initialData?.items && initialData.items.length > 0 ? initialData.items : defaultCaseStudies;
+  // Strict cloud-only: no static case studies / public-folder images.
+  const caseStudies = initialData?.items ?? [];
+  if (caseStudies.length === 0) return null;
 
   return (
     <section className="py-12 sm:py-16 lg:py-28 bg-white">

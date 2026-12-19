@@ -69,7 +69,7 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
     automationSection?.title ||
     "Smart Pre-Processing Accelerates Delivery. Master Retouchers Define the Final Frame.";
   const automationImage =
-    automationSection?.image || "/images/about/country-info-1000x250.webp";
+    automationSection?.image || "";
   const defaultAutomationParagraphs = [
     "At One Nine Image Editing Services, every file enters a structured studio pipeline designed around visual accuracy—never blind one-click presets.",
     "Our production engineers leverage intelligent triage for lens corrections, white-balance normalization, and RAW ingestion while senior Adobe-certified specialists execute hand-drawn clipping paths, natural window pulls, skin texture preservation, and multi-exposure blending.",
@@ -98,7 +98,7 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
           { icon: "fa-solid fa-shield-halved", label: "NDA & SFTP" },
         ];
   const scaleImage =
-    scaleSection?.image || "/images/about/professionals-1.webp";
+    scaleSection?.image || "";
 
   // 5. Why Businesses Choose One Nine Content
   const defaultWhyChooseIcons = [
@@ -183,32 +183,6 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
       : defaultProcessCards;
 
   // 7. Testimonials Section
-  const defaultTestimonials = [
-    {
-      quote:
-        "Switching our post-production pipeline to One Nine Image Editing Services cut our listing delivery window in half. Every HDR interior and twilight composite comes back crisp, natural, and true to our brand.",
-      author: "Daniel Cooper, Managing Director",
-      location: "London, United Kingdom",
-      avatar: "/images/about/test2.webp",
-      icon: "fa-solid fa-quote-left",
-    },
-    {
-      quote:
-        "During peak catalog drops we send over 2,000 apparel frames a week. One Nine handles every clipping path, ghost mannequin join, and color match without a single missed deadline.",
-      author: "Hannah Weber, Creative Producer",
-      location: "Munich, Germany",
-      avatar: "/images/about/test4.webp",
-      icon: "fa-solid fa-quote-left",
-    },
-    {
-      quote:
-        "Their dedicated production desk feels like an extension of our own studio. Revisions are rare, communication is immediate, and file naming follows our DAM schema to the letter.",
-      author: "Rachel Bennett, Head of Photography",
-      location: "Austin, United States",
-      avatar: "/images/about/test3.webp",
-      icon: "fa-solid fa-quote-left",
-    },
-  ];
   const testimonialsSection = pageData?.sections?.find(
     (s: any) => s.type === "testimonials"
   );
@@ -222,10 +196,7 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
     testimonialsSection?.ctaLink || "/contact-us";
   const testimonialsStarIcon =
     testimonialsSection?.starIcon || "fa-solid fa-star";
-  const testimonialItems =
-    testimonialsSection?.items && testimonialsSection.items.length > 0
-      ? testimonialsSection.items
-      : defaultTestimonials;
+  const testimonialItems = testimonialsSection?.items ?? [];
 
   // 8. Outsource CTA Content
   const ctaSection = pageData?.sections?.find((s: any) => s.type === "cta");

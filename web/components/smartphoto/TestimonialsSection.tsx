@@ -30,32 +30,6 @@ interface TestimonialsSectionProps {
   initialData?: HomeTestimonialsData;
 }
 
-const defaultReviews: HomeReviewItem[] = [
-  {
-    id: 1,
-    quote:
-      "Sending 400+ bracketed property shoots a night used to bottleneck our entire MLS calendar. One Nine blends clean window pulls, natural skies, and true-to-life interiors before our agents wake up.",
-    authorRole: "Director of Property Media",
-    authorCompany: "Harborline Architectural Visuals, USA",
-    avatar: "/images/homepage/client-avatar-1.jpg",
-  },
-  {
-    id: 2,
-    quote:
-      "Every ghost mannequin curve, jewelry highlight, and color match arrives catalog-ready. Across 8,000 seasonal SKUs, our internal QA team barely had to flag a single revision.",
-    authorRole: "Head of Studio Production",
-    authorCompany: "Kensington Apparel Group, UK",
-    avatar: "/images/homepage/client-avatar-2.jpg",
-  },
-  {
-    id: 3,
-    quote:
-      "Their colorists matched our custom Lightroom profiles down to skin-tone warmth and shadow roll-off. Getting 1,500 culled and graded wedding frames back in 24 hours gave us our weekends back.",
-    authorRole: "Principal Photographer",
-    authorCompany: "Lumina Event Collective, Canada",
-    avatar: "/images/homepage/client-avatar-3.jpg",
-  },
-];
 
 export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({ initialData }) => {
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
@@ -71,8 +45,9 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({ initia
   const verifiedLabel = initialData?.verifiedLabel || "Verified Studio";
   const verifiedIcon = initialData?.verifiedIcon || "fa-solid fa-circle-check";
   const starIcon = initialData?.starIcon || "fa-solid fa-star";
-  const reviews =
-    initialData?.items && initialData.items.length > 0 ? initialData.items : defaultReviews;
+  // Strict cloud-only: no static reviews / public-folder avatars.
+  const reviews = initialData?.items ?? [];
+  if (reviews.length === 0) return null;
 
   return (
     <section className="py-12 sm:py-16 lg:py-24 bg-[#F7F1F8] text-[#1B0B1E] relative overflow-hidden border-y border-[#E5DCE8]">

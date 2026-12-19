@@ -6,25 +6,15 @@ import { getToken } from "@/lib/auth/token";
 const PRODUCTION_API_URL = "https://lirisha-api.onrender.com/api/v1";
 const SESSION_CACHE_PREFIX = "lirisha_api_cache_v1:";
 
-interface ClientCacheEntry {
-  expiresAt: number;
-  data: unknown;
-}
-
-const memoryCache = new Map<string, ClientCacheEntry>();
 const inflightRequests = new Map<string, Promise<unknown>>();
 let localApiOfflineUntil = 0;
 
+/**
+ * Strict cloud-only: API responses are never cached client-side.
+ * This only purges legacy session-storage entries from older builds so
+ * stale data from a previous version can never be served.
+ */
 export function clearClientApiCache(prefix?: string): void {
-  if (!prefix) {
-    memoryCache.clear();
-  } else {
-    for (const key of memoryCache.keys()) {
-      if (key.includes(prefix)) {
-        memoryCache.delete(key);
-      }
-    }
-  }
 
   if (typeof window !== "undefined") {
     try {
@@ -44,49 +34,6 @@ export function clearClientApiCache(prefix?: string): void {
   }
 }
 
-function readClientCache<T>(cacheKey: string): T | null {
-  const memEntry = memoryCache.get(cacheKey);
-  if (memEntry) {
-    if (memEntry.expiresAt > Date.now()) {
-      return memEntry.data as T;
-    }
-    memoryCache.delete(cacheKey);
-  }
-
-  if (typeof window !== "undefined") {
-    try {
-      const raw = window.sessionStorage.getItem(`${SESSION_CACHE_PREFIX}${cacheKey}`);
-      if (raw) {
-        const parsed = JSON.parse(raw) as ClientCacheEntry;
-        if (parsed && parsed.expiresAt > Date.now()) {
-          memoryCache.set(cacheKey, parsed);
-          return parsed.data as T;
-        }
-        window.sessionStorage.removeItem(`${SESSION_CACHE_PREFIX}${cacheKey}`);
-      }
-    } catch {
-      // Ignore malformed cache
-    }
-  }
-
-  return null;
-}
-
-function writeClientCache(cacheKey: string, data: unknown, ttlMs: number): void {
-  const entry: ClientCacheEntry = {
-    expiresAt: Date.now() + ttlMs,
-    data,
-  };
-  memoryCache.set(cacheKey, entry);
-
-  if (typeof window !== "undefined") {
-    try {
-      window.sessionStorage.setItem(`${SESSION_CACHE_PREFIX}${cacheKey}`, JSON.stringify(entry));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }
-}
 
 class ApiClient {
   private baseUrl?: string;
@@ -135,7 +82,7 @@ class ApiClient {
       timeoutMs = APP_CONFIG.requestTimeoutMs,
       revalidateSeconds,
       tags,
-      clientCacheTtlMs,
+      clientCacheTtlMs: _clientCacheTtlMs,
       skipClientCache = false,
       ...rest
     } = options;
@@ -144,14 +91,8 @@ class ApiClient {
     const url = this.buildUrl(endpoint, params);
     const cacheKey = `${method}:${url}`;
 
-    // 1. Client-side fast cache lookup & inflight deduplication for GETs
+    // Inflight deduplication only — responses are never cached (strict cloud-only)
     if (isBrowser && method === "GET" && !skipClientCache) {
-      if (clientCacheTtlMs && clientCacheTtlMs > 0) {
-        const cached = readClientCache<T>(cacheKey);
-        if (cached !== null) {
-          return cached;
-        }
-      }
       const existingInflight = inflightRequests.get(cacheKey);
       if (existingInflight) {
         return existingInflight as Promise<T>;
@@ -255,10 +196,6 @@ class ApiClient {
         const apiResponse = json as ApiResponse<T>;
         const data = apiResponse.data;
 
-        if (isBrowser && method === "GET" && clientCacheTtlMs && !skipClientCache) {
-          writeClientCache(cacheKey, data, clientCacheTtlMs);
-        }
-
         return data;
       } catch (error: unknown) {
         clearTimeout(timeoutId);
@@ -358,3 +295,6 @@ class ApiClient {
 }
 
 export const apiClient = new ApiClient();
+
+// Purge legacy cached API data from older builds on first client load.
+if (typeof window !== "undefined") clearClientApiCache();
