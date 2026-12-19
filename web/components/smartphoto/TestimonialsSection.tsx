@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
 
 export interface HomeReviewItem {
@@ -36,12 +35,6 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({ initia
   const badge = initialData?.badge || "Client Endorsements";
   const heading1 = initialData?.headingLine1 || "Trusted by Professional";
   const heading2 = initialData?.headingLine2 || "Photographers & Studios Worldwide";
-  const ctaText = initialData?.ctaText && initialData.ctaText !== "Read All Reviews" ? initialData.ctaText : "Start 5 Free Edits";
-  const ctaLink =
-    initialData?.ctaLink && !initialData.ctaLink.includes("testimonials")
-      ? initialData.ctaLink
-      : "/contact-us";
-  const ctaIcon = initialData?.ctaIcon || "fa-solid fa-arrow-right";
   const verifiedLabel = initialData?.verifiedLabel || "Verified Studio";
   const verifiedIcon = initialData?.verifiedIcon || "fa-solid fa-circle-check";
   const starIcon = initialData?.starIcon || "fa-solid fa-star";
@@ -70,14 +63,6 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({ initia
               </span>
             </h2>
           </div>
-
-          <Link
-            href={ctaLink}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white bg-[#331638] hover:bg-[#4A2052] shadow-md shadow-[#331638]/20 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] shrink-0"
-          >
-            <span>{ctaText}</span>
-            <i className={`${normalizeFaIcon(ctaIcon, "fa-solid fa-arrow-right")} text-[10px]`} />
-          </Link>
         </div>
 
         {/* Testimonials 3-Card Grid */}
