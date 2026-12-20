@@ -23,6 +23,12 @@ export interface BackendMaintenanceStateProps {
   onRetry?: () => void;
   alertPayload?: UnderWorkAlertInput;
   notifyOnMount?: boolean;
+  /**
+   * Set false when the caller already exhausted the cold-start retry
+   * budget retrying the actual data fetch: show Under Work (and alert)
+   * immediately instead of starting a second probe cycle.
+   */
+  retryBeforeUnderWork?: boolean;
 }
 
 const CLIENT_DEDUP_PREFIX = "lirisha_uw_notified_v1:";
@@ -53,6 +59,80 @@ function autoReloadAllowed(route: string): boolean {
   }
 }
 
+
+/**
+ * Branded cold-start loader shared by every strict gate (home SSR gate,
+ * sub-service client gate, ...): dark studio screen, logo, progress bar
+ * and attempt counter while the backend wakes / data retries run.
+ */
+export const BackendRetryLoader: React.FC<{
+  elapsedS: number;
+  attempt: number;
+}> = ({ elapsedS, attempt }) => {
+  const budgetS = Math.round(BACKEND_RETRY_BUDGET_MS / 1000);
+  const progress = Math.min(100, Math.round((elapsedS / budgetS) * 100));
+  return (
+    <div className="relative overflow-hidden bg-[#160819] bg-gradient-to-br from-[#130616] via-[#220D27] to-[#331638] min-h-[78vh] flex items-center justify-center px-4 py-28">
+      <div className="absolute inset-0 industrial-grid-dark pointer-events-none" />
+      <div
+        role="status"
+        aria-live="polite"
+        className="relative z-10 flex flex-col items-center text-center max-w-md w-full"
+      >
+        <img
+          src="/images/logo-white.png"
+          alt="One Nine Image Services"
+          data-ignore-strict="true"
+          className="h-12 sm:h-14 w-auto object-contain mb-8"
+        />
+        <svg
+          className="w-12 h-12 animate-spin text-[#C9A7E8]"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="9.5"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            className="opacity-20"
+          />
+          <path
+            d="M12 2.5C6.75329 2.5 2.5 6.75329 2.5 12"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+        </svg>
+        <p className="mt-6 font-display text-xl sm:text-2xl font-extrabold text-white tracking-tight mb-0">
+          Loading...
+        </p>
+        <p className="mt-2 text-sm text-[#CBB8D6] leading-relaxed mb-0">
+          Connecting to our studio servers. This can take a few seconds —
+          please stay on this page.
+        </p>
+        <div className="mt-7 w-full max-w-xs">
+          <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#C9A7E8] transition-[width] duration-500 ease-linear"
+              style={{ width: `${Math.max(4, progress)}%` }}
+            />
+          </div>
+          <p className="mt-3 font-mono text-[10.5px] font-semibold uppercase tracking-widest text-[#9D84AD] mb-0">
+            {elapsedS}s
+            {attempt > 0
+              ? ` · attempt ${attempt} of ${BACKEND_RETRY_OFFSETS_S.length}`
+              : ""}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = ({
   badge = "SYSTEM // UNDER WORK",
   title = "This Page Is Currently Under Work",
@@ -63,6 +143,7 @@ export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = (
   onRetry,
   alertPayload,
   notifyOnMount = true,
+  retryBeforeUnderWork = true,
 }) => {
   const [refreshing, setRefreshing] = useState(false);
 
@@ -72,6 +153,7 @@ export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = (
   // screen (and its alert email) only appears if every probe fails.
   const retryable =
     !compact &&
+    retryBeforeUnderWork &&
     isRetryableBackendFailure(errorCode, alertPayload?.reasonCode);
   const [phase, setPhase] = useState<"retrying" | "failed">(
     retryable ? "retrying" : "failed"
@@ -213,68 +295,7 @@ export const BackendMaintenanceState: React.FC<BackendMaintenanceStateProps> = (
   };
 
   if (phase === "retrying") {
-    const budgetS = Math.round(BACKEND_RETRY_BUDGET_MS / 1000);
-    const progress = Math.min(100, Math.round((elapsedS / budgetS) * 100));
-    return (
-      <div className="relative overflow-hidden bg-[#160819] bg-gradient-to-br from-[#130616] via-[#220D27] to-[#331638] min-h-[78vh] flex items-center justify-center px-4 py-28">
-        <div className="absolute inset-0 industrial-grid-dark pointer-events-none" />
-        <div
-          role="status"
-          aria-live="polite"
-          className="relative z-10 flex flex-col items-center text-center max-w-md w-full"
-        >
-          <img
-            src="/images/logo-white.png"
-            alt="One Nine Image Services"
-            data-ignore-strict="true"
-            className="h-12 sm:h-14 w-auto object-contain mb-8"
-          />
-          <svg
-            className="w-12 h-12 animate-spin text-[#C9A7E8]"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <circle
-              cx="12"
-              cy="12"
-              r="9.5"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              className="opacity-20"
-            />
-            <path
-              d="M12 2.5C6.75329 2.5 2.5 6.75329 2.5 12"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-          </svg>
-          <p className="mt-6 font-display text-xl sm:text-2xl font-extrabold text-white tracking-tight mb-0">
-            Loading...
-          </p>
-          <p className="mt-2 text-sm text-[#CBB8D6] leading-relaxed mb-0">
-            Connecting to our studio servers. This can take a few seconds —
-            please stay on this page.
-          </p>
-          <div className="mt-7 w-full max-w-xs">
-            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#C9A7E8] transition-[width] duration-500 ease-linear"
-                style={{ width: `${Math.max(4, progress)}%` }}
-              />
-            </div>
-            <p className="mt-3 font-mono text-[10.5px] font-semibold uppercase tracking-widest text-[#9D84AD] mb-0">
-              {elapsedS}s
-              {attempt > 0
-                ? ` · attempt ${attempt} of ${BACKEND_RETRY_OFFSETS_S.length}`
-                : ""}
-            </p>
-          </div>
-        </div>
-      </div>
-    );
+    return <BackendRetryLoader elapsedS={elapsedS} attempt={attempt} />;
   }
 
   const card = (

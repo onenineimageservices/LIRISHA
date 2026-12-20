@@ -45,3 +45,24 @@ export function probeTimeoutMs(elapsedMs: number): number {
   const remaining = BACKEND_RETRY_BUDGET_MS - elapsedMs;
   return Math.max(1_000, Math.min(BACKEND_PROBE_TIMEOUT_MS, remaining));
 }
+
+/**
+ * Delay before the next data-fetch attempt, or null when the retry
+ * schedule is exhausted. `failedAttempts` counts attempts already made
+ * (the first attempt runs immediately at offset 0), so after 1 failure
+ * the next attempt is due at the 5s offset, after 2 at 10s, and so on.
+ * Used by client gates that retry the actual data fetch (not just a
+ * probe), so a backend that answers probes but fails the real request
+ * still exhausts one bounded budget instead of looping remounts.
+ */
+export function nextBackendRetryDelayMs(
+  failedAttempts: number,
+  elapsedMs: number
+): number | null {
+  if (failedAttempts < 1 || failedAttempts >= BACKEND_RETRY_OFFSETS_S.length) {
+    return null;
+  }
+  if (elapsedMs >= BACKEND_RETRY_BUDGET_MS) return null;
+  const nextOffsetMs = BACKEND_RETRY_OFFSETS_S[failedAttempts] * 1000;
+  return Math.max(0, nextOffsetMs - elapsedMs);
+}
