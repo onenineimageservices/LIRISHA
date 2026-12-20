@@ -10,7 +10,14 @@ const resolveApiUrl = (): string => {
     // If running on a remote host (Vercel, custom domain, etc.):
     // Never attempt to call localhost! Always use the production Render API.
     if (!isLocal) {
-      if (!envUrl || envUrl.includes("localhost") || envUrl.includes("127.0.0.1")) {
+      if (
+        !envUrl ||
+        envUrl.includes("localhost") ||
+        envUrl.includes("127.0.0.1") ||
+        // api.onenineimageservices.com answers but sends no CORS headers,
+        // so every browser fetch is blocked (Under Work gate). Use Render.
+        envUrl.includes("api.onenineimageservices.com")
+      ) {
         return "https://lirisha-api.onrender.com/api/v1";
       }
       return envUrl;
@@ -18,6 +25,9 @@ const resolveApiUrl = (): string => {
   }
 
   // Server-side or local environment fallback
+  if (envUrl && envUrl.includes("api.onenineimageservices.com")) {
+    return "https://lirisha-api.onrender.com/api/v1";
+  }
   return envUrl || "https://lirisha-api.onrender.com/api/v1";
 };
 
