@@ -12,7 +12,11 @@ import { InnerPageHero } from "./InnerPageHero";
 import { SITE_BRAND_NAME, SITE_URL } from "@/lib/seo";
 import { serializeJsonLd } from "@/lib/jsonLd";
 import { BrandLoader } from "@/components/ui/BrandLoader";
-import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
+import {
+  BackendMaintenanceState,
+  BackendRetryLoader,
+} from "@/components/ui/BackendMaintenanceState";
+import { nextBackendRetryDelayMs } from "@/lib/strict/backendRetry";
 import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
 import { normalizeLegacyCloudUrl } from "@/lib/portfolio360";
 import type { UnderWorkAlertInput } from "@/lib/alerts/underWorkMailer";
@@ -49,65 +53,108 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
     message: string;
     alertPayload: UnderWorkAlertInput;
   } | null>(null);
+  // Cold-start retry state: same branded loader + schedule as the home
+  // gate, but retrying the actual service fetch. Previously this gate
+  // fetched once and handed off to probe-only retry in
+  // BackendMaintenanceState; a probe could succeed while the real fetch
+  // kept failing (or the budget restarted on every remount), so visitors
+  // landed on Under Work even with the API answering. Now one bounded
+  // budget covers real attempts; Under Work only after it is exhausted.
+  const [retryAttempt, setRetryAttempt] = useState(0);
+  const [retryElapsedS, setRetryElapsedS] = useState(0);
+  const loadRunRef = React.useRef(0);
 
   const loadParentCategory = React.useCallback(
     (skipCache: boolean = false) => {
       if (!categorySlug) return;
+      const runId = ++loadRunRef.current;
+      const isCurrent = () => loadRunRef.current === runId;
+      const startedAt = Date.now();
       setBackendLoading(true);
       setBackendFailure(null);
-      getServiceResultBySlug(categorySlug, skipCache)
-        .then((res) => {
-          if (res.status === "ok" && res.data) {
-            setParentCategory(res.data);
-            setBackendFailure(null);
-          } else {
+      setRetryAttempt(0);
+      setRetryElapsedS(0);
+      const ticker = window.setInterval(() => {
+        if (isCurrent()) {
+          setRetryElapsedS(Math.floor((Date.now() - startedAt) / 1000));
+        }
+      }, 500);
+
+      const fail = (reasonCode: string, msg: string, status?: string) => {
+        if (!isCurrent()) return;
+        setBackendFailure({
+          errorCode: reasonCode,
+          message: msg,
+          alertPayload: {
+            route: `/${categorySlug}/${subServiceSlug}`,
+            triggerSource: "client_gate",
+            reasonCode,
+            errorCode: reasonCode,
+            message: msg,
+            backendCheck: {
+              ok: false,
+              endpoint: `/services/${categorySlug}`,
+              ...(status ? { status } : {}),
+              error: msg,
+            },
+          },
+        });
+        setBackendLoading(false);
+      };
+
+      (async () => {
+        let attempt = 0;
+        try {
+          for (;;) {
+            attempt += 1;
+            if (isCurrent()) setRetryAttempt(attempt);
+            let res;
+            try {
+              res = await getServiceResultBySlug(
+                categorySlug,
+                skipCache || attempt > 1
+              );
+            } catch (err) {
+              res = {
+                data: null,
+                status: "error" as const,
+                error:
+                  err instanceof Error
+                    ? err.message
+                    : "Failed to connect to backend.",
+              };
+            }
+            if (!isCurrent()) return;
+            if (res.status === "ok" && res.data) {
+              setParentCategory(res.data);
+              setBackendFailure(null);
+              setBackendLoading(false);
+              return;
+            }
             const reasonCode =
-              res.status === "error" ? "BACKEND_UNAVAILABLE" : "BACKEND_EMPTY_DATA";
+              res.status === "error"
+                ? "BACKEND_UNAVAILABLE"
+                : "BACKEND_EMPTY_DATA";
             const msg =
               res.error ||
               `Service '${categorySlug}' could not be loaded from backend.`;
-            setBackendFailure({
-              errorCode: reasonCode,
-              message: msg,
-              alertPayload: {
-                route: `/${categorySlug}/${subServiceSlug}`,
-                triggerSource: "client_gate",
-                reasonCode,
-                errorCode: reasonCode,
-                message: msg,
-                backendCheck: {
-                  ok: false,
-                  endpoint: `/services/${categorySlug}`,
-                  status: res.status,
-                  error: msg,
-                },
-              },
-            });
+            // Only transient backend-unavailable failures retry (Render
+            // cold start); empty/not-found data fails closed immediately.
+            const delayMs =
+              reasonCode === "BACKEND_UNAVAILABLE"
+                ? nextBackendRetryDelayMs(attempt, Date.now() - startedAt)
+                : null;
+            if (delayMs === null) {
+              fail(reasonCode, msg, res.status);
+              return;
+            }
+            await new Promise((resolve) => window.setTimeout(resolve, delayMs));
+            if (!isCurrent()) return;
           }
-        })
-        .catch((err) => {
-          const msg =
-            err instanceof Error ? err.message : "Failed to connect to backend.";
-          setBackendFailure({
-            errorCode: "BACKEND_UNAVAILABLE",
-            message: msg,
-            alertPayload: {
-              route: `/${categorySlug}/${subServiceSlug}`,
-              triggerSource: "client_gate",
-              reasonCode: "BACKEND_UNAVAILABLE",
-              errorCode: "BACKEND_UNAVAILABLE",
-              message: msg,
-              backendCheck: {
-                ok: false,
-                endpoint: `/services/${categorySlug}`,
-                error: msg,
-              },
-            },
-          });
-        })
-        .finally(() => {
-          setBackendLoading(false);
-        });
+        } finally {
+          window.clearInterval(ticker);
+        }
+      })();
     },
     [categorySlug, subServiceSlug]
   );
@@ -116,6 +163,10 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
     if (!initialParentCategory && categorySlug) {
       loadParentCategory(false);
     }
+    return () => {
+      // Cancel any in-flight retry loop on unmount / slug change.
+      loadRunRef.current += 1;
+    };
   }, [categorySlug, initialParentCategory, loadParentCategory]);
 
   // Malformed CMS entries (nulls, non-objects, missing/non-string names or
@@ -230,6 +281,14 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
   };
 
   if (backendLoading && !parentCategory) {
+    // First attempt failed transiently: same dark branded loader as the
+    // home gate while real fetch retries run. Strict cloud-only: no
+    // static fallback content is ever shown.
+    if (retryAttempt > 1 || retryElapsedS >= 3) {
+      return (
+        <BackendRetryLoader elapsedS={retryElapsedS} attempt={retryAttempt} />
+      );
+    }
     return (
       <div className="min-h-[75vh] flex items-center justify-center bg-white">
         <BrandLoader
@@ -252,6 +311,7 @@ export const SubServiceDetailContent: React.FC<SubServiceDetailProps> = ({
         message="We could not verify live service data and cloud images from our backend servers right now. Please click Refresh to try again."
         errorCode={backendFailure?.errorCode || "BACKEND_UNAVAILABLE"}
         onRetry={() => loadParentCategory(true)}
+        retryBeforeUnderWork={false}
         alertPayload={
           backendFailure?.alertPayload || {
             route: `/${categorySlug}/${subServiceSlug}`,

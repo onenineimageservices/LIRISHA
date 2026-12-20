@@ -53,3 +53,31 @@ test("probe timeout shrinks to fit the budget", () => {
   assert.equal(retry.probeTimeoutMs(80_000), 12_000);
   assert.equal(retry.probeTimeoutMs(91_500), 1_000);
 });
+
+test("data-fetch retry delays follow the same schedule, then exhaust", () => {
+  // Attempt 1 runs immediately; failures schedule attempts at 5/10/20/35/55/80s.
+  assert.equal(retry.nextBackendRetryDelayMs(1, 0), 5_000);
+  assert.equal(retry.nextBackendRetryDelayMs(1, 3_000), 2_000);
+  assert.equal(retry.nextBackendRetryDelayMs(2, 6_000), 4_000);
+  assert.equal(retry.nextBackendRetryDelayMs(6, 55_000), 25_000);
+  // 7 attempts total (offsets length): after the 7th failure, exhausted.
+  assert.equal(retry.nextBackendRetryDelayMs(7, 80_000), null);
+  assert.equal(retry.nextBackendRetryDelayMs(0, 0), null);
+  // Budget cap wins even if attempts remain.
+  assert.equal(retry.nextBackendRetryDelayMs(2, retry.BACKEND_RETRY_BUDGET_MS), null);
+  // A slow attempt that overruns its offset retries immediately.
+  assert.equal(retry.nextBackendRetryDelayMs(1, 14_500), 0);
+});
+
+test("sub-service gate retries the real fetch with the branded loader", () => {
+  const src = fs.readFileSync(
+    path.resolve(__dirname, "..", "components/smartphoto/SubServiceDetailContent.tsx"),
+    "utf8"
+  );
+  assert.match(src, /nextBackendRetryDelayMs\(attempt/);
+  assert.match(src, /<BackendRetryLoader/);
+  // Budget already exhausted in-component: no second probe cycle.
+  assert.match(src, /retryBeforeUnderWork=\{false\}/);
+  // Strict cloud-only: no static fallback data path in the gate.
+  assert.doesNotMatch(src, /fallbackPages|fallbackServices|staticFallback/i);
+});
