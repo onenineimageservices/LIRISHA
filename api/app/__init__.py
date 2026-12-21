@@ -40,8 +40,11 @@ def create_app(config_object=None) -> Flask:
 
     # Ensure audit_logs table exists on startup
     from app.repositories.audit_log_repository import AuditLogRepository
+    from app.repositories.page_repository import PageRepository
     with app.app_context():
         AuditLogRepository().ensure_table()
+        # Self-heal missing feature-page CMS records (Under Work gate)
+        PageRepository().ensure_feature_pages()
 
     # Register error handlers
     register_error_handlers(app)

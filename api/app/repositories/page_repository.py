@@ -4,8 +4,11 @@ Handles all raw SQL database operations for dynamic page CMS content.
 NO ORM - Uses parameterized SQL queries (%s).
 """
 import json
+import logging
 from typing import Any, Dict, List, Optional
 from app.repositories.base_repository import BaseRepository
+
+logger = logging.getLogger(__name__)
 
 
 class PageRepository(BaseRepository):
@@ -21,6 +24,32 @@ class PageRepository(BaseRepository):
             "sections": row.get("sections") or [],
             "updatedAt": str(row.get("updated_at", ""))
         }
+
+    _feature_pages_ensured = False
+
+    def ensure_feature_pages(self) -> None:
+        """Insert missing feature-page CMS records (never overwrite admin edits).
+
+        Strict cloud-only: pages render from DB, so a missing record gates
+        visitors on Under Work. Seeding on startup self-heals that.
+        """
+        if PageRepository._feature_pages_ensured:
+            return
+        try:
+            from app.seeds_feature_pages import FEATURE_PAGES
+            for page in FEATURE_PAGES:
+                self.execute(
+                    """
+                    INSERT INTO pages (slug, title, meta_description, hero, sections, is_published, updated_at)
+                    VALUES (%s, %s, %s, %s, %s, TRUE, CURRENT_TIMESTAMP)
+                    ON CONFLICT (slug) DO NOTHING
+                    """,
+                    (page["slug"], page["title"], page["meta_description"],
+                     json.dumps(page["hero"]), json.dumps(page["sections"])),
+                )
+            PageRepository._feature_pages_ensured = True
+        except Exception as e:
+            logger.warning(f"Failed ensuring feature pages: {e}")
 
     def find_by_slug(self, slug: str, published_only: bool = True) -> Optional[Dict[str, Any]]:
         """Fetches a page's dynamic content by slug (published only by default)."""

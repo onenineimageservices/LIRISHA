@@ -58,48 +58,48 @@ const DEFAULT_CONFIGS: Record<string, { badge: string; title: string; descriptio
         content: "Always have a direct point of contact for urgent requests, volume spikes, and customized production instructions.",
       },
       {
-        title: "Triple Shift Production Facility",
-        content: "Our three continuous 8-hour production shifts keep files moving forward through QC without idle night downtime.",
+        title: "Overnight Turnaround",
+        content: "Files keep moving through editing and quality checks while your studio is closed, so work is ready when you reopen.",
       },
     ],
   },
   "compliant-software": {
     badge: "Software Integrity",
-    title: "100% Genuine Licensed Adobe Software Compliance",
-    description: "Operating exclusively with certified Adobe Creative Cloud enterprise licenses, guaranteeing software legality and state-of-the-art tooling.",
+    title: "Licensed Adobe Software",
+    description: "Editing work is carried out in Adobe Photoshop and Lightroom, keeping files compatible with standard professional workflows.",
     icon: "fa-solid fa-certificate",
     sections: [
       {
-        title: "Zero Piracy Guarantee",
-        content: "We maintain strict enterprise software compliance, protecting your brand from third-party copyright and licensing liabilities.",
+        title: "Professional Adobe Tools",
+        content: "Retouching is done in Adobe Photoshop and Lightroom, the standard tools used by photography studios.",
       },
       {
-        title: "Latest Photoshop & Lightroom AI Features",
-        content: "We harness the newest neural filters, generative fill expansions, and advanced camera RAW profiles.",
+        title: "Current Photoshop & Lightroom Features",
+        content: "Editors use current masking, colour, and Camera Raw tools for clean, consistent results.",
       },
       {
-        title: "Rigorous Cyber Audits",
-        content: "Annual vendor licensing audits and strict air-gapped terminal configurations guarantee legitimate enterprise operation.",
+        title: "Compatible Deliverables",
+        content: "Files are delivered in common professional formats that open cleanly in your own Adobe workflow.",
       },
     ],
   },
   "adobe-specialized-artists": {
     badge: "Expert Talent",
-    title: "Certified Adobe Specialized Artists",
-    description: "Our team consists of full-time retouching professionals with degrees in fine arts and extensive post-production training.",
+    title: "Adobe-Specialized Artists",
+    description: "Full-time retouching professionals specialised in Adobe Photoshop and Lightroom, organised by editing domain.",
     icon: "fa-solid fa-user-graduate",
     sections: [
       {
         title: "Continuous Professional Training",
-        content: "All retouchers undergo continuous training in high-end frequency separation, composite lighting harmonization, and color theory.",
+        content: "Retouchers train continuously in techniques such as frequency separation, composite lighting, and colour theory.",
       },
       {
         title: "Domain-Specific Teams",
         content: "Specialized real estate editors focus strictly on architectural imaging, while portrait artists focus solely on skin and beauty aesthetics.",
       },
       {
-        title: "Senior Art Director Oversight",
-        content: "Every master batch is reviewed by a veteran post-production supervisor with 10+ years commercial studio experience.",
+        title: "Senior Review",
+        content: "Batches are reviewed by a senior editor before delivery to keep quality consistent.",
       },
     ],
   },
