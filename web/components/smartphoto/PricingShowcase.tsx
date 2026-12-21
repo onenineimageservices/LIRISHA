@@ -14,12 +14,16 @@ export interface PricingTier {
   featured?: boolean;
 }
 
-const DISCIPLINES = [
-  { id: "clipping", label: "Clipping Path & Bg Removal", baseRate: 0.45 },
-  { id: "realestate", label: "Real Estate HDR & Twilight", baseRate: 0.8 },
-  { id: "ecommerce", label: "E-Commerce Product Polish", baseRate: 1.1 },
-  { id: "portrait", label: "Portrait & Editorial Retouch", baseRate: 1.5 },
-];
+// Estimator rates come from the CMS pricing tiers themselves (including
+// tiers added later in admin), parsed from the tier price label
+// (e.g. "From $0.45 / img"). Tiers with no numeric rate (e.g. "Custom
+// Retainer") cannot be estimated, so they are left out of the calculator.
+function parseTierRate(price: string): number | null {
+  const match = price.match(/\d[\d,]*(?:\.\d+)?/);
+  if (!match) return null;
+  const rate = Number(match[0].replace(/,/g, ""));
+  return Number.isFinite(rate) && rate > 0 ? rate : null;
+}
 
 const VOLUME_PRESETS = [
   { count: 250, label: "250 / mo", discount: 0 },
@@ -74,15 +78,22 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
       perk.title.trim().length > 0 &&
       typeof perk.desc === "string"
   );
-  const [selectedDiscipline, setSelectedDiscipline] = useState(DISCIPLINES[1].id);
+  const calculatorTiers = activeTiers.flatMap((tier) => {
+    const baseRate = parseTierRate(tier.price);
+    return baseRate === null ? [] : [{ label: tier.name, baseRate }];
+  });
+  const [selectedDiscipline, setSelectedDiscipline] = useState(1);
   const [selectedVolume, setSelectedVolume] = useState(VOLUME_PRESETS[1].count);
   const [rushDelivery, setRushDelivery] = useState(false);
 
-  const discObj = DISCIPLINES.find((d) => d.id === selectedDiscipline) || DISCIPLINES[1];
+  const selectedDisciplineIdx = calculatorTiers[selectedDiscipline]
+    ? selectedDiscipline
+    : 0;
+  const discObj = calculatorTiers[selectedDisciplineIdx];
   const volObj = VOLUME_PRESETS.find((v) => v.count === selectedVolume) || VOLUME_PRESETS[1];
 
   const multiplier = (1 - volObj.discount) * (rushDelivery ? 1.2 : 1);
-  const unitRate = discObj.baseRate * multiplier;
+  const unitRate = (discObj?.baseRate ?? 0) * multiplier;
   const monthlyTotal = Math.round(unitRate * volObj.count);
   const inHouseBenchmark = Math.round(monthlyTotal * 2.05);
   const estimatedSavings = Math.max(0, inHouseBenchmark - monthlyTotal);
@@ -235,7 +246,8 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
         </div>
       </div>
 
-      {/* 2. INTERACTIVE STUDIO VOLUME COST ESTIMATOR */}
+      {/* 2. INTERACTIVE STUDIO VOLUME COST ESTIMATOR (CMS tiers with a numeric rate) */}
+      {calculatorTiers.length > 0 && (
       <div className="bg-white rounded-2xl border border-[#E2DAE6] shadow-[0_18px_48px_-18px_rgba(27,11,30,0.12)] overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Left Configuration Panel */}
@@ -259,13 +271,13 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
                 1. Primary Workflow Discipline
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {DISCIPLINES.map((disc) => {
-                  const active = selectedDiscipline === disc.id;
+                {calculatorTiers.map((disc, discIdx) => {
+                  const active = selectedDisciplineIdx === discIdx;
                   return (
                     <button
-                      key={disc.id}
+                      key={discIdx}
                       type="button"
-                      onClick={() => setSelectedDiscipline(disc.id)}
+                      onClick={() => setSelectedDiscipline(discIdx)}
                       className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
                         active
                           ? "bg-[#331638] text-white border-[#331638] shadow-sm"
@@ -404,6 +416,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. INCLUDED IN EVERY PLAN BAR (CMS perks only) */}
       {activePerks.length > 0 && (
