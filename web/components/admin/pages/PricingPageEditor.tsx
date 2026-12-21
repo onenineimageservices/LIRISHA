@@ -55,6 +55,30 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
 
   const tiersSection = page?.sections?.find((s: any) => s.type === "pricing_tiers");
   const [tiers, setTiers] = useState<any[]>(tiersSection?.tiers || defaultTiers);
+
+  // Popular: multiple tiers can be featured at once. Legacy CMS records
+  // carry no featured flag on any tier; only then does the last tier
+  // (when there are 4+) show as Popular, matching the public page.
+  // Once any explicit flag exists, flags are respected exactly
+  // (including all-false = none Popular).
+  const hasExplicitFeatured = tiers.some(
+    (tier) => typeof tier.featured === "boolean"
+  );
+  const isTierPopular = (tier: any, idx: number) =>
+    hasExplicitFeatured
+      ? Boolean(tier.featured)
+      : tiers.length >= 4 && idx === tiers.length - 1;
+  // Materialize current Popular state as explicit flags so reordering,
+  // adding, or toggling never silently moves the badge to another tier.
+  const withExplicitFeatured = (list: any[]) =>
+    list.map((tier, i) => ({ ...tier, featured: isTierPopular(tier, i) }));
+  const moveTier = (idx: number, direction: -1 | 1) => {
+    const target = idx + direction;
+    if (target < 0 || target >= tiers.length) return;
+    const updated = withExplicitFeatured(tiers);
+    [updated[idx], updated[target]] = [updated[target], updated[idx]];
+    setTiers(updated);
+  };
   const [matrixConfig, setMatrixConfig] = useState<PricingMatrixConfig>(
     tiersSection?.matrixConfig || {}
   );
@@ -121,7 +145,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
         sections: [
           {
             type: "pricing_tiers",
-            tiers: tiers,
+            tiers: withExplicitFeatured(tiers),
             matrixConfig: matrixConfig,
           },
           {
@@ -317,7 +341,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
               type="button"
               onClick={() => {
                 setTiers([
-                  ...tiers,
+                  ...withExplicitFeatured(tiers),
                   { name: "New Service Tier", price: "From $1.00 / image", turnaround: "24 Hours", icon: "fa-solid fa-tag", featured: false, description: "" },
                 ]);
               }}
@@ -332,13 +356,37 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
               <div key={idx} className="p-5 border border-slate-200 rounded-2xl bg-slate-50/70 hover:border-[#331638]/40 hover:bg-slate-50 transition-all space-y-3.5 shadow-sm text-xs">
                 <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
                   <span className="font-extrabold text-slate-900">Tier #{idx + 1}</span>
-                  <button
-                    type="button"
-                    onClick={() => setTiers(tiers.filter((_, i) => i !== idx))}
-                    className="text-red-500 hover:text-red-700 font-bold flex items-center gap-1"
-                  >
-                    <i className="fa-solid fa-trash-can"></i>
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => moveTier(idx, -1)}
+                      disabled={idx === 0}
+                      title="Move Up"
+                      aria-label={`Move ${t.name || `Tier ${idx + 1}`} up`}
+                      className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center text-xs shadow-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                    >
+                      <i className="fa-solid fa-arrow-up"></i>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveTier(idx, 1)}
+                      disabled={idx === tiers.length - 1}
+                      title="Move Down"
+                      aria-label={`Move ${t.name || `Tier ${idx + 1}`} down`}
+                      className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center text-xs shadow-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                    >
+                      <i className="fa-solid fa-arrow-down"></i>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTiers(tiers.filter((_, i) => i !== idx))}
+                      title="Remove Tier"
+                      aria-label={`Remove ${t.name || `Tier ${idx + 1}`}`}
+                      className="w-7 h-7 rounded-lg bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 flex items-center justify-center text-xs shadow-xs transition-all"
+                    >
+                      <i className="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -413,24 +461,19 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                 <label className="flex items-center gap-2.5 px-3 py-2.5 bg-white border border-slate-300 rounded-xl cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={Boolean(
-                      t.featured ?? (tiers.length >= 4 && idx === tiers.length - 1)
-                    )}
+                    checked={isTierPopular(t, idx)}
                     onChange={(e) => {
                       const makePopular = e.target.checked;
                       setTiers(
-                        tiers.map((tier, i) => ({
-                          ...tier,
-                          featured: makePopular && i === idx,
-                        }))
+                        withExplicitFeatured(tiers).map((tier, i) =>
+                          i === idx ? { ...tier, featured: makePopular } : tier
+                        )
                       );
                     }}
                     className="w-4 h-4 shrink-0 accent-[#331638]"
                   />
                   <span className="font-bold text-slate-800">Mark as Popular</span>
-                  {Boolean(
-                    t.featured ?? (tiers.length >= 4 && idx === tiers.length - 1)
-                  ) && (
+                  {isTierPopular(t, idx) && (
                     <span className="ml-auto font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-300 text-emerald-700">
                       {matrixConfig.popularBadge || "POPULAR"}
                     </span>
