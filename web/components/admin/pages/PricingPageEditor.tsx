@@ -318,7 +318,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
               onClick={() => {
                 setTiers([
                   ...tiers,
-                  { name: "New Service Tier", price: "From $1.00 / image", turnaround: "24 Hours", icon: "fa-solid fa-tag", description: "" },
+                  { name: "New Service Tier", price: "From $1.00 / image", turnaround: "24 Hours", icon: "fa-solid fa-tag", featured: false, description: "" },
                 ]);
               }}
               className="px-4 py-2 rounded-xl bg-[#FAF5FB] text-[#331638] border border-[#E5D4E8] hover:bg-[#EBD8F0] text-xs font-bold flex items-center gap-1.5 transition-all self-start"
@@ -409,6 +409,33 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                     />
                   </div>
                 </div>
+
+                <label className="flex items-center gap-2.5 px-3 py-2.5 bg-white border border-slate-300 rounded-xl cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(
+                      t.featured ?? (tiers.length >= 4 && idx === tiers.length - 1)
+                    )}
+                    onChange={(e) => {
+                      const makePopular = e.target.checked;
+                      setTiers(
+                        tiers.map((tier, i) => ({
+                          ...tier,
+                          featured: makePopular && i === idx,
+                        }))
+                      );
+                    }}
+                    className="w-4 h-4 shrink-0 accent-[#331638]"
+                  />
+                  <span className="font-bold text-slate-800">Mark as Popular</span>
+                  {Boolean(
+                    t.featured ?? (tiers.length >= 4 && idx === tiers.length - 1)
+                  ) && (
+                    <span className="ml-auto font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-300 text-emerald-700">
+                      {matrixConfig.popularBadge || "POPULAR"}
+                    </span>
+                  )}
+                </label>
               </div>
             ))}
           </div>
