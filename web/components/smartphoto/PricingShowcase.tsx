@@ -64,12 +64,21 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
       typeof t.price === "string" &&
       t.price.trim().length > 0
   );
+  // Multiple tiers can be Popular. Legacy CMS records carry no featured
+  // flag on any tier; only then does the last tier (when there are 4+)
+  // fall back to Popular. Explicit flags are respected exactly,
+  // including all-false meaning none Popular.
+  const hasExplicitFeatured = validTiers.some(
+    (t) => typeof t.featured === "boolean"
+  );
   const activeTiers = validTiers.map((t, idx) => ({
     ...t,
     features: Array.isArray(t.features)
       ? t.features.filter((f): f is string => typeof f === "string" && f.trim().length > 0)
       : undefined,
-    featured: Boolean(t.featured ?? (validTiers.length >= 4 && idx === validTiers.length - 1)),
+    featured: hasExplicitFeatured
+      ? Boolean(t.featured)
+      : validTiers.length >= 4 && idx === validTiers.length - 1,
   }));
   const activePerks = (Array.isArray(matrixConfig?.perks) ? matrixConfig.perks : []).filter(
     (perk) =>
@@ -267,34 +276,26 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
 
             {/* Editing Discipline Picker */}
             <div>
-              <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-2">
+              <label
+                htmlFor="pricing-calculator-service"
+                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-2"
+              >
                 1. Primary Workflow Discipline
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {calculatorTiers.map((disc, discIdx) => {
-                  const active = selectedDisciplineIdx === discIdx;
-                  return (
-                    <button
-                      key={discIdx}
-                      type="button"
-                      onClick={() => setSelectedDiscipline(discIdx)}
-                      className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
-                        active
-                          ? "bg-[#331638] text-white border-[#331638] shadow-sm"
-                          : "bg-[#FAF8FB] text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/45"
-                      }`}
-                    >
-                      <span className="text-xs font-bold truncate">{disc.label}</span>
-                      <span
-                        className={`font-mono text-[11px] font-bold shrink-0 ${
-                          active ? "text-[#E9D5FF]" : "text-[#331638]"
-                        }`}
-                      >
-                        ${disc.baseRate.toFixed(2)}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div className="relative">
+                <select
+                  id="pricing-calculator-service"
+                  value={selectedDisciplineIdx}
+                  onChange={(e) => setSelectedDiscipline(Number(e.target.value))}
+                  className="w-full appearance-none px-4 py-3.5 pr-11 rounded-xl border bg-[#FAF8FB] text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/45 focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all text-sm font-bold cursor-pointer truncate"
+                >
+                  {calculatorTiers.map((disc, discIdx) => (
+                    <option key={discIdx} value={discIdx}>
+                      {disc.label} — ${disc.baseRate.toFixed(2)} / image
+                    </option>
+                  ))}
+                </select>
+                <i className="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#331638] text-xs" />
               </div>
             </div>
 
