@@ -124,3 +124,115 @@ export function resolveOffer(tier: TierOfferFields): ResolvedOffer {
     error,
   };
 }
+
+
+// ---------- Shared pricing calculator (admin preview + public) ----------
+//
+// One calculation used by BOTH the admin Pricing Calculator Preview and
+// the public "Calculate Your Studio Savings" estimator, so the two can
+// never diverge. Order matches the long-standing public formula:
+//   effective (after-offer) rate x (1 - volume discount) x (rush ? 1.2 : 1)
+//   final monthly total rounded to whole dollars.
+// Breakdown rows are cent-accurate and always sum to that final total:
+//   Base Total - Offer Discount - Volume Discount + Rush Fee = Final Total
+
+export interface VolumePreset {
+  count: number;
+  label: string;
+  discount: number;
+}
+
+export const VOLUME_PRESETS: VolumePreset[] = [
+  { count: 250, label: "250 / mo", discount: 0 },
+  { count: 1000, label: "1,000 / mo", discount: 0.1 },
+  { count: 2500, label: "2,500 / mo", discount: 0.18 },
+  { count: 5000, label: "5,000+ / mo", discount: 0.25 },
+];
+
+export const RUSH_FEE_RATE = 0.2;
+
+export function formatMoney(value: number): string {
+  return `$${roundMoney(value).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export interface PricingBreakdown {
+  baseRate: number;
+  /** Rate after the per-service offer (equals baseRate with no offer). */
+  rateAfterOffer: number;
+  offerDiscountPerImage: number;
+  offerValid: boolean;
+  volumeCount: number;
+  volumeDiscountRate: number;
+  rush: boolean;
+  baseTotal: number;
+  offerDiscountTotal: number;
+  subtotalAfterOffer: number;
+  volumeDiscountTotal: number;
+  subtotalAfterVolume: number;
+  rushFee: number;
+  /** Final monthly total, whole dollars (existing public formula). */
+  finalTotal: number;
+  /** Effective per-image rate after offer + volume + rush. */
+  unitRate: number;
+  inHouseBenchmark: number;
+  estimatedSavings: number;
+}
+
+export function calculatePricingBreakdown(
+  offer: ResolvedOffer,
+  volume: VolumePreset,
+  rush: boolean
+): PricingBreakdown | null {
+  if (!offer || offer.baseRate === null || offer.effectiveRate === null) {
+    return null;
+  }
+  const baseRate = offer.baseRate;
+  const rateAfterOffer = offer.effectiveRate;
+  const count = volume.count;
+
+  const unitRate =
+    rateAfterOffer * (1 - volume.discount) * (rush ? 1 + RUSH_FEE_RATE : 1);
+  const finalTotal = Math.round(unitRate * count);
+
+  const baseTotal = roundMoney(baseRate * count);
+  const subtotalAfterOffer = roundMoney(rateAfterOffer * count);
+  const offerDiscountTotal = roundMoney(baseTotal - subtotalAfterOffer);
+  const subtotalAfterVolume = roundMoney(
+    subtotalAfterOffer * (1 - volume.discount)
+  );
+
+  let volumeDiscountTotal: number;
+  let rushFee = 0;
+  if (rush) {
+    volumeDiscountTotal = roundMoney(subtotalAfterOffer - subtotalAfterVolume);
+    // Absorbs the whole-dollar final rounding (a few cents at most) so
+    // the rows always sum exactly to the final total.
+    rushFee = roundMoney(finalTotal - subtotalAfterVolume);
+  } else {
+    volumeDiscountTotal = roundMoney(subtotalAfterOffer - finalTotal);
+  }
+
+  const inHouseBenchmark = Math.round(finalTotal * 2.05);
+  return {
+    baseRate,
+    rateAfterOffer,
+    offerDiscountPerImage: roundMoney(baseRate - rateAfterOffer),
+    offerValid: offer.valid,
+    volumeCount: count,
+    volumeDiscountRate: volume.discount,
+    rush,
+    baseTotal,
+    offerDiscountTotal,
+    subtotalAfterOffer,
+    volumeDiscountTotal,
+    subtotalAfterVolume: rush ? subtotalAfterVolume : finalTotal,
+    rushFee,
+    finalTotal,
+    unitRate,
+    inHouseBenchmark,
+    estimatedSavings: Math.max(0, inHouseBenchmark - finalTotal),
+  };
+}

@@ -5,7 +5,14 @@ import Link from "next/link";
 import { PageContent } from "@/types/content";
 import { IconPicker } from "@/components/admin/IconPicker";
 import type { PricingMatrixConfig } from "@/components/smartphoto/PricingShowcase";
-import { formatRate, resolveOffer, validateOffer } from "@/lib/pricingOffer";
+import {
+  VOLUME_PRESETS,
+  calculatePricingBreakdown,
+  formatMoney,
+  formatRate,
+  resolveOffer,
+  validateOffer,
+} from "@/lib/pricingOffer";
 
 interface PricingPageEditorProps {
   page?: PageContent;
@@ -83,6 +90,25 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
   const [matrixConfig, setMatrixConfig] = useState<PricingMatrixConfig>(
     tiersSection?.matrixConfig || {}
   );
+
+  // Pricing Calculator Preview: uses the CURRENT (unsaved) tier edits,
+  // so changing a price or offer below updates the calculation at once,
+  // before Save. Same shared math as the public calculator.
+  const [calcTierIdx, setCalcTierIdx] = useState<number | null>(null);
+  const [calcVolume, setCalcVolume] = useState(VOLUME_PRESETS[1].count);
+  const [calcRush, setCalcRush] = useState(false);
+  const calcTiers = tiers
+    .map((tier, idx) => ({ tier, idx, offer: resolveOffer(tier) }))
+    .filter((entry) => entry.offer.baseRate !== null);
+  const calcSelected =
+    calcTiers.find((entry) => entry.idx === calcTierIdx) ||
+    calcTiers.find((entry) => entry.offer.valid) ||
+    calcTiers[Math.min(1, calcTiers.length - 1)];
+  const calcVolObj =
+    VOLUME_PRESETS.find((v) => v.count === calcVolume) || VOLUME_PRESETS[1];
+  const calcBreakdown = calcSelected
+    ? calculatePricingBreakdown(calcSelected.offer, calcVolObj, calcRush)
+    : null;
 
   const ctaSection = page?.sections?.find((s: any) => s.type === "cta");
   const [bottomCtaHeading, setBottomCtaHeading] = useState(
@@ -370,6 +396,222 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
             </button>
           </div>
 
+          {/* Pricing Calculator Preview — live from unsaved edits above/below */}
+          <div className="rounded-3xl border border-[#E2D6E7] bg-gradient-to-br from-[#FBF7FC] via-white to-[#F3EAF6] p-[16px] sm:p-[24px] shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div>
+                <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <span className="w-8 h-8 rounded-lg bg-[#331638] text-white flex items-center justify-center text-sm">
+                    <i className="fa-solid fa-calculator"></i>
+                  </span>
+                  Pricing Calculator Preview
+                </h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  See exactly how price + offer discount + volume discount calculate.
+                  Updates live from your edits — even before Save Pricing.
+                </p>
+              </div>
+              <span className="font-mono text-[10px] font-extrabold px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 whitespace-nowrap self-start">
+                LIVE PREVIEW · UNSAVED EDITS INCLUDED
+              </span>
+            </div>
+
+            {calcSelected && calcBreakdown ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                {/* Controls */}
+                <div className="col-span-1 lg:col-span-7 space-y-4 text-xs min-w-0">
+                  <div>
+                    <label
+                      htmlFor="admin-pricing-calculator-service"
+                      className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-2"
+                    >
+                      <span className="w-5 h-5 rounded-md bg-[#331638] text-white inline-flex items-center justify-center text-[10px]">1</span>
+                      Select Service
+                    </label>
+                    <div className="relative">
+                      <select
+                        id="admin-pricing-calculator-service"
+                        value={calcSelected.idx}
+                        onChange={(e) => setCalcTierIdx(Number(e.target.value))}
+                        className="w-full appearance-none px-4 py-3 pr-11 rounded-2xl border bg-white text-[#1B0B1E] border-[#DCC9E4] hover:border-[#331638]/55 focus:border-[#331638] focus:ring-4 focus:ring-[#331638]/15 shadow-sm outline-none transition-all text-sm font-bold cursor-pointer truncate"
+                      >
+                        {calcTiers.map((entry) => (
+                          <option key={entry.idx} value={entry.idx}>
+                            {entry.offer.valid
+                              ? `${entry.tier.name || `Tier ${entry.idx + 1}`} — ${formatRate(entry.offer.effectiveRate || 0)} / image (${entry.offer.badgeText}, was ${formatRate(entry.offer.baseRate || 0)})`
+                              : `${entry.tier.name || `Tier ${entry.idx + 1}`} — ${formatRate(entry.offer.baseRate || 0)} / image`}
+                          </option>
+                        ))}
+                      </select>
+                      <i className="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#331638] text-xs" />
+                    </div>
+                    {calcSelected.offer.enabled && !calcSelected.offer.valid && (
+                      <p className="mt-2 mb-0 text-[11.5px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                        <i className="fa-solid fa-triangle-exclamation mr-1.5"></i>
+                        Offer for this service is invalid ({calcSelected.offer.error}) — excluded
+                        from this calculation until fixed. Base price is used.
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-2">
+                      <span className="w-5 h-5 rounded-md bg-[#331638] text-white inline-flex items-center justify-center text-[10px]">2</span>
+                      Monthly Volume
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {VOLUME_PRESETS.map((vol) => {
+                        const active = calcVolume === vol.count;
+                        return (
+                          <button
+                            key={vol.count}
+                            type="button"
+                            onClick={() => setCalcVolume(vol.count)}
+                            aria-pressed={active}
+                            className={`px-2.5 py-3 rounded-2xl border text-center transition-all cursor-pointer ${
+                              active
+                                ? "bg-[#331638] text-white border-[#331638] shadow-md shadow-[#331638]/25"
+                                : "bg-white text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/50"
+                            }`}
+                          >
+                            <div className="font-mono text-[13px] font-extrabold">{vol.label}</div>
+                            <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${active ? "text-emerald-300" : "text-emerald-700"}`}>
+                              {vol.discount > 0 ? `Save ${Math.round(vol.discount * 100)}%` : "Standard rate"}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-2">
+                      <span className="w-5 h-5 rounded-md bg-[#331638] text-white inline-flex items-center justify-center text-[10px]">3</span>
+                      Delivery Speed
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCalcRush(false)}
+                        aria-pressed={!calcRush}
+                        className={`px-3 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                          !calcRush
+                            ? "bg-[#331638] text-white border-[#331638] shadow-md shadow-[#331638]/25"
+                            : "bg-white text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/50"
+                        }`}
+                      >
+                        <div className="font-mono text-[13px] font-extrabold">
+                          <i className="fa-regular fa-clock mr-2"></i>24h Standard
+                        </div>
+                        <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${!calcRush ? "text-[#E9D5FF]" : "text-[#5C4D61]"}`}>
+                          Included in base rate
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCalcRush(true)}
+                        aria-pressed={calcRush}
+                        className={`px-3 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                          calcRush
+                            ? "bg-[#331638] text-white border-[#331638] shadow-md shadow-[#331638]/25"
+                            : "bg-white text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/50"
+                        }`}
+                      >
+                        <div className="font-mono text-[13px] font-extrabold">
+                          <i className={`fa-solid fa-bolt mr-2 ${calcRush ? "text-amber-300" : "text-amber-500"}`}></i>12h Express
+                        </div>
+                        <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${calcRush ? "text-[#E9D5FF]" : "text-[#5C4D61]"}`}>
+                          +20% rush fee
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Breakdown */}
+                <div className="col-span-1 lg:col-span-5 bg-white border border-[#E2D6E7] rounded-3xl p-[20px] shadow-sm min-w-0">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#EFE7F2]">
+                    <span className="font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#331638]">
+                      Calculation Breakdown
+                    </span>
+                    <span className="font-mono text-[10px] font-extrabold px-2 py-1 rounded-md bg-[#F7F1F8] border border-[#E2D6E7] text-[#331638] truncate max-w-[55%]">
+                      {calcSelected.tier.name || `Tier ${calcSelected.idx + 1}`}
+                    </span>
+                  </div>
+                  <dl className="mt-3 space-y-2.5 text-[13px]">
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-[#5C4D61] font-medium">
+                        Base Total
+                        <span className="block text-[11px] text-slate-400">
+                          {formatRate(calcBreakdown.baseRate)} × {calcBreakdown.volumeCount.toLocaleString()} images
+                        </span>
+                      </dt>
+                      <dd className="font-bold text-[#1B0B1E] tabular-nums whitespace-nowrap shrink-0 mb-0">{formatMoney(calcBreakdown.baseTotal)}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className={`font-semibold ${calcBreakdown.offerValid ? "text-emerald-700" : "text-[#5C4D61]"}`}>
+                        Offer Discount
+                        {calcSelected.offer.label ? ` (${calcSelected.offer.label})` : ""}
+                        <span className={`block text-[11px] font-medium ${calcBreakdown.offerValid ? "text-emerald-600" : "text-slate-400"}`}>
+                          {calcBreakdown.offerValid
+                            ? `${calcSelected.offer.badgeText} · −${formatRate(calcBreakdown.offerDiscountPerImage)} / image`
+                            : calcSelected.offer.enabled
+                              ? "Invalid offer — excluded"
+                              : "No offer on this service"}
+                        </span>
+                      </dt>
+                      <dd className={`font-bold tabular-nums whitespace-nowrap shrink-0 mb-0 ${calcBreakdown.offerValid ? "text-emerald-700" : "text-slate-400"}`}>
+                        −{formatMoney(calcBreakdown.offerDiscountTotal)}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-[#5C4D61] font-medium">
+                        Subtotal after Offer
+                        <span className="block text-[11px] text-slate-400">
+                          {formatRate(calcBreakdown.rateAfterOffer)} / image
+                        </span>
+                      </dt>
+                      <dd className="font-bold text-[#1B0B1E] tabular-nums whitespace-nowrap shrink-0 mb-0">{formatMoney(calcBreakdown.subtotalAfterOffer)}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className={`font-semibold ${calcBreakdown.volumeDiscountRate > 0 ? "text-emerald-700" : "text-[#5C4D61]"}`}>
+                        Volume Discount ({Math.round(calcBreakdown.volumeDiscountRate * 100)}%)
+                      </dt>
+                      <dd className={`font-bold tabular-nums whitespace-nowrap shrink-0 mb-0 ${calcBreakdown.volumeDiscountRate > 0 ? "text-emerald-700" : "text-slate-400"}`}>
+                        −{formatMoney(calcBreakdown.volumeDiscountTotal)}
+                      </dd>
+                    </div>
+                    {calcRush && (
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-amber-700 font-semibold">Rush Fee (12h Express +20%)</dt>
+                        <dd className="font-bold text-amber-700 tabular-nums whitespace-nowrap shrink-0 mb-0">+{formatMoney(calcBreakdown.rushFee)}</dd>
+                      </div>
+                    )}
+                    <div className="border-t border-[#E2D6E7] pt-3 flex items-center justify-between gap-3">
+                      <dt className="font-extrabold text-[#1B0B1E]">
+                        Final Total / month
+                        <span className="block text-[11px] font-semibold text-[#5C4D61]">
+                          Effective rate ${calcBreakdown.unitRate.toFixed(2)} / image
+                        </span>
+                      </dt>
+                      <dd className="font-display text-[22px] leading-none font-extrabold text-[#331638] tabular-nums whitespace-nowrap shrink-0 mb-0">
+                        {formatMoney(calcBreakdown.finalTotal)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="text-[11px] text-slate-500 mt-3 mb-0">
+                    Same calculation customers see in Calculate Your Studio Savings.
+                    Save Pricing to publish these prices/offers live.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs font-semibold text-slate-500 mb-0">
+                Add a tier with a numeric price label (e.g. “From $12.00 / image”) to preview the calculation.
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {tiers.map((t, idx) => (
               <div key={idx} className="p-5 border border-slate-200 rounded-2xl bg-slate-50/70 hover:border-[#331638]/40 hover:bg-slate-50 transition-all space-y-3.5 shadow-sm text-xs">
@@ -524,6 +766,13 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                     )}
                   </label>
 
+                  {!Boolean(t.offerEnabled) && resolveOffer(t).baseRate !== null && (
+                    <p className="text-[11px] font-semibold text-slate-500 mb-0 tabular-nums">
+                      Final Price: {formatRate(resolveOffer(t).baseRate || 0)} / image
+                      <span className="font-medium text-slate-400"> (no discount)</span>
+                    </p>
+                  )}
+
                   {Boolean(t.offerEnabled) && (
                     <>
                       <div className="grid grid-cols-2 gap-3">
@@ -576,14 +825,30 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                           {validateOffer(t)}
                         </p>
                       ) : (
-                        <p className="text-[11px] font-semibold text-emerald-700 mb-0">
-                          Preview:{" "}
-                          <span className="line-through text-slate-400">
-                            {formatRate(resolveOffer(t).baseRate || 0)}
-                          </span>{" "}
-                          → {formatRate(resolveOffer(t).effectiveRate || 0)} / image
-                          {t.offerLabel ? ` (${t.offerLabel})` : ""}
-                        </p>
+                        <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 px-3 py-2 space-y-1 text-[11.5px] tabular-nums">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-slate-600">Base Price</span>
+                            <span className="font-bold text-slate-800">
+                              {formatRate(resolveOffer(t).baseRate || 0)} / image
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-emerald-700">
+                              Discount ({resolveOffer(t).badgeText})
+                            </span>
+                            <span className="font-bold text-emerald-700">
+                              −{formatRate((resolveOffer(t).baseRate || 0) - (resolveOffer(t).effectiveRate || 0))} / image
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between border-t border-emerald-100 pt-1">
+                            <span className="font-extrabold text-slate-900">
+                              Final Price{t.offerLabel ? ` (${t.offerLabel})` : ""}
+                            </span>
+                            <span className="font-extrabold text-[#331638]">
+                              {formatRate(resolveOffer(t).effectiveRate || 0)} / image
+                            </span>
+                          </div>
+                        </div>
                       )}
                     </>
                   )}
