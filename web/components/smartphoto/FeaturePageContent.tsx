@@ -485,6 +485,7 @@ export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => 
               <PricingShowcase
                 tiers={resolvedPricingTiers}
                 matrixConfig={pricingTiersObj?.matrixConfig}
+                calculatorSettings={pricingTiersObj?.calculatorSettings}
               />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

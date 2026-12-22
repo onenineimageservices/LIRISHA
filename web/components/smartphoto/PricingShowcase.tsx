@@ -5,11 +5,12 @@ import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
 import { useShowPricing } from "@/context/GeoPricingContext";
 import {
-  VOLUME_PRESETS,
   calculatePricingBreakdown,
   formatMoney,
   formatRate,
+  resolveCalculatorSettings,
   resolveOffer,
+  type CalculatorSettings,
   type OfferType,
 } from "@/lib/pricingOffer";
 
@@ -65,9 +66,10 @@ export interface PricingMatrixConfig {
 export interface PricingShowcaseProps {
   tiers?: PricingTier[] | null;
   matrixConfig?: PricingMatrixConfig | null;
+  calculatorSettings?: CalculatorSettings | any;
 }
 
-export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixConfig }) => {
+export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixConfig, calculatorSettings }) => {
   const showPricing = useShowPricing();
   // Fail closed: pricing is CMS-owned. With no valid CMS tiers we render
   // nothing (no invented rates, and no estimator quoting invented rates).
@@ -115,18 +117,30 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
       },
     ];
   });
+  // Fully admin-editable calculator settings (volume options + discounts,
+  // delivery options + fees, defaults, savings %). Legacy records with
+  // no settings resolve to the previous defaults exactly.
+  const calcSettings = resolveCalculatorSettings(calculatorSettings);
   const [selectedDiscipline, setSelectedDiscipline] = useState(1);
-  const [selectedVolume, setSelectedVolume] = useState(VOLUME_PRESETS[1].count);
-  const [rushDelivery, setRushDelivery] = useState(false);
+  const [selectedVolumeId, setSelectedVolumeId] = useState<string | null>(null);
+  const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(null);
 
   const selectedDisciplineIdx = calculatorTiers[selectedDiscipline]
     ? selectedDiscipline
     : 0;
   const discObj = calculatorTiers[selectedDisciplineIdx];
-  const volObj = VOLUME_PRESETS.find((v) => v.count === selectedVolume) || VOLUME_PRESETS[1];
+  const volObj =
+    calcSettings.volumeOptions.find((v) => v.id === selectedVolumeId) ||
+    calcSettings.volumeOptions.find((v) => v.id === calcSettings.defaultVolumeId) ||
+    calcSettings.volumeOptions[0];
+  const deliveryObj =
+    calcSettings.deliveryOptions.find((d) => d.id === selectedDeliveryId) ||
+    calcSettings.deliveryOptions.find((d) => d.id === calcSettings.defaultDeliveryId) ||
+    calcSettings.deliveryOptions[0];
+  const rushDelivery = deliveryObj.feePercent > 0;
 
   const breakdown = discObj
-    ? calculatePricingBreakdown(discObj.offer, volObj, rushDelivery)
+    ? calculatePricingBreakdown(discObj.offer, volObj, deliveryObj, calcSettings.savingsPercent)
     : null;
   const unitRate = breakdown?.unitRate ?? 0;
   const monthlyTotal = breakdown?.finalTotal ?? 0;
@@ -334,14 +348,14 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
                 <span className="w-5 h-5 rounded-md bg-[#331638] text-white inline-flex items-center justify-center text-[10px]">2</span>
                 Monthly Volume
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {VOLUME_PRESETS.map((vol) => {
-                  const active = selectedVolume === vol.count;
+              <div className={`grid grid-cols-2 gap-2 ${calcSettings.volumeOptions.length === 3 ? "sm:grid-cols-3" : calcSettings.volumeOptions.length > 4 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+                {calcSettings.volumeOptions.map((vol) => {
+                  const active = volObj.id === vol.id;
                   return (
                     <button
-                      key={vol.count}
+                      key={vol.id}
                       type="button"
-                      onClick={() => setSelectedVolume(vol.count)}
+                      onClick={() => setSelectedVolumeId(vol.id)}
                       aria-pressed={active}
                       className={`px-2.5 py-3 rounded-2xl border text-center transition-all cursor-pointer ${
                         active
@@ -351,7 +365,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
                     >
                       <div className="font-mono text-[13px] font-extrabold">{vol.label}</div>
                       <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${active ? "text-emerald-300" : "text-emerald-700"}`}>
-                        {vol.discount > 0 ? `Save ${Math.round(vol.discount * 100)}%` : "Standard rate"}
+                        {vol.discountPercent > 0 ? `Save ${vol.discountPercent}%` : "Standard rate"}
                       </div>
                     </button>
                   );
@@ -365,43 +379,31 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
                 <span className="w-5 h-5 rounded-md bg-[#331638] text-white inline-flex items-center justify-center text-[10px]">3</span>
                 Delivery Speed
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRushDelivery(false)}
-                  aria-pressed={!rushDelivery}
-                  className={`px-3 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                    !rushDelivery
-                      ? "bg-[#331638] text-white border-[#331638] shadow-md shadow-[#331638]/25"
-                      : "bg-white text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/50"
-                  }`}
-                >
-                  <div className="font-mono text-[13px] font-extrabold flex items-center gap-2">
-                    <i className={`fa-regular fa-clock ${!rushDelivery ? "text-[#E9D5FF]" : "text-[#331638]"}`} />
-                    24h Standard
-                  </div>
-                  <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${!rushDelivery ? "text-[#E9D5FF]" : "text-[#5C4D61]"}`}>
-                    Included in base rate
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRushDelivery(true)}
-                  aria-pressed={rushDelivery}
-                  className={`px-3 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                    rushDelivery
-                      ? "bg-[#331638] text-white border-[#331638] shadow-md shadow-[#331638]/25"
-                      : "bg-white text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/50"
-                  }`}
-                >
-                  <div className="font-mono text-[13px] font-extrabold flex items-center gap-2">
-                    <i className={`fa-solid fa-bolt ${rushDelivery ? "text-amber-300" : "text-amber-500"}`} />
-                    12h Express
-                  </div>
-                  <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${rushDelivery ? "text-[#E9D5FF]" : "text-[#5C4D61]"}`}>
-                    +20% rush fee
-                  </div>
-                </button>
+              <div className={`grid gap-2 ${calcSettings.deliveryOptions.length === 1 ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
+                {calcSettings.deliveryOptions.map((delivery) => {
+                  const active = deliveryObj.id === delivery.id;
+                  return (
+                    <button
+                      key={delivery.id}
+                      type="button"
+                      onClick={() => setSelectedDeliveryId(delivery.id)}
+                      aria-pressed={active}
+                      className={`px-3 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                        active
+                          ? "bg-[#331638] text-white border-[#331638] shadow-md shadow-[#331638]/25"
+                          : "bg-white text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/50"
+                      }`}
+                    >
+                      <div className="font-mono text-[13px] font-extrabold flex items-center gap-2">
+                        <i className={`${delivery.feePercent > 0 ? "fa-solid fa-bolt" : "fa-regular fa-clock"} ${active ? (delivery.feePercent > 0 ? "text-amber-300" : "text-[#E9D5FF]") : delivery.feePercent > 0 ? "text-amber-500" : "text-[#331638]"}`} />
+                        {delivery.name}
+                      </div>
+                      <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${active ? "text-[#E9D5FF]" : "text-[#5C4D61]"}`}>
+                        {delivery.note || (delivery.feePercent > 0 ? `+${delivery.feePercent}% fee` : "Included in base rate")}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -413,7 +415,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
                 Your Estimated Quote
               </span>
               <span className="font-mono text-[10px] font-extrabold px-2 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700">
-                {volObj.discount > 0 ? `${Math.round(volObj.discount * 100)}% VOLUME DISCOUNT` : "BASE RATE"}
+                {volObj.discountPercent > 0 ? `${volObj.discountPercent}% VOLUME DISCOUNT` : "BASE RATE"}
               </span>
             </div>
 
@@ -424,7 +426,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[#5C4D61] font-medium">Delivery</dt>
-                <dd className="font-bold text-[#1B0B1E] mb-0">{rushDelivery ? "12h Express (+20%)" : "24h Standard"}</dd>
+                <dd className="font-bold text-[#1B0B1E] mb-0">{deliveryObj.feePercent > 0 ? `${deliveryObj.name} (+${deliveryObj.feePercent}%)` : deliveryObj.name}</dd>
               </div>
               {breakdown && (
                 <>
@@ -457,14 +459,14 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
                   {breakdown.volumeDiscountRate > 0 && (
                     <div className="flex items-center justify-between gap-3">
                       <dt className="text-emerald-700 font-semibold">
-                        Volume Discount ({Math.round(breakdown.volumeDiscountRate * 100)}%)
+                        Volume Discount ({volObj.discountPercent}%)
                       </dt>
                       <dd className="font-bold text-emerald-700 tabular-nums whitespace-nowrap shrink-0 mb-0">−{formatMoney(breakdown.volumeDiscountTotal)}</dd>
                     </div>
                   )}
                   {rushDelivery && (
                     <div className="flex items-center justify-between gap-3">
-                      <dt className="text-amber-700 font-semibold">Rush Fee (12h Express +20%)</dt>
+                      <dt className="text-amber-700 font-semibold">Delivery Fee ({deliveryObj.name} +{deliveryObj.feePercent}%)</dt>
                       <dd className="font-bold text-amber-700 tabular-nums whitespace-nowrap shrink-0 mb-0">+{formatMoney(breakdown.rushFee)}</dd>
                     </div>
                   )}
@@ -496,6 +498,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
               </div>
             </div>
 
+            {calcSettings.savingsPercent > 0 && (
             <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 mt-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-emerald-800">
                 <i className="fa-solid fa-piggy-bank mr-1.5" />
@@ -505,6 +508,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
                 ~${estimatedSavings.toLocaleString()} / mo
               </span>
             </div>
+            )}
 
             <div className="mt-auto pt-6 space-y-3">
               <Link

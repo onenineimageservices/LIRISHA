@@ -6,12 +6,15 @@ import { PageContent } from "@/types/content";
 import { IconPicker } from "@/components/admin/IconPicker";
 import type { PricingMatrixConfig } from "@/components/smartphoto/PricingShowcase";
 import {
-  VOLUME_PRESETS,
   calculatePricingBreakdown,
+  calculatorSettingsForEditor,
   formatMoney,
   formatRate,
+  resolveCalculatorSettings,
   resolveOffer,
+  validateCalculatorSettings,
   validateOffer,
+  type CalculatorSettings,
 } from "@/lib/pricingOffer";
 
 interface PricingPageEditorProps {
@@ -91,12 +94,34 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
     tiersSection?.matrixConfig || {}
   );
 
+  // Fully editable calculator settings: volume options + discounts,
+  // delivery options + fees, defaults and savings %. Stored in the
+  // pricing CMS section as calculatorSettings; legacy records resolve
+  // to the previous defaults. Admin preview uses UNSAVED settings +
+  // tier edits live; public calculator uses the saved settings.
+  const [calcSettings, setCalcSettings] = useState<CalculatorSettings>(() =>
+    calculatorSettingsForEditor(tiersSection?.calculatorSettings)
+  );
+  const calcSettingsError = validateCalculatorSettings(calcSettings);
+  const resolvedCalcSettings = resolveCalculatorSettings(calcSettings);
+  const updateCalcSettings = (patch: Partial<CalculatorSettings>) =>
+    setCalcSettings((prev) => ({ ...prev, ...patch }));
+  const moveListItem = <T,>(list: T[], idx: number, direction: -1 | 1): T[] => {
+    const target = idx + direction;
+    if (target < 0 || target >= list.length) return list;
+    const updated = [...list];
+    [updated[idx], updated[target]] = [updated[target], updated[idx]];
+    return updated;
+  };
+  const newOptionId = (prefix: string) =>
+    `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
   // Pricing Calculator Preview: uses the CURRENT (unsaved) tier edits,
   // so changing a price or offer below updates the calculation at once,
   // before Save. Same shared math as the public calculator.
   const [calcTierIdx, setCalcTierIdx] = useState<number | null>(null);
-  const [calcVolume, setCalcVolume] = useState(VOLUME_PRESETS[1].count);
-  const [calcRush, setCalcRush] = useState(false);
+  const [calcVolumeId, setCalcVolumeId] = useState<string | null>(null);
+  const [calcDeliveryId, setCalcDeliveryId] = useState<string | null>(null);
   const calcTiers = tiers
     .map((tier, idx) => ({ tier, idx, offer: resolveOffer(tier) }))
     .filter((entry) => entry.offer.baseRate !== null);
@@ -105,9 +130,25 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
     calcTiers.find((entry) => entry.offer.valid) ||
     calcTiers[Math.min(1, calcTiers.length - 1)];
   const calcVolObj =
-    VOLUME_PRESETS.find((v) => v.count === calcVolume) || VOLUME_PRESETS[1];
+    resolvedCalcSettings.volumeOptions.find((v) => v.id === calcVolumeId) ||
+    resolvedCalcSettings.volumeOptions.find(
+      (v) => v.id === resolvedCalcSettings.defaultVolumeId
+    ) ||
+    resolvedCalcSettings.volumeOptions[0];
+  const calcDeliveryObj =
+    resolvedCalcSettings.deliveryOptions.find((d) => d.id === calcDeliveryId) ||
+    resolvedCalcSettings.deliveryOptions.find(
+      (d) => d.id === resolvedCalcSettings.defaultDeliveryId
+    ) ||
+    resolvedCalcSettings.deliveryOptions[0];
+  const calcRush = calcDeliveryObj.feePercent > 0;
   const calcBreakdown = calcSelected
-    ? calculatePricingBreakdown(calcSelected.offer, calcVolObj, calcRush)
+    ? calculatePricingBreakdown(
+        calcSelected.offer,
+        calcVolObj,
+        calcDeliveryObj,
+        resolvedCalcSettings.savingsPercent
+      )
     : null;
 
   const ctaSection = page?.sections?.find((s: any) => s.type === "cta");
@@ -141,6 +182,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
       const sec = page.sections?.find((s: any) => s.type === "pricing_tiers");
       if (sec?.tiers) setTiers(sec.tiers);
       if (sec?.matrixConfig) setMatrixConfig(sec.matrixConfig);
+      if (sec) setCalcSettings(calculatorSettingsForEditor(sec.calculatorSettings));
 
       const cSec = page.sections?.find((s: any) => s.type === "cta");
       if (cSec) {
@@ -173,6 +215,12 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
         return;
       }
     }
+    const settingsError = validateCalculatorSettings(calcSettings);
+    if (settingsError) {
+      showToast(`Calculator Settings: ${settingsError}`, "error");
+      setActiveTab("tiers");
+      return;
+    }
     setSaving(true);
     try {
       const payload: PageContent = {
@@ -192,6 +240,23 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
             type: "pricing_tiers",
             tiers: withExplicitFeatured(tiers),
             matrixConfig: matrixConfig,
+            calculatorSettings: {
+              volumeOptions: calcSettings.volumeOptions.map((v) => ({
+                id: v.id,
+                count: Number(v.count),
+                discountPercent: Number(v.discountPercent),
+                labelSuffix: (v.labelSuffix || "").trim(),
+              })),
+              deliveryOptions: calcSettings.deliveryOptions.map((d) => ({
+                id: d.id,
+                name: d.name.trim(),
+                note: (d.note || "").trim(),
+                feePercent: Number(d.feePercent),
+              })),
+              defaultVolumeId: calcSettings.defaultVolumeId,
+              defaultDeliveryId: calcSettings.defaultDeliveryId,
+              savingsPercent: Number(calcSettings.savingsPercent),
+            },
           },
           {
             type: "cta",
@@ -396,6 +461,227 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
             </button>
           </div>
 
+
+          {/* Calculator Settings — fully editable, saved with pricing */}
+          <div className="rounded-3xl border border-[#E2D6E7] bg-white p-[16px] sm:p-[24px] shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1">
+              <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <span className="w-8 h-8 rounded-lg bg-[#F3E8F6] text-[#331638] flex items-center justify-center text-sm">
+                  <i className="fa-solid fa-sliders"></i>
+                </span>
+                Calculator Settings
+              </h4>
+              <span className="font-mono text-[10px] font-extrabold px-2.5 py-1 rounded-md bg-[#F7F1F8] border border-[#E2D6E7] text-[#331638] self-start">
+                FULLY EDITABLE · APPLIES TO LIVE CALCULATOR ON SAVE
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mb-4">
+              Change any volume (e.g. 250 → 300), volume discount, delivery fee or savings %.
+              Preview below updates live from these unsaved settings.
+            </p>
+            {calcSettingsError && (
+              <p className="mb-4 text-[11.5px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                <i className="fa-solid fa-triangle-exclamation mr-1.5"></i>
+                {calcSettingsError} Invalid options are excluded from the preview and Save is blocked until fixed.
+              </p>
+            )}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 text-xs">
+              {/* Volume options */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <h5 className="font-extrabold text-slate-900 mb-0">Monthly Volume Options</h5>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const counts = calcSettings.volumeOptions.map((v) => Number(v.count) || 0);
+                      const nextCount = Math.max(...counts, 0) + 500;
+                      updateCalcSettings({
+                        volumeOptions: [
+                          ...calcSettings.volumeOptions,
+                          {
+                            id: newOptionId("vol"),
+                            count: nextCount,
+                            discountPercent:
+                              calcSettings.volumeOptions[calcSettings.volumeOptions.length - 1]?.discountPercent ?? 0,
+                            labelSuffix: "",
+                          },
+                        ],
+                      });
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-white text-[#331638] border border-[#E5D4E8] hover:bg-[#EBD8F0] text-[11px] font-bold"
+                  >
+                    <i className="fa-solid fa-plus mr-1"></i> Add Volume
+                  </button>
+                </div>
+                {calcSettings.volumeOptions.map((vol, idx) => (
+                  <div key={vol.id} className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="block min-w-0">
+                        <span className="block font-bold text-slate-600 mb-1">Images / Month</span>
+                        <input
+                          type="text" inputMode="numeric" value={vol.count}
+                          aria-label={`Volume option ${idx + 1} images per month`}
+                          onChange={(e) => updateCalcSettings({ volumeOptions: calcSettings.volumeOptions.map((v, i) => i === idx ? { ...v, count: e.target.value as any } : v) })}
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-200 font-bold outline-none focus:border-[#331638]"
+                        />
+                      </label>
+                      <label className="block min-w-0">
+                        <span className="block font-bold text-slate-600 mb-1">Discount %</span>
+                        <input
+                          type="text" inputMode="decimal" value={vol.discountPercent}
+                          aria-label={`Volume option ${idx + 1} discount percent`}
+                          onChange={(e) => updateCalcSettings({ volumeOptions: calcSettings.volumeOptions.map((v, i) => i === idx ? { ...v, discountPercent: e.target.value as any } : v) })}
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-200 font-bold outline-none focus:border-[#331638]"
+                        />
+                      </label>
+                      <label className="block min-w-0">
+                        <span className="block font-bold text-slate-600 mb-1">Suffix</span>
+                        <input
+                          type="text" value={vol.labelSuffix || ""} placeholder="e.g. +"
+                          aria-label={`Volume option ${idx + 1} label suffix`}
+                          onChange={(e) => updateCalcSettings({ volumeOptions: calcSettings.volumeOptions.map((v, i) => i === idx ? { ...v, labelSuffix: e.target.value } : v) })}
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-200 font-bold outline-none focus:border-[#331638]"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="inline-flex items-center gap-1.5 font-bold text-slate-600 cursor-pointer">
+                        <input
+                          type="radio" name="calc-default-volume"
+                          checked={calcSettings.defaultVolumeId === vol.id}
+                          onChange={() => updateCalcSettings({ defaultVolumeId: vol.id })}
+                        />
+                        Default selected
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <button type="button" title="Move Up" aria-label={`Move volume option ${idx + 1} up`} disabled={idx === 0}
+                          onClick={() => updateCalcSettings({ volumeOptions: moveListItem(calcSettings.volumeOptions, idx, -1) })}
+                          className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center disabled:opacity-40">
+                          <i className="fa-solid fa-arrow-up"></i>
+                        </button>
+                        <button type="button" title="Move Down" aria-label={`Move volume option ${idx + 1} down`} disabled={idx === calcSettings.volumeOptions.length - 1}
+                          onClick={() => updateCalcSettings({ volumeOptions: moveListItem(calcSettings.volumeOptions, idx, 1) })}
+                          className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center disabled:opacity-40">
+                          <i className="fa-solid fa-arrow-down"></i>
+                        </button>
+                        <button type="button" title="Delete" aria-label={`Delete volume option ${idx + 1}`} disabled={calcSettings.volumeOptions.length <= 1}
+                          onClick={() => {
+                            const remaining = calcSettings.volumeOptions.filter((_, i) => i !== idx);
+                            updateCalcSettings({
+                              volumeOptions: remaining,
+                              defaultVolumeId: calcSettings.defaultVolumeId === vol.id ? remaining[0].id : calcSettings.defaultVolumeId,
+                            });
+                          }}
+                          className="w-7 h-7 rounded-lg bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 flex items-center justify-center disabled:opacity-40">
+                          <i className="fa-solid fa-trash"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Delivery options */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <h5 className="font-extrabold text-slate-900 mb-0">Delivery Options</h5>
+                  <button
+                    type="button"
+                    onClick={() => updateCalcSettings({
+                      deliveryOptions: [
+                        ...calcSettings.deliveryOptions,
+                        { id: newOptionId("delivery"), name: "New Delivery", note: "", feePercent: 0 },
+                      ],
+                    })}
+                    className="px-3 py-1.5 rounded-lg bg-white text-[#331638] border border-[#E5D4E8] hover:bg-[#EBD8F0] text-[11px] font-bold"
+                  >
+                    <i className="fa-solid fa-plus mr-1"></i> Add Delivery
+                  </button>
+                </div>
+                {calcSettings.deliveryOptions.map((delivery, idx) => (
+                  <div key={delivery.id} className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <label className="block min-w-0">
+                        <span className="block font-bold text-slate-600 mb-1">Name</span>
+                        <input
+                          type="text" value={delivery.name}
+                          aria-label={`Delivery option ${idx + 1} name`}
+                          onChange={(e) => updateCalcSettings({ deliveryOptions: calcSettings.deliveryOptions.map((d, i) => i === idx ? { ...d, name: e.target.value } : d) })}
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-200 font-bold outline-none focus:border-[#331638]"
+                        />
+                      </label>
+                      <label className="block min-w-0">
+                        <span className="block font-bold text-slate-600 mb-1">Note</span>
+                        <input
+                          type="text" value={delivery.note || ""} placeholder="e.g. +20% rush fee"
+                          aria-label={`Delivery option ${idx + 1} note`}
+                          onChange={(e) => updateCalcSettings({ deliveryOptions: calcSettings.deliveryOptions.map((d, i) => i === idx ? { ...d, note: e.target.value } : d) })}
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-200 font-bold outline-none focus:border-[#331638]"
+                        />
+                      </label>
+                      <label className="block min-w-0">
+                        <span className="block font-bold text-slate-600 mb-1">Fee %</span>
+                        <input
+                          type="text" inputMode="decimal" value={delivery.feePercent}
+                          aria-label={`Delivery option ${idx + 1} fee percent`}
+                          onChange={(e) => updateCalcSettings({ deliveryOptions: calcSettings.deliveryOptions.map((d, i) => i === idx ? { ...d, feePercent: e.target.value as any } : d) })}
+                          className="w-full px-2.5 py-2 rounded-lg border border-slate-200 font-bold outline-none focus:border-[#331638]"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="inline-flex items-center gap-1.5 font-bold text-slate-600 cursor-pointer">
+                        <input
+                          type="radio" name="calc-default-delivery"
+                          checked={calcSettings.defaultDeliveryId === delivery.id}
+                          onChange={() => updateCalcSettings({ defaultDeliveryId: delivery.id })}
+                        />
+                        Default selected
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <button type="button" title="Move Up" aria-label={`Move delivery option ${idx + 1} up`} disabled={idx === 0}
+                          onClick={() => updateCalcSettings({ deliveryOptions: moveListItem(calcSettings.deliveryOptions, idx, -1) })}
+                          className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center disabled:opacity-40">
+                          <i className="fa-solid fa-arrow-up"></i>
+                        </button>
+                        <button type="button" title="Move Down" aria-label={`Move delivery option ${idx + 1} down`} disabled={idx === calcSettings.deliveryOptions.length - 1}
+                          onClick={() => updateCalcSettings({ deliveryOptions: moveListItem(calcSettings.deliveryOptions, idx, 1) })}
+                          className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center disabled:opacity-40">
+                          <i className="fa-solid fa-arrow-down"></i>
+                        </button>
+                        <button type="button" title="Delete" aria-label={`Delete delivery option ${idx + 1}`} disabled={calcSettings.deliveryOptions.length <= 1}
+                          onClick={() => {
+                            const remaining = calcSettings.deliveryOptions.filter((_, i) => i !== idx);
+                            updateCalcSettings({
+                              deliveryOptions: remaining,
+                              defaultDeliveryId: calcSettings.defaultDeliveryId === delivery.id ? remaining[0].id : calcSettings.defaultDeliveryId,
+                            });
+                          }}
+                          className="w-7 h-7 rounded-lg bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 flex items-center justify-center disabled:opacity-40">
+                          <i className="fa-solid fa-trash"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <label className="block min-w-0 sm:w-44">
+                    <span className="block font-bold text-slate-600 mb-1">Savings vs In-House %</span>
+                    <input
+                      type="text" inputMode="decimal" value={calcSettings.savingsPercent}
+                      aria-label="Savings versus in-house percent"
+                      onChange={(e) => updateCalcSettings({ savingsPercent: e.target.value as any })}
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-200 font-bold outline-none focus:border-[#331638]"
+                    />
+                  </label>
+                  <p className="text-[11px] text-slate-500 mb-0">
+                    Estimated savings shown as this % of the final monthly total. Set 0 to hide the savings strip.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* Pricing Calculator Preview — live from unsaved edits above/below */}
           <div className="rounded-3xl border border-[#E2D6E7] bg-gradient-to-br from-[#FBF7FC] via-white to-[#F3EAF6] p-[16px] sm:p-[24px] shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
@@ -459,14 +745,14 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                       <span className="w-5 h-5 rounded-md bg-[#331638] text-white inline-flex items-center justify-center text-[10px]">2</span>
                       Monthly Volume
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {VOLUME_PRESETS.map((vol) => {
-                        const active = calcVolume === vol.count;
+                    <div className={`grid grid-cols-2 gap-2 ${resolvedCalcSettings.volumeOptions.length === 3 ? "sm:grid-cols-3" : resolvedCalcSettings.volumeOptions.length > 4 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+                      {resolvedCalcSettings.volumeOptions.map((vol) => {
+                        const active = calcVolObj.id === vol.id;
                         return (
                           <button
-                            key={vol.count}
+                            key={vol.id}
                             type="button"
-                            onClick={() => setCalcVolume(vol.count)}
+                            onClick={() => setCalcVolumeId(vol.id)}
                             aria-pressed={active}
                             className={`px-2.5 py-3 rounded-2xl border text-center transition-all cursor-pointer ${
                               active
@@ -476,7 +762,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                           >
                             <div className="font-mono text-[13px] font-extrabold">{vol.label}</div>
                             <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${active ? "text-emerald-300" : "text-emerald-700"}`}>
-                              {vol.discount > 0 ? `Save ${Math.round(vol.discount * 100)}%` : "Standard rate"}
+                              {vol.discountPercent > 0 ? `Save ${vol.discountPercent}%` : "Standard rate"}
                             </div>
                           </button>
                         );
@@ -489,41 +775,31 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                       <span className="w-5 h-5 rounded-md bg-[#331638] text-white inline-flex items-center justify-center text-[10px]">3</span>
                       Delivery Speed
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setCalcRush(false)}
-                        aria-pressed={!calcRush}
-                        className={`px-3 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                          !calcRush
-                            ? "bg-[#331638] text-white border-[#331638] shadow-md shadow-[#331638]/25"
-                            : "bg-white text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/50"
-                        }`}
-                      >
-                        <div className="font-mono text-[13px] font-extrabold">
-                          <i className="fa-regular fa-clock mr-2"></i>24h Standard
-                        </div>
-                        <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${!calcRush ? "text-[#E9D5FF]" : "text-[#5C4D61]"}`}>
-                          Included in base rate
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCalcRush(true)}
-                        aria-pressed={calcRush}
-                        className={`px-3 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                          calcRush
-                            ? "bg-[#331638] text-white border-[#331638] shadow-md shadow-[#331638]/25"
-                            : "bg-white text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/50"
-                        }`}
-                      >
-                        <div className="font-mono text-[13px] font-extrabold">
-                          <i className={`fa-solid fa-bolt mr-2 ${calcRush ? "text-amber-300" : "text-amber-500"}`}></i>12h Express
-                        </div>
-                        <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${calcRush ? "text-[#E9D5FF]" : "text-[#5C4D61]"}`}>
-                          +20% rush fee
-                        </div>
-                      </button>
+                    <div className={`grid gap-2 ${resolvedCalcSettings.deliveryOptions.length === 1 ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
+                      {resolvedCalcSettings.deliveryOptions.map((delivery) => {
+                        const active = calcDeliveryObj.id === delivery.id;
+                        return (
+                          <button
+                            key={delivery.id}
+                            type="button"
+                            onClick={() => setCalcDeliveryId(delivery.id)}
+                            aria-pressed={active}
+                            className={`px-3 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                              active
+                                ? "bg-[#331638] text-white border-[#331638] shadow-md shadow-[#331638]/25"
+                                : "bg-white text-[#1B0B1E] border-[#E2DAE6] hover:border-[#331638]/50"
+                            }`}
+                          >
+                            <div className="font-mono text-[13px] font-extrabold">
+                              <i className={`${delivery.feePercent > 0 ? "fa-solid fa-bolt" : "fa-regular fa-clock"} mr-2 ${active && delivery.feePercent > 0 ? "text-amber-300" : delivery.feePercent > 0 ? "text-amber-500" : ""}`}></i>
+                              {delivery.name}
+                            </div>
+                            <div className={`font-mono text-[9.5px] mt-0.5 font-bold ${active ? "text-[#E9D5FF]" : "text-[#5C4D61]"}`}>
+                              {delivery.note || (delivery.feePercent > 0 ? `+${delivery.feePercent}% fee` : "Included in base rate")}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -575,7 +851,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                     </div>
                     <div className="flex items-center justify-between gap-3">
                       <dt className={`font-semibold ${calcBreakdown.volumeDiscountRate > 0 ? "text-emerald-700" : "text-[#5C4D61]"}`}>
-                        Volume Discount ({Math.round(calcBreakdown.volumeDiscountRate * 100)}%)
+                        Volume Discount ({calcVolObj.discountPercent}%)
                       </dt>
                       <dd className={`font-bold tabular-nums whitespace-nowrap shrink-0 mb-0 ${calcBreakdown.volumeDiscountRate > 0 ? "text-emerald-700" : "text-slate-400"}`}>
                         −{formatMoney(calcBreakdown.volumeDiscountTotal)}
@@ -583,7 +859,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                     </div>
                     {calcRush && (
                       <div className="flex items-center justify-between gap-3">
-                        <dt className="text-amber-700 font-semibold">Rush Fee (12h Express +20%)</dt>
+                        <dt className="text-amber-700 font-semibold">Delivery Fee ({calcDeliveryObj.name} +{calcDeliveryObj.feePercent}%)</dt>
                         <dd className="font-bold text-amber-700 tabular-nums whitespace-nowrap shrink-0 mb-0">+{formatMoney(calcBreakdown.rushFee)}</dd>
                       </div>
                     )}
