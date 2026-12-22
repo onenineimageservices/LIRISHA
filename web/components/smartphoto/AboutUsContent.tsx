@@ -7,12 +7,15 @@ import { PageContent } from "@/types/content";
 import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
+import { useShowPricing } from "@/context/GeoPricingContext";
+import { filterPricingLinks } from "@/lib/geoPricing";
 
 interface AboutUsContentProps {
   initialPage?: PageContent | null;
 }
 
 export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = null }) => {
+  const showPricing = useShowPricing();
   const [pageData, setPageData] = useState<PageContent | null>(initialPage);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
@@ -177,10 +180,12 @@ export const AboutUsContent: React.FC<AboutUsContentProps> = ({ initialPage = nu
   const processSubtitle =
     processSection?.subtitle ||
     "Every engagement is backed by enterprise data security, calibrated QA, and transparent rates.";
-  const processCards =
+  const processCards = filterPricingLinks(
     processSection?.items && processSection.items.length > 0
       ? processSection.items
-      : defaultProcessCards;
+      : defaultProcessCards,
+    showPricing
+  );
 
   // 7. Outsource CTA Content
   const ctaSection = pageData?.sections?.find((s: any) => s.type === "cta");

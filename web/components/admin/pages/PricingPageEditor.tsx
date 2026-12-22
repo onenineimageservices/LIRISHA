@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageContent } from "@/types/content";
 import { IconPicker } from "@/components/admin/IconPicker";
 import type { PricingMatrixConfig } from "@/components/smartphoto/PricingShowcase";
+import { formatRate, resolveOffer, validateOffer } from "@/lib/pricingOffer";
 
 interface PricingPageEditorProps {
   page?: PageContent;
@@ -126,8 +127,26 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
     }
   }, [page]);
 
+  const updateTier = (idx: number, patch: Record<string, any>) => {
+    setTiers((prev) =>
+      prev.map((tier, i) => (i === idx ? { ...tier, ...patch } : tier))
+    );
+  };
+
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    // Block saving an invalid enabled offer so a wrong price never goes live.
+    for (let i = 0; i < tiers.length; i++) {
+      const offerError = validateOffer(tiers[i]);
+      if (offerError) {
+        showToast(
+          `Tier #${i + 1} (${tiers[i].name || "Untitled"}): ${offerError}`,
+          "error"
+        );
+        setActiveTab("tiers");
+        return;
+      }
+    }
     setSaving(true);
     try {
       const payload: PageContent = {
@@ -342,7 +361,7 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
               onClick={() => {
                 setTiers([
                   ...withExplicitFeatured(tiers),
-                  { name: "New Service Tier", price: "From $1.00 / image", turnaround: "24 Hours", icon: "fa-solid fa-tag", featured: false, description: "" },
+                  { name: "New Service Tier", price: "From $1.00 / image", turnaround: "24 Hours", icon: "fa-solid fa-tag", featured: false, description: "", offerEnabled: false, offerType: "percentage", offerValue: "", offerLabel: "" },
                 ]);
               }}
               className="px-4 py-2 rounded-xl bg-[#FAF5FB] text-[#331638] border border-[#E5D4E8] hover:bg-[#EBD8F0] text-xs font-bold flex items-center gap-1.5 transition-all self-start"
@@ -479,6 +498,96 @@ export const PricingPageEditor: React.FC<PricingPageEditorProps> = ({
                     </span>
                   )}
                 </label>
+
+                {/* Offer / Discount for this service */}
+                <div className="px-3 py-3 bg-white border border-slate-300 rounded-xl space-y-3">
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(t.offerEnabled)}
+                      onChange={(e) =>
+                        updateTier(idx, {
+                          offerEnabled: e.target.checked,
+                          offerType: t.offerType || "percentage",
+                        })
+                      }
+                      className="w-4 h-4 shrink-0 accent-emerald-600"
+                    />
+                    <span className="font-bold text-slate-800">
+                      <i className="fa-solid fa-tag text-emerald-600 mr-1.5"></i>
+                      Enable Offer / Discount
+                    </span>
+                    {resolveOffer(t).valid && (
+                      <span className="ml-auto font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-600 text-white">
+                        {resolveOffer(t).badgeText}
+                      </span>
+                    )}
+                  </label>
+
+                  {Boolean(t.offerEnabled) && (
+                    <>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-800 mb-1.5">Discount Type</label>
+                          <select
+                            value={t.offerType || "percentage"}
+                            onChange={(e) => updateTier(idx, { offerType: e.target.value })}
+                            className="w-full px-3 py-2 bg-white text-slate-900 font-semibold border border-slate-300 rounded-xl focus:border-[#331638] outline-none"
+                          >
+                            <option value="percentage">Percentage (%)</option>
+                            <option value="dollar">Dollar ($)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                            {(t.offerType || "percentage") === "dollar" ? "Amount Off ($)" : "Percent Off (%)"}
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={t.offerValue ?? ""}
+                            onChange={(e) =>
+                              updateTier(idx, {
+                                offerValue:
+                                  e.target.value === "" ? "" : Number(e.target.value),
+                              })
+                            }
+                            placeholder={(t.offerType || "percentage") === "dollar" ? "e.g. 2" : "e.g. 20"}
+                            className="w-full px-3 py-2 bg-white text-slate-900 font-bold border border-slate-300 rounded-xl focus:border-[#331638] outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                          Offer Label <span className="font-medium text-slate-400">(optional)</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={t.offerLabel || ""}
+                          onChange={(e) => updateTier(idx, { offerLabel: e.target.value })}
+                          placeholder="e.g. Launch Offer"
+                          className="w-full px-3 py-2 bg-white text-slate-800 border border-slate-300 rounded-xl focus:border-[#331638] outline-none"
+                        />
+                      </div>
+                      {validateOffer(t) ? (
+                        <p className="text-[11px] font-bold text-red-600 mb-0">
+                          <i className="fa-solid fa-triangle-exclamation mr-1"></i>
+                          {validateOffer(t)}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] font-semibold text-emerald-700 mb-0">
+                          Preview:{" "}
+                          <span className="line-through text-slate-400">
+                            {formatRate(resolveOffer(t).baseRate || 0)}
+                          </span>{" "}
+                          → {formatRate(resolveOffer(t).effectiveRate || 0)} / image
+                          {t.offerLabel ? ` (${t.offerLabel})` : ""}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
             ))}
           </div>

@@ -9,6 +9,8 @@ import { getServicesResult } from '@/lib/api/content';
 import { normalizeFaIcon } from '@/lib/icons';
 import { COMPANY_FACTS } from '@/constants/companyFacts';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
+import { useShowPricing } from '@/context/GeoPricingContext';
+import { filterPricingLinks } from '@/lib/geoPricing';
 
 export interface SiteNavbarProps {
   initialServices?: ServiceCategory[];
@@ -53,6 +55,7 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
   initialServices = [],
 }) => {
   const { getSettingValue } = useSettings();
+  const showPricing = useShowPricing();
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -587,12 +590,15 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
               )}
             </div>
 
-            {[
-              { href: '/sample-images', label: 'Portfolio' },
-              { href: '/about-us', label: 'About Us' },
-              { href: '/pricing', label: 'Pricing' },
-              { href: '/contact-us', label: 'Contact' },
-            ].map((item) => (
+            {filterPricingLinks(
+              [
+                { href: '/sample-images', label: 'Portfolio' },
+                { href: '/about-us', label: 'About Us' },
+                { href: '/pricing', label: 'Pricing' },
+                { href: '/contact-us', label: 'Contact' },
+              ],
+              showPricing,
+            ).map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -759,13 +765,15 @@ export const SiteNavbar: React.FC<SiteNavbarProps> = ({
                 <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
               </Link>
 
-              <Link
-                href="/pricing"
-                onClick={closeMobileMenu}
-                className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                <span>Pricing</span>
-                <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
-              </Link>
+              {showPricing && (
+                <Link
+                  href="/pricing"
+                  onClick={closeMobileMenu}
+                  className="flex items-center justify-between px-3 py-2 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                  <span>Pricing</span>
+                  <i className="fa-solid fa-chevron-right text-xs text-slate-400" />
+                </Link>
+              )}
 
               <Link
                 href="/about-us"

@@ -15,6 +15,8 @@ import { FAQSection } from "./FAQSection";
 import { InnerPageHero } from "./InnerPageHero";
 import { normalizeFaIcon } from "@/lib/icons";
 import { COMPANY_FACTS } from "@/constants/companyFacts";
+import { useShowPricing } from "@/context/GeoPricingContext";
+import { filterPricingLinks } from "@/lib/geoPricing";
 
 interface ServicesContentProps {
   initialServices?: ServiceCategory[];
@@ -27,6 +29,7 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
   initialPage,
   initialError = false,
 }) => {
+  const showPricing = useShowPricing();
   const [services, setServices] = useState<ServiceCategory[]>(initialServices || []);
   const [pageData, setPageData] = useState<PageContent | null>(initialPage || null);
   const [loading, setLoading] = useState(
@@ -184,14 +187,17 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
     advantageSec?.subheading ||
     "Enterprise standards engineered to protect your intellectual property, guarantee SLA adherence, and deliver exceptional aesthetic value.";
   const advantagePillars: { num: string; title: string; link: string; icon: string }[] =
-    advantageSec?.items && Array.isArray(advantageSec.items) && advantageSec.items.length > 0
-      ? advantageSec.items
-      : [
+    filterPricingLinks(
+      advantageSec?.items && Array.isArray(advantageSec.items) && advantageSec.items.length > 0
+        ? advantageSec.items
+        : [
           { num: "01", title: "Data Security & NDA Protection", link: "/security", icon: "fa-solid fa-shield-halved" },
           { num: "02", title: "2-Tier Quality Control", link: "/quality", icon: "fa-solid fa-circle-check" },
           { num: "03", title: "Transparent Volume Pricing", link: "/pricing", icon: "fa-solid fa-tags" },
-          { num: "04", title: "24/7 Global Time-Zone Coverage", link: "/benefits", icon: "fa-solid fa-bolt" },
-        ];
+            { num: "04", title: "24/7 Global Time-Zone Coverage", link: "/benefits", icon: "fa-solid fa-bolt" },
+          ],
+      showPricing
+    );
 
   const faqSec = pageData?.sections?.find((s: any) => s.type === "faqs");
   const faqHeading = faqSec?.heading || "Frequently Asked Questions";

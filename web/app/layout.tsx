@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
+import { GEO_SHOW_PRICING_HEADER } from "@/lib/geoPricing";
 import "./globals.css";
 import { AuthProvider } from "@/hooks/useAuth";
 import { SiteShell } from "@/components/layout/SiteShell";
@@ -90,10 +92,14 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [rawSettings, initialServices] = await Promise.all([
+  const [rawSettings, initialServices, requestHeaders] = await Promise.all([
     getSettings(),
     getServices(),
+    headers(),
   ]);
+  // Middleware geo decision: pricing hidden for India, shown elsewhere.
+  const showPricing =
+    requestHeaders.get(GEO_SHOW_PRICING_HEADER) !== "hide";
   const { clean: initialSettings } = sanitizeSiteSettings(rawSettings);
 
   const dynamicLocations = sanitizeFooterLocations(
@@ -203,7 +209,7 @@ export default async function RootLayout({
         <AuthProvider>
           <SettingsProvider initialSettings={initialSettings}>
             <FadeInObserver />
-            <SiteShell initialServices={initialServices}>{children}</SiteShell>
+            <SiteShell initialServices={initialServices} showPricing={showPricing}>{children}</SiteShell>
           </SettingsProvider>
         </AuthProvider>
       </body>

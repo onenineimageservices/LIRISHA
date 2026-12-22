@@ -7,13 +7,16 @@ import { SiteFooter } from '@/components/smartphoto/SiteFooter';
 import { CustomCursor } from '@/components/smartphoto/CustomCursor';
 import { WhatsAppFloat } from '@/components/smartphoto/WhatsAppFloat';
 import { ServiceCategory } from '@/types/content';
+import { GeoPricingProvider } from '@/context/GeoPricingContext';
 
 export function SiteShell({
   children,
   initialServices = [],
+  showPricing = true,
 }: {
   children: React.ReactNode;
   initialServices?: ServiceCategory[];
+  showPricing?: boolean;
 }) {
   const pathname = usePathname();
   const isAdmin = pathname.startsWith('/admin');
@@ -60,11 +63,13 @@ export function SiteShell({
     <div
       key="public-shell"
       className="relative min-h-screen flex flex-col bg-white">
-      <CustomCursor />
-      <SiteNavbar initialServices={initialServices} />
-      <main className="main-section flex-1 !mt-0">{children}</main>
-      <SiteFooter />
-      <WhatsAppFloat />
+      <GeoPricingProvider showPricing={showPricing}>
+        <CustomCursor />
+        <SiteNavbar initialServices={initialServices} />
+        <main className="main-section flex-1 !mt-0">{children}</main>
+        <SiteFooter />
+        <WhatsAppFloat />
+      </GeoPricingProvider>
     </div>
   );
 }
