@@ -5,6 +5,9 @@ import Link from "next/link";
 import { normalizeFaIcon } from "@/lib/icons";
 import { useShowPricing } from "@/context/GeoPricingContext";
 import {
+  VOLUME_PRESETS,
+  calculatePricingBreakdown,
+  formatMoney,
   formatRate,
   resolveOffer,
   type OfferType,
@@ -30,12 +33,8 @@ export interface PricingTier {
 // (e.g. "From $0.45 / img"), with any enabled offer discount applied.
 // Tiers with no numeric rate (e.g. "Custom Retainer") cannot be
 // estimated, so they are left out of the calculator.
-const VOLUME_PRESETS = [
-  { count: 250, label: "250 / mo", discount: 0 },
-  { count: 1000, label: "1,000 / mo", discount: 0.1 },
-  { count: 2500, label: "2,500 / mo", discount: 0.18 },
-  { count: 5000, label: "5,000+ / mo", discount: 0.25 },
-];
+// Volume presets + breakdown math live in @/lib/pricingOffer, shared
+// with the admin Pricing Calculator Preview so both always agree.
 
 // Accent colours per card (brand plum leads; accents rotate so 16 cards
 // stay scannable without looking repetitive).
@@ -126,11 +125,12 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
   const discObj = calculatorTiers[selectedDisciplineIdx];
   const volObj = VOLUME_PRESETS.find((v) => v.count === selectedVolume) || VOLUME_PRESETS[1];
 
-  const multiplier = (1 - volObj.discount) * (rushDelivery ? 1.2 : 1);
-  const unitRate = (discObj?.effectiveRate ?? 0) * multiplier;
-  const monthlyTotal = Math.round(unitRate * volObj.count);
-  const inHouseBenchmark = Math.round(monthlyTotal * 2.05);
-  const estimatedSavings = Math.max(0, inHouseBenchmark - monthlyTotal);
+  const breakdown = discObj
+    ? calculatePricingBreakdown(discObj.offer, volObj, rushDelivery)
+    : null;
+  const unitRate = breakdown?.unitRate ?? 0;
+  const monthlyTotal = breakdown?.finalTotal ?? 0;
+  const estimatedSavings = breakdown?.estimatedSavings ?? 0;
 
   // Geo gate: pricing never renders for India visitors, wherever this
   // section is embedded.
@@ -279,7 +279,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
       <div className="rounded-3xl border border-[#E2D6E7] bg-gradient-to-br from-[#FBF7FC] via-white to-[#F3EAF6] shadow-[0_24px_60px_-24px_rgba(51,22,56,0.28)] overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Left Configuration Panel */}
-          <div className="lg:col-span-7 p-5 sm:p-8 space-y-6">
+          <div className="col-span-1 lg:col-span-7 p-5 sm:p-8 space-y-6 min-w-0">
             <div>
               <span className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#331638] bg-white border border-[#E2D6E7] px-2.5 py-1 rounded-md">
                 {matrixConfig?.estimatorBadge || "INTERACTIVE // VOLUME ESTIMATOR"}
@@ -407,7 +407,7 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
           </div>
 
           {/* Right Live Quote Summary (light panel) */}
-          <div className="lg:col-span-5 bg-white/80 backdrop-blur border-t lg:border-t-0 lg:border-l border-[#E2D6E7] p-5 sm:p-8 flex flex-col">
+          <div className="col-span-1 lg:col-span-5 bg-white/80 backdrop-blur border-t lg:border-t-0 lg:border-l border-[#E2D6E7] p-5 sm:p-8 flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-[#EFE7F2]">
               <span className="font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#331638]">
                 Your Estimated Quote
@@ -423,22 +423,57 @@ export const PricingShowcase: React.FC<PricingShowcaseProps> = ({ tiers, matrixC
                 <dd className="font-bold text-[#1B0B1E] text-right mb-0">{discObj.label}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-[#5C4D61] font-medium">Rate / image</dt>
-                <dd className="font-bold text-[#1B0B1E] tabular-nums mb-0">
-                  {discObj.offer.valid && (
-                    <span className="text-slate-400 line-through mr-1.5">{formatRate(discObj.baseRate)}</span>
-                  )}
-                  {formatRate(discObj.effectiveRate)}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-[#5C4D61] font-medium">Volume</dt>
-                <dd className="font-bold text-[#1B0B1E] tabular-nums mb-0">{volObj.count.toLocaleString()} images / mo</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
                 <dt className="text-[#5C4D61] font-medium">Delivery</dt>
                 <dd className="font-bold text-[#1B0B1E] mb-0">{rushDelivery ? "12h Express (+20%)" : "24h Standard"}</dd>
               </div>
+              {breakdown && (
+                <>
+                  <div className="border-t border-dashed border-[#E2D6E7] pt-2.5 flex items-center justify-between gap-3">
+                    <dt className="text-[#5C4D61] font-medium">
+                      Base Total
+                      <span className="block text-[11px] text-slate-400">
+                        {formatRate(breakdown.baseRate)} × {breakdown.volumeCount.toLocaleString()} images
+                      </span>
+                    </dt>
+                    <dd className="font-bold text-[#1B0B1E] tabular-nums whitespace-nowrap shrink-0 mb-0">{formatMoney(breakdown.baseTotal)}</dd>
+                  </div>
+                  {breakdown.offerValid && (
+                    <>
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-emerald-700 font-semibold">
+                          Offer Discount{discObj.offer.label ? ` (${discObj.offer.label})` : ""}
+                          <span className="block text-[11px] font-medium text-emerald-600">
+                            {discObj.offer.badgeText} · −{formatRate(breakdown.offerDiscountPerImage)} / image
+                          </span>
+                        </dt>
+                        <dd className="font-bold text-emerald-700 tabular-nums whitespace-nowrap shrink-0 mb-0">−{formatMoney(breakdown.offerDiscountTotal)}</dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-[#5C4D61] font-medium">Subtotal after Offer</dt>
+                        <dd className="font-bold text-[#1B0B1E] tabular-nums whitespace-nowrap shrink-0 mb-0">{formatMoney(breakdown.subtotalAfterOffer)}</dd>
+                      </div>
+                    </>
+                  )}
+                  {breakdown.volumeDiscountRate > 0 && (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-emerald-700 font-semibold">
+                        Volume Discount ({Math.round(breakdown.volumeDiscountRate * 100)}%)
+                      </dt>
+                      <dd className="font-bold text-emerald-700 tabular-nums whitespace-nowrap shrink-0 mb-0">−{formatMoney(breakdown.volumeDiscountTotal)}</dd>
+                    </div>
+                  )}
+                  {rushDelivery && (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-amber-700 font-semibold">Rush Fee (12h Express +20%)</dt>
+                      <dd className="font-bold text-amber-700 tabular-nums whitespace-nowrap shrink-0 mb-0">+{formatMoney(breakdown.rushFee)}</dd>
+                    </div>
+                  )}
+                  <div className="border-t border-[#E2D6E7] pt-2.5 flex items-center justify-between gap-3">
+                    <dt className="font-extrabold text-[#1B0B1E]">Final Total / month</dt>
+                    <dd className="font-extrabold text-[#331638] tabular-nums whitespace-nowrap shrink-0 mb-0">{formatMoney(breakdown.finalTotal)}</dd>
+                  </div>
+                </>
+              )}
             </dl>
 
             <div className="grid grid-cols-2 gap-3 mt-5">
