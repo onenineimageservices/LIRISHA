@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useSettings } from '@/context/SettingsContext';
+import { useShowPricing } from '@/context/GeoPricingContext';
+import { filterPricingLinks } from '@/lib/geoPricing';
 import { COMPANY_FACTS } from '@/constants/companyFacts';
 import {
   normalizeSafeSocialUrl,
@@ -34,6 +36,7 @@ const defaultFeatureLinks: FooterLinkItem[] = [
 
 export const SiteFooter: React.FC = () => {
   const { settings, getSettingValue } = useSettings();
+  const showPricing = useShowPricing();
   const currentYear = new Date().getFullYear();
   const [copied, setCopied] = useState(false);
 
@@ -62,13 +65,19 @@ export const SiteFooter: React.FC = () => {
   );
 
   // Strictly validated navigation links (blocks excluded & legacy URLs/labels)
-  const quickLinks: FooterLinkItem[] = sanitizeFooterLinks(
-    getSettingValue('footer_quick_links_json', ''),
-    defaultQuickLinks,
+  const quickLinks: FooterLinkItem[] = filterPricingLinks(
+    sanitizeFooterLinks(
+      getSettingValue('footer_quick_links_json', ''),
+      defaultQuickLinks,
+    ),
+    showPricing,
   );
-  const featureLinks: FooterLinkItem[] = sanitizeFooterLinks(
-    getSettingValue('footer_feature_links_json', ''),
-    defaultFeatureLinks,
+  const featureLinks: FooterLinkItem[] = filterPricingLinks(
+    sanitizeFooterLinks(
+      getSettingValue('footer_feature_links_json', ''),
+      defaultFeatureLinks,
+    ),
+    showPricing,
   );
 
   const contactEmail = sanitizePublicText(

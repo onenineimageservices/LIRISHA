@@ -8,6 +8,7 @@ import { PageCTA } from "./PageCTA";
 import { InnerPageHero } from "./InnerPageHero";
 import { PricingShowcase } from "./PricingShowcase";
 import { normalizeFaIcon } from "@/lib/icons";
+import { useShowPricing } from "@/context/GeoPricingContext";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { BackendMaintenanceState } from "@/components/ui/BackendMaintenanceState";
 import { StrictPageGuard } from "@/components/strict/StrictPageGuard";
@@ -77,6 +78,7 @@ function hasRenderableCmsContent(page: PageContent | null, pageType: string): bo
 }
 
 export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => {
+  const showPricing = useShowPricing();
   const [dynamicPage, setDynamicPage] = useState<PageContent | null>(null);
   const [verifying, setVerifying] = useState<boolean>(true);
   const [strictError, setStrictError] = useState<{
@@ -469,7 +471,9 @@ export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => 
                   <li><Link href="/contact-us" className="hover:text-[#331638] font-medium">Contact Us</Link></li>
                   <li><Link href="/security" className="hover:text-[#331638] font-medium">Security & NDA Policy</Link></li>
                   <li><Link href="/quality" className="hover:text-[#331638] font-medium">Quality Assurance</Link></li>
-                  <li><Link href="/pricing" className="hover:text-[#331638] font-medium">Pricing Overview</Link></li>
+                  {showPricing && (
+                    <li><Link href="/pricing" className="hover:text-[#331638] font-medium">Pricing Overview</Link></li>
+                  )}
                   <li><Link href="/benefits" className="hover:text-[#331638] font-medium">Outsourcing Benefits</Link></li>
                   <li><Link href="/privacy-policy" className="hover:text-[#331638] font-medium">Privacy Policy</Link></li>
                   <li><Link href="/glossary" className="hover:text-[#331638] font-medium">Editing Glossary</Link></li>
@@ -508,7 +512,7 @@ export const FeaturePageContent: React.FC<FeaturePageProps> = ({ pageType }) => 
             </div>
           ) : (
             <div className="space-y-10">
-              {resolvedPricingTiers && (
+              {showPricing && resolvedPricingTiers && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                   {resolvedPricingTiers.map((tier: any, tIdx: number) => (
                     <div
